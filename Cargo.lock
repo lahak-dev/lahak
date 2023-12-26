@@ -231,7 +231,9 @@ dependencies = [
  "figment",
  "serde",
  "serde_json",
+ "serde_yaml",
  "tokio",
+ "toml",
 ]
 
 [[package]]
