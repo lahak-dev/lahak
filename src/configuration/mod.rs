@@ -1,4 +1,5 @@
 mod defaults;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use figment::{
@@ -52,4 +53,18 @@ pub fn get_configuration(config_file: &Option<PathBuf>) -> Result<Settings, figm
     }
     settings_figment = settings_figment.merge(Env::prefixed("LAHAK_").split("__"));
     settings_figment.extract() // has to be extracted like that, to prevent complaining
+}
+
+pub fn dump_config(configuration: &Settings, format: &crate::cli::Format) {
+    let mut stdout = io::stdout().lock();
+    let formatted = match format {
+        crate::cli::Format::Toml => toml::to_string_pretty(configuration)
+            .expect("Could not serialize configutation to toml"),
+        crate::cli::Format::Yaml => {
+            serde_yaml::to_string(configuration).expect("Could not serialize configutation to yaml")
+        }
+    };
+    stdout
+        .write_all(formatted.as_bytes())
+        .expect("Could not write configuration to stdout");
 }
