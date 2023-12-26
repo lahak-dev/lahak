@@ -1,5 +1,6 @@
 mod cli;
 mod configuration;
+mod server;
 
 use clap::Parser;
 use cli::{Cli, Commands};
@@ -12,7 +13,7 @@ async fn main() {
 
     match &cli.command {
         Some(Commands::DumpConfig { format }) => cli::dump_config(&configuration, format),
-        Some(Commands::RunServer) => todo!(),
+        Some(Commands::RunServer) => server::run_server(&configuration).await,
         None => {}
     }
 }
