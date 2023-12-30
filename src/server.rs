@@ -24,7 +24,12 @@ pub async fn run_server(settings: &Settings) {
         settings.application.host, settings.application.port,
     );
     let listener = tokio::net::TcpListener::bind(host).await.unwrap();
-    tracing::info!("listening on {}", listener.local_addr().unwrap());
+    tracing::info!(
+        "listening on {}, debug: {}, production: {}",
+        listener.local_addr().unwrap(),
+        settings.application.debug,
+        settings.application.production,
+    );
     axum::serve(listener, app).await.unwrap();
 }
 
