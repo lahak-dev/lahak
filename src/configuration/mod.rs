@@ -22,6 +22,7 @@ pub struct ApplicationSettings {
     pub direction: String,
     pub site_name: String,
     pub debug: bool,
+    pub production: bool,
 }
 
 impl Default for ApplicationSettings {
@@ -34,6 +35,7 @@ impl Default for ApplicationSettings {
             direction: defaults::DEFAULT_DIRECTION.into(),
             site_name: defaults::DEFAULT_SITE_NAME.into(),
             debug: defaults::DEFAULT_DEBUG,
+            production: defaults::DEFAULT_PRODUCTION,
         }
     }
 }
