@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use axum::{routing::get, Router};
+use axum::{http::StatusCode, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
@@ -19,6 +19,7 @@ pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, 
     });
     let app = Router::new()
         .route("/", get(index))
+        .route("/health-check", get(|| async { StatusCode::OK }))
         .with_state(app_state)
         .layer(TraceLayer::new_for_http());
 
