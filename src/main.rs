@@ -1,10 +1,7 @@
-mod cli;
-mod core;
-mod server;
-
 use clap::Parser;
-use cli::{Cli, Commands};
-use core::configuration;
+use lahak::cli::{Cli, Commands};
+use lahak::core::configuration;
+use lahak::server;
 
 #[tokio::main]
 async fn main() {

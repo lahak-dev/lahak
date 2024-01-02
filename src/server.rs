@@ -4,9 +4,9 @@ use axum::{routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
-use crate::{
+use crate::core::{
     configuration::Settings,
-    core::telemetry::{get_subscriber, init_subscriber},
+    telemetry::{get_subscriber, init_subscriber},
 };
 
 struct AppState {
