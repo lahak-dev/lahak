@@ -13,7 +13,9 @@ async fn main() {
         configuration::get_configuration(&cli.config).expect("Error getting configuration");
 
     match &cli.command {
-        Some(Commands::DumpConfig { format }) => configuration::dump_config(&configuration, format),
+        Some(Commands::DumpConfig { format }) => {
+            configuration::cli_commands::dump_config(&configuration, format)
+        }
         Some(Commands::RunServer) => server::run_server(&configuration).await,
         None => {}
     }
