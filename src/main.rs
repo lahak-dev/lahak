@@ -1,5 +1,6 @@
 mod cli;
 mod configuration;
+mod core;
 mod server;
 
 use clap::Parser;

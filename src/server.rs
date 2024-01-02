@@ -1,20 +1,14 @@
 use axum::{routing::get, Router};
 use tower_http::trace::TraceLayer;
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-use crate::configuration::Settings;
+use crate::{
+    configuration::Settings,
+    core::telemetry::{get_subscriber, init_subscriber},
+};
 
 pub async fn run_server(settings: &Settings) {
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                // axum logs rejections from built-in extractors with the `axum::rejection`
-                // target, at `TRACE` level. `axum::rejection=trace` enables showing those events
-                "lahak=info,tower_http=trace,axum::rejection=trace".into()
-            }),
-        )
-        .with(tracing_subscriber::fmt::layer())
-        .init();
+    let subscriber = get_subscriber("lahak=info,tower_http=trace,axum::rejection=trace".into());
+    init_subscriber(subscriber);
     let app = Router::new()
         .route("/", get(index))
         .layer(TraceLayer::new_for_http());
