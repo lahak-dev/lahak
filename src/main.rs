@@ -1,10 +1,10 @@
 mod cli;
-mod configuration;
 mod core;
 mod server;
 
 use clap::Parser;
 use cli::{Cli, Commands};
+use core::configuration;
 
 #[tokio::main]
 async fn main() {
