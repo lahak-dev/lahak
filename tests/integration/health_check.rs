@@ -4,7 +4,7 @@ use test_context::test_context;
 #[test_context(TestContext)]
 #[tokio::test]
 async fn health_check_works(ctx: &mut TestContext) {
-    let resp = reqwest::get(format!("{}/health-check", ctx.address))
+    let resp = reqwest::get(format!("{}/health-check", ctx.url))
         .await
         .unwrap();
 
