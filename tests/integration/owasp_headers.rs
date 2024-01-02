@@ -1,5 +1,5 @@
 use crate::common::{get_tests_configuration, spawn_test_app};
-use lahak::owasp_headers;
+use lahak::core::server::owasp_headers;
 
 #[tokio::test]
 async fn security_headers_added_in_production() {
@@ -16,11 +16,7 @@ async fn security_headers_added_in_production() {
 
     for (header, value) in headers {
         assert_eq!(
-            resp_headers
-                .get(header.unwrap().as_str())
-                .unwrap()
-                .to_str()
-                .unwrap(),
+            resp_headers.get(header.unwrap().as_str()).unwrap(),
             value.to_str().unwrap()
         );
     }

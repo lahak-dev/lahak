@@ -1,41 +1,20 @@
 use std::sync::Arc;
 
-use axum::{
-    extract::Request,
-    http::StatusCode,
-    middleware::{self, Next},
-    response::Response,
-    routing::get,
-    Router,
-};
+use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
-use crate::{
-    core::{
-        configuration::Settings,
-        telemetry::{get_subscriber, init_subscriber},
-    },
-    owasp_headers,
-};
+use crate::core::configuration::Settings;
+use crate::core::server::middleware::add_owasp_headers;
+use crate::core::telemetry::{get_subscriber, init_subscriber};
 
 struct AppState {
-    settings: Settings,
-}
-
-async fn add_owasp_headers(request: Request, next: Next) -> Response {
-    let mut response = next.run(request).await;
-    let headers = response.headers_mut();
-
-    for (name, value) in owasp_headers::headers().into_iter() {
-        headers.append(name.unwrap(), value);
-    }
-    response
+    _settings: Settings,
 }
 
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
     let app_state = Arc::new(AppState {
-        settings: settings.clone(),
+        _settings: settings.clone(),
     });
     let mut app = Router::new()
         .route("/", get(index))
