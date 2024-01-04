@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use askama::Template;
 use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
@@ -47,6 +48,10 @@ pub async fn run_server(settings: &Settings) {
     axum::serve(listener, app).await.unwrap();
 }
 
-async fn index() -> &'static str {
-    "Hello world!"
+#[derive(Template)]
+#[template(source = "Hello world!", ext = "txt")]
+struct IndexTemplate {}
+
+async fn index() -> IndexTemplate {
+    IndexTemplate {}
 }
