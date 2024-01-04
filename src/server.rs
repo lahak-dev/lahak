@@ -49,7 +49,7 @@ pub async fn run_server(settings: &Settings) {
 }
 
 #[derive(Template)]
-#[template(source = "Hello world!", ext = "txt")]
+#[template(path = "index.html")]
 struct IndexTemplate {}
 
 async fn index() -> IndexTemplate {

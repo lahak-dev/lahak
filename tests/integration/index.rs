@@ -10,5 +10,5 @@ async fn index_works(ctx: &mut TestContext) {
     let body = resp.text().await.unwrap();
 
     assert!(status.is_success());
-    assert_eq!(body, "Hello world!");
+    assert!(body.contains("Hello world!"));
 }
