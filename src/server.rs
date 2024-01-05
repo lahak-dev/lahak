@@ -46,9 +46,10 @@ pub async fn run_server(settings: &Settings) {
 
 #[derive(Template)]
 #[template(path = "index.html")]
-struct IndexTemplate {}
+struct IndexTemplate {
+    meta: TemplateMeta,
+}
 
 async fn index(meta: TemplateMeta) -> IndexTemplate {
-    dbg!(meta);
-    IndexTemplate {}
+    IndexTemplate { meta }
 }

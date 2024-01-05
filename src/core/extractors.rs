@@ -1,4 +1,4 @@
-use super::{configuration::settings::ApplicationSettings, state::AppState};
+use super::state::AppState;
 use axum::{
     async_trait,
     extract::{FromRef, FromRequestParts},
@@ -8,7 +8,10 @@ use axum::{
 
 #[derive(Debug)]
 pub struct TemplateMeta {
-    pub application: ApplicationSettings,
+    pub language: String,
+    pub direction: String,
+    pub site_name: String,
+    pub debug: bool,
 }
 
 #[async_trait]
@@ -24,7 +27,10 @@ where
             .extract_with_state::<AppState, _>(state)
             .await
             .map(|s| Self {
-                application: s.settings.application,
+                language: s.settings.application.language,
+                direction: s.settings.application.direction,
+                site_name: s.settings.application.site_name,
+                debug: s.settings.application.debug,
             })
             .map_err(|_| (StatusCode::BAD_REQUEST, "`User-Agent` header is missing"))
     }
