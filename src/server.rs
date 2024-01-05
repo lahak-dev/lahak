@@ -1,22 +1,18 @@
-use std::sync::Arc;
-
 use askama::Template;
 use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
 use crate::core::configuration::Settings;
+use crate::core::extractors::TemplateMeta;
 use crate::core::server::middleware::add_owasp_headers;
+use crate::core::state::AppState;
 use crate::core::telemetry::{get_subscriber, init_subscriber};
 
-struct AppState {
-    _settings: Settings,
-}
-
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
-    let app_state = Arc::new(AppState {
-        _settings: settings.clone(),
-    });
+    let app_state = AppState {
+        settings: settings.clone(),
+    };
     let mut app = Router::new()
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
@@ -52,6 +48,7 @@ pub async fn run_server(settings: &Settings) {
 #[template(path = "index.html")]
 struct IndexTemplate {}
 
-async fn index() -> IndexTemplate {
+async fn index(meta: TemplateMeta) -> IndexTemplate {
+    dbg!(meta);
     IndexTemplate {}
 }
