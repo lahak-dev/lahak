@@ -1,4 +1,6 @@
 use askama::Template;
+use axum::http::Uri;
+use axum::response::IntoResponse;
 use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
@@ -7,6 +9,7 @@ use crate::core::configuration::Settings;
 use crate::core::extractors::TemplateMeta;
 use crate::core::server::middleware::add_owasp_headers;
 use crate::core::state::AppState;
+use crate::core::static_file::StaticFile;
 use crate::core::telemetry::{get_subscriber, init_subscriber};
 
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
@@ -16,6 +19,7 @@ pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, 
     let mut app = Router::new()
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
+        .route("/static/*file", get(static_handler))
         .with_state(app_state)
         .layer(TraceLayer::new_for_http());
 
@@ -52,4 +56,17 @@ struct IndexTemplate {
 
 async fn index(meta: TemplateMeta) -> IndexTemplate {
     IndexTemplate { meta }
+}
+
+// We use a wildcard matcher ("/static/*file") to match against everything
+// within our defined assets directory. This is the directory on our Asset
+// struct below, where folder = "assets/".
+async fn static_handler(uri: Uri) -> impl IntoResponse {
+    let mut path = uri.path().trim_start_matches('/').to_string();
+
+    if path.starts_with("static/") {
+        path = path.replace("static/", "");
+    }
+
+    StaticFile(path)
 }

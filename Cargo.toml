@@ -20,6 +20,7 @@ askama_axum = "0.4.0"
 axum = "0.7.3"
 clap = { version = "4.4.12", features = ["derive"] }
 figment = { version = "0.10.13", features = ["env", "yaml", "toml"] }
+rust-embed = { version = "8.2.0", features = ["axum-ex", "compression", "mime-guess"] }
 serde = { version = "1.0.194", features = ["derive"] }
 serde_json = "1.0.110"
 serde_yaml = "0.9.30"
