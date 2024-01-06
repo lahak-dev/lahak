@@ -6,10 +6,12 @@ use axum::{
     extract::{FromRef, FromRequestParts},
     http::request::Parts,
 };
+use deadpool_postgres::Pool;
 
 #[derive(Clone)]
 pub struct AppState {
     pub settings: Settings,
+    pub db_pool: Pool,
 }
 
 #[async_trait]

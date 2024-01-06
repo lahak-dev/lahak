@@ -19,12 +19,14 @@ askama = { version = "0.12.1", features = ["with-axum"] }
 askama_axum = "0.4.0"
 axum = "0.7.3"
 clap = { version = "4.4.12", features = ["derive"] }
+deadpool-postgres = { version = "0.12.1", features = ["serde"] }
 figment = { version = "0.10.13", features = ["env", "yaml", "toml"] }
 rust-embed = { version = "8.2.0", features = ["axum-ex", "compression", "mime-guess"] }
 serde = { version = "1.0.194", features = ["derive"] }
 serde_json = "1.0.110"
 serde_yaml = "0.9.30"
 tokio = { version = "1.35.1", features = ["macros", "rt-multi-thread"] }
+tokio-postgres = { version = "0.7.10", features = ["with-uuid-1", "with-time-0_3", "with-serde_json-1"] }
 toml = "0.8.8"
 tower-http = { version = "0.5.0", features = ["trace"] }
 tracing = "0.1.40"
