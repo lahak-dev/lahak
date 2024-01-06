@@ -1,12 +1,13 @@
 use super::defaults;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize, Serialize, Clone, Default)]
+#[derive(Deserialize, Serialize, Clone, Default)]
 pub struct Settings {
     pub application: ApplicationSettings,
+    pub database: DatabaseSettings,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone)]
 pub struct ApplicationSettings {
     pub port: u16,
     pub host: String,
@@ -22,13 +23,36 @@ impl Default for ApplicationSettings {
     fn default() -> Self {
         Self {
             port: defaults::DEFAULT_PORT,
-            host: defaults::DEFAULT_HOST.into(),
-            base_url: defaults::DEFAULT_BASE_URL.into(),
-            language: defaults::DEFAULT_LANGUAGE.into(),
-            direction: defaults::DEFAULT_DIRECTION.into(),
-            site_name: defaults::DEFAULT_SITE_NAME.into(),
+            host: defaults::DEFAULT_HOST.to_string(),
+            base_url: defaults::DEFAULT_BASE_URL.to_string(),
+            language: defaults::DEFAULT_LANGUAGE.to_string(),
+            direction: defaults::DEFAULT_DIRECTION.to_string(),
+            site_name: defaults::DEFAULT_SITE_NAME.to_string(),
             debug: defaults::DEFAULT_DEBUG,
             production: defaults::DEFAULT_PRODUCTION,
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+pub struct DatabaseSettings {
+    pub username: String,
+    pub password: String,
+    pub port: u16,
+    pub host: String,
+    pub database_name: String,
+    pub require_tls: bool,
+}
+
+impl Default for DatabaseSettings {
+    fn default() -> Self {
+        Self {
+            username: defaults::DEFAULT_DB_USER.to_string(),
+            password: defaults::DEFAULT_DB_PASSWORD.to_string(),
+            host: defaults::DEFAULT_DB_HOST.to_string(),
+            port: defaults::DEFAULT_DB_PORT,
+            database_name: defaults::DEFAULT_DB_NAME.to_string(),
+            require_tls: defaults::DEFAULT_DB_REQUIRE_TLS,
         }
     }
 }

@@ -7,7 +7,7 @@ use axum::{
     http::request::Parts,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AppState {
     pub settings: Settings,
 }
