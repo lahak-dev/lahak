@@ -6,7 +6,7 @@ use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
 use crate::core::configuration::Settings;
-use crate::core::db::get_db_conn;
+use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::extractors::TemplateMeta;
 use crate::core::server::middleware::add_owasp_headers;
 use crate::core::state::AppState;
@@ -16,7 +16,7 @@ use crate::core::telemetry::{get_subscriber, init_subscriber};
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
     let app_state = AppState {
         settings: settings.clone(),
-        db_pool: get_db_conn(&settings.database).await,
+        db_pool: get_db_conn(&settings.database, ConnOpts::WithDB).await,
     };
 
     let mut app = Router::new()

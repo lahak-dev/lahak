@@ -1,8 +1,12 @@
+use deadpool_postgres::Pool;
+use lahak::core::configuration::settings::DatabaseSettings;
 use lahak::core::configuration::{get_configuration, Settings};
+use lahak::core::db::{get_db_conn, ConnOpts};
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
 use once_cell::sync::Lazy;
 use test_context::AsyncTestContext;
+use uuid::Uuid;
 
 static TRACING: Lazy<()> = Lazy::new(|| {
     let filter = if std::env::var("TEST_LOG").is_ok() {
@@ -17,6 +21,53 @@ static TRACING: Lazy<()> = Lazy::new(|| {
 pub struct TestContext {
     pub url: String,
     pub settings: Settings,
+    pub db_pool: Pool,
+}
+
+#[async_trait::async_trait]
+impl AsyncTestContext for TestContext {
+    async fn setup() -> TestContext {
+        let settings = get_tests_configuration();
+        let url = spawn_test_app(&settings).await;
+        let db_pool = configure_database(&settings.database).await;
+        TestContext {
+            url,
+            settings,
+            db_pool,
+        }
+    }
+
+    /// Tears down the tests by closing connections to the db and dropping it
+    async fn teardown(self) {
+        let config = &self.settings.database;
+        let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
+        let client = db_conn
+            .get()
+            .await
+            .expect("Cannot get a client for the connection");
+        // disconnect all connections to the test db
+        let stmt = format!(
+            r#"
+                SELECT pg_terminate_backend(pg_stat_activity.pid)
+                FROM pg_stat_activity
+                WHERE pg_stat_activity.datname = '{}'
+                  AND pid <> pg_backend_pid();
+            "#,
+            config.database_name
+        );
+        client
+            .execute(&stmt, &[])
+            .await
+            .expect("Failed to close database connections");
+
+        client
+            .execute(
+                &format!(r#"DROP DATABASE "{}";"#, config.database_name),
+                &[],
+            )
+            .await
+            .expect("Failed to drop database");
+    }
 }
 
 /// Get the configuartion for the application, ovveriding some settings for the tests
@@ -25,6 +76,7 @@ pub fn get_tests_configuration() -> Settings {
     let mut c = get_configuration(&None).expect("Failed to read configuration");
     c.application.port = 0; // random OS port
     c.application.host = "127.0.0.1".into();
+    c.database.database_name = Uuid::new_v4().to_string();
     c
 }
 
@@ -43,11 +95,23 @@ pub async fn spawn_test_app(configuration: &Settings) -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-#[async_trait::async_trait]
-impl AsyncTestContext for TestContext {
-    async fn setup() -> TestContext {
-        let settings = get_tests_configuration();
-        let url = spawn_test_app(&settings).await;
-        TestContext { url, settings }
-    }
+/// Configures and sets up a new db for the test
+async fn configure_database(config: &DatabaseSettings) -> Pool {
+    let mut db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
+    let client = db_conn
+        .get()
+        .await
+        .expect("Cannot get a client for the connection");
+
+    client
+        .execute(
+            &*format!(r#"CREATE DATABASE "{}";"#, config.database_name),
+            &[],
+        )
+        .await
+        .expect("Failed to create database");
+
+    db_conn = get_db_conn(config, ConnOpts::WithDB).await;
+
+    db_conn
 }
