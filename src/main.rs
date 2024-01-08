@@ -1,17 +1,18 @@
 use clap::Parser;
-use lahak::cli::{Cli, Commands};
+use lahak::cli;
+use lahak::cli::args::{Args, Commands};
 use lahak::core::configuration;
 use lahak::server;
 
 #[tokio::main]
 async fn main() {
-    let cli = Cli::parse();
+    let args = Args::parse();
     let configuration =
-        configuration::get_configuration(&cli.config).expect("Error getting configuration");
+        configuration::get_configuration(&args.config).expect("Error getting configuration");
 
-    match &cli.command {
+    match &args.command {
         Some(Commands::DumpConfig { format }) => {
-            configuration::cli_commands::dump_config(&configuration, format)
+            cli::dump_config::dump_config(&configuration, format)
         }
         Some(Commands::RunServer) => server::run_server(&configuration).await,
         None => {}
