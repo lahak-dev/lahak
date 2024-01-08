@@ -14,6 +14,7 @@ pub struct Args {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Run the http server
     RunServer,
     /// Dump configuration to stdout
     DumpConfig {
@@ -23,6 +24,8 @@ pub enum Commands {
         )]
         format: Format,
     },
+    /// Apply DB migrations
+    Migrate,
 }
 
 #[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]
