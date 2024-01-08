@@ -2,7 +2,7 @@ use clap::Parser;
 use lahak::cli;
 use lahak::cli::args::{Args, Commands};
 use lahak::core::configuration;
-use lahak::server;
+use lahak::server::get_listener_and_application;
 
 #[tokio::main]
 async fn main() {
@@ -14,7 +14,10 @@ async fn main() {
         Some(Commands::DumpConfig { format }) => {
             cli::dump_config::dump_config(&configuration, format)
         }
-        Some(Commands::RunServer) => server::run_server(&configuration).await,
+        Some(Commands::RunServer) => {
+            let (listener, app) = get_listener_and_application(&configuration).await;
+            cli::run_server::run_server(&configuration, listener, app).await
+        }
         None => {}
     }
 }

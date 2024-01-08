@@ -11,7 +11,6 @@ use crate::core::extractors::TemplateMeta;
 use crate::core::server::middleware::add_owasp_headers;
 use crate::core::state::AppState;
 use crate::core::static_file::StaticFile;
-use crate::core::telemetry::{get_subscriber, init_subscriber};
 
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
     let app_state = AppState {
@@ -36,19 +35,6 @@ pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, 
     );
     let listener = tokio::net::TcpListener::bind(host).await.unwrap();
     (listener, app)
-}
-
-pub async fn run_server(settings: &Settings) {
-    let subscriber = get_subscriber("lahak=info,tower_http=trace,axum::rejection=trace".into());
-    init_subscriber(subscriber);
-    let (listener, app) = get_listener_and_application(settings).await;
-    tracing::info!(
-        "listening on {}, debug: {}, production: {}",
-        listener.local_addr().unwrap(),
-        settings.application.debug,
-        settings.application.production,
-    );
-    axum::serve(listener, app).await.unwrap();
 }
 
 #[derive(Template)]
