@@ -25,3 +25,28 @@ pub async fn migrate(settings: &Settings) {
         tracing::info!("\t{}", migration);
     }
 }
+
+/// Show the migrations
+pub async fn show_migrations(settings: &Settings) {
+    let db_pool = get_db_conn(&settings.database, WithDB).await;
+    let mut conn = db_pool.get().await.unwrap();
+    let client = conn.deref_mut().deref_mut();
+    let runner = embedded::migrations::runner();
+
+    let mut applied_migrations = runner.get_applied_migrations_async(client).await.unwrap();
+    applied_migrations.reverse();
+    let mut pending_migrations = runner
+        .get_migrations()
+        .iter()
+        .skip(applied_migrations.len())
+        .collect::<Vec<_>>();
+    pending_migrations.reverse();
+
+    println!("Migrations:\n");
+    for migration in pending_migrations {
+        println!("[ ] {migration}");
+    }
+    for migration in applied_migrations {
+        println!("[V] {migration}");
+    }
+}

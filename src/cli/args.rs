@@ -26,6 +26,8 @@ pub enum Commands {
     },
     /// Apply DB migrations
     Migrate,
+    /// Show the migrations
+    ShowMigrations,
 }
 
 #[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]

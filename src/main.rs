@@ -1,7 +1,7 @@
 use clap::Parser;
 use lahak::cli;
 use lahak::cli::args::{Args, Commands};
-use lahak::cli::migrate::migrate;
+use lahak::cli::migrate::{migrate, show_migrations};
 use lahak::core::configuration;
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
@@ -24,6 +24,7 @@ async fn main() {
             cli::run_server::run_server(&configuration, listener, app).await
         }
         Some(Commands::Migrate) => migrate(&configuration).await,
+        Some(Commands::ShowMigrations) => show_migrations(&configuration).await,
         None => {}
     }
 }
