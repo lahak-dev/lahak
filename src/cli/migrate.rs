@@ -33,7 +33,13 @@ pub async fn show_migrations(settings: &Settings) {
     let client = conn.deref_mut().deref_mut();
     let runner = embedded::migrations::runner();
 
-    let mut applied_migrations = runner.get_applied_migrations_async(client).await.unwrap();
+    let mut applied_migrations = {
+        let m = runner.get_applied_migrations_async(client).await;
+        match m {
+            Ok(applied) => applied,
+            Err(_) => Vec::new(),
+        }
+    };
     applied_migrations.reverse();
     let mut pending_migrations = runner
         .get_migrations()
