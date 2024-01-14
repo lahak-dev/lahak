@@ -18,6 +18,8 @@ pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> P
     pg_config.password(&db_settings.password);
     if with_db == ConnOpts::WithDB {
         pg_config.dbname(&db_settings.database_name);
+    } else {
+        pg_config.dbname("postgres");
     }
 
     let mgr_config = ManagerConfig {
