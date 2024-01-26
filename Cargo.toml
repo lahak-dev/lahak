@@ -22,6 +22,7 @@ clap = { version = "4.4.12", features = ["derive"] }
 deadpool-postgres = { version = "0.12.1", features = ["serde"] }
 djangohashers = "1.7.2"
 figment = { version = "0.10.13", features = ["env", "yaml", "toml"] }
+fluent-templates = "0.8.0"
 refinery = { version = "0.8.11", features = ["tokio-postgres"] }
 rpassword = "7.3.1"
 rust-embed = { version = "8.2.0", features = ["axum-ex", "compression", "mime-guess"] }
@@ -36,6 +37,7 @@ tower-http = { version = "0.5.0", features = ["trace"] }
 tracing = "0.1.40"
 tracing-log = "0.2.0"
 tracing-subscriber = { version = "0.3.18", features = ["env-filter"] }
+unic-langid = "0.9.4"
 uuid = { version = "1.6.1", features = ["v4", "fast-rng", "macro-diagnostics"] }
 validator = { version = "0.16.1", features = ["derive"] }
 

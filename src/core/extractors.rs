@@ -1,10 +1,14 @@
+use super::i18n::LOCALES;
 use super::state::AppState;
+
 use axum::{
     async_trait,
     extract::{FromRef, FromRequestParts},
     http::{request::Parts, StatusCode},
     RequestPartsExt,
 };
+use fluent_templates::Loader;
+use unic_langid::LanguageIdentifier;
 
 #[derive(Debug)]
 pub struct TemplateMeta {
@@ -12,6 +16,20 @@ pub struct TemplateMeta {
     pub direction: String,
     pub site_name: String,
     pub debug: bool,
+}
+
+impl TemplateMeta {
+    pub fn fluent(&self, text_id: &str) -> String {
+        let parsed_lang = &self.language.parse::<LanguageIdentifier>();
+        if let Err(_) = parsed_lang {
+            return text_id.to_owned();
+        }
+        let lang = parsed_lang.as_ref().unwrap();
+
+        LOCALES
+            .lookup(&lang, text_id)
+            .unwrap_or_else(|| text_id.to_owned())
+    }
 }
 
 #[async_trait]
