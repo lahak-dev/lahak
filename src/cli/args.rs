@@ -28,6 +28,19 @@ pub enum Commands {
     Migrate,
     /// Show the migrations
     ShowMigrations,
+    /// Create a new user
+    CreateUser {
+        #[arg(short, long)]
+        username: String,
+        #[arg(short, long)]
+        email: String,
+        /// User can access admin pages
+        #[arg(long)]
+        admin: bool,
+        /// User is granted all permissions
+        #[arg(long)]
+        superuser: bool,
+    },
 }
 
 #[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]

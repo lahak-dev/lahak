@@ -2,6 +2,7 @@ use clap::Parser;
 use lahak::cli;
 use lahak::cli::args::{Args, Commands};
 use lahak::cli::migrate::{migrate, show_migrations};
+use lahak::cli::users::create_user;
 use lahak::core::configuration;
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
@@ -25,6 +26,12 @@ async fn main() {
         }
         Some(Commands::Migrate) => migrate(&configuration).await,
         Some(Commands::ShowMigrations) => show_migrations(&configuration).await,
+        Some(Commands::CreateUser {
+            username,
+            email,
+            admin,
+            superuser,
+        }) => create_user(&configuration, username, email, *admin, *superuser).await,
         None => {}
     }
 }
