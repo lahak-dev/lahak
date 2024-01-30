@@ -47,3 +47,7 @@ once_cell = "1.19.0"
 reqwest = "0.11.23"
 scraper = "0.18.1"
 test-context = "0.1.4"
+
+
+[profile.dev.package.askama_derive]
+opt-level = 3
