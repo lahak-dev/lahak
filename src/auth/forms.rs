@@ -1,0 +1,37 @@
+use validator::Validate;
+
+/// Struct for validating and saving new users
+#[derive(Debug, Validate)]
+pub struct NewUserForm {
+    #[validate(length(min = 3, max = 250))]
+    pub username: String,
+    #[validate(email)]
+    pub email: String,
+    #[validate(length(min = 4))]
+    pub password: String,
+    #[validate(must_match = "password", length(min = 4))]
+    pub password_again: String,
+    pub is_admin: bool,
+    pub is_superuser: bool,
+}
+
+impl NewUserForm {
+    pub fn new<S: Into<String>>(
+        username: S,
+        email: S,
+        password: S,
+        password_again: S,
+        is_admin: bool,
+        is_superuser: bool,
+    ) -> Self {
+        let is_admin = is_admin || is_superuser;
+        Self {
+            username: username.into(),
+            email: email.into(),
+            password: password.into(),
+            password_again: password_again.into(),
+            is_admin,
+            is_superuser,
+        }
+    }
+}

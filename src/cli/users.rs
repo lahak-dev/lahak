@@ -1,4 +1,5 @@
-use crate::auth::models::NewUser;
+use crate::auth::forms::NewUserForm;
+use crate::auth::models::User;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts::WithDB};
 
@@ -12,7 +13,7 @@ pub async fn create_user(
     let password = rpassword::prompt_password("Password: ").unwrap();
     let password_again = rpassword::prompt_password("Password again: ").unwrap();
 
-    let new_user = NewUser::new(
+    let new_user = NewUserForm::new(
         username,
         email,
         &password,
@@ -22,7 +23,7 @@ pub async fn create_user(
     );
 
     let conn = get_db_conn(&settings.database, WithDB).await;
-    let res = new_user.save(&conn).await;
+    let res = User::create(&conn, &new_user).await;
 
     if let Err(e) = res {
         eprintln!("Error creating user: {}", e);

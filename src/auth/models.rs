@@ -1,61 +1,17 @@
-use deadpool_postgres::{GenericClient, Pool, PoolError};
+use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
 use tokio_postgres::error::SqlState;
 use uuid::Uuid;
-use validator::{Validate, ValidationErrors};
+use validator::Validate;
 
-/// Struct for validating and saving new users
-#[derive(Debug, Validate)]
-pub struct NewUser {
-    #[validate(length(min = 3, max = 250))]
-    username: String,
-    #[validate(email)]
-    email: String,
-    #[validate(length(min = 4))]
-    password: String,
-    #[validate(must_match = "password", length(min = 4))]
-    password_again: String,
-    is_admin: bool,
-    is_superuser: bool,
-}
+use super::{errors::CreateUserError, forms::NewUserForm};
 
-/// Denotes errors during user creation. Those can be mapping into [tera::Context] for handling
-/// in the template, as it implements `Into<Context>`.
-#[derive(Debug, thiserror::Error)]
-pub enum CreateUserError {
-    #[error("Failed to validate new user: {0}")]
-    ValidationErrors(#[from] ValidationErrors),
-    #[error("DB connection error")]
-    ConnectionError(#[from] PoolError),
-    #[error("Failed to create new user")]
-    DBError(#[from] tokio_postgres::Error),
-    #[error("Username or email already exists")]
-    AlreadyExists,
-}
+pub struct User {}
 
-impl NewUser {
-    pub fn new<S: Into<String>>(
-        username: S,
-        email: S,
-        password: S,
-        password_again: S,
-        is_admin: bool,
-        is_superuser: bool,
-    ) -> Self {
-        let is_admin = is_admin || is_superuser;
-        Self {
-            username: username.into(),
-            email: email.into(),
-            password: password.into(),
-            password_again: password_again.into(),
-            is_admin,
-            is_superuser,
-        }
-    }
-
+impl User {
     /// Validate and saves the user in the db.
-    pub async fn save(&self, pool: &Pool) -> Result<(), CreateUserError> {
-        self.validate()?;
+    pub async fn create(pool: &Pool, create_form: &NewUserForm) -> Result<(), CreateUserError> {
+        create_form.validate()?;
         let uid = Uuid::new_v4();
         let client = pool.get().await?;
 
@@ -63,11 +19,11 @@ impl NewUser {
             r#"INSERT INTO users (id, username, email, password_hash, is_admin, is_superuser, is_active)
             VALUES ($1, $2, $3, $4, $5, $6, true)"#,
             &[&uid,
-            &self.username,
-            &self.email,
-            &make_password(&self.password),
-            &self.is_admin,
-            &self.is_superuser]
+            &create_form.username,
+            &create_form.email,
+            &make_password(&create_form.password),
+            &create_form.is_admin,
+            &create_form.is_superuser]
         )
         .await
         .map_err(|e| {
