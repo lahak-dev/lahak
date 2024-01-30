@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use validator::Validate;
 
 /// Struct for validating and saving new users
@@ -34,4 +35,11 @@ impl NewUserForm {
             is_superuser,
         }
     }
+}
+
+// Form used for login
+#[derive(Deserialize, Default, Validate)]
+pub struct LoginForm {
+    pub username: String,
+    pub password: String,
 }

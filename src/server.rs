@@ -5,6 +5,7 @@ use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 
+use crate::auth;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::extractors::TemplateMeta;
@@ -22,6 +23,7 @@ pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, 
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
         .route("/static/*file", get(static_handler))
+        .merge(auth::get_routes())
         .with_state(app_state)
         .layer(TraceLayer::new_for_http());
 
