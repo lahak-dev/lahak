@@ -4,20 +4,29 @@ use axum::response::IntoResponse;
 use axum::{http::StatusCode, middleware, routing::get, Router};
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
+use tower_sessions::cookie::time::Duration;
+use tower_sessions::SessionManagerLayer;
+use tower_sessions_core::Expiry;
 
 use crate::auth;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::extractors::TemplateMeta;
+use crate::core::pg_store::PostgreSQLStore;
 use crate::core::server::middleware::add_owasp_headers;
 use crate::core::state::AppState;
 use crate::core::static_file::StaticFile;
 
 pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, Router) {
+    let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
     let app_state = AppState {
         settings: settings.clone(),
-        db_pool: get_db_conn(&settings.database, ConnOpts::WithDB).await,
+        db_pool: db_pool.clone(),
     };
+
+    let session_store = PostgreSQLStore::new(db_pool);
+    let session_layer = SessionManagerLayer::new(session_store)
+        .with_expiry(Expiry::OnInactivity(Duration::days(14)));
 
     let mut app = Router::new()
         .route("/", get(index))
@@ -25,7 +34,8 @@ pub async fn get_listener_and_application(settings: &Settings) -> (TcpListener, 
         .route("/static/*file", get(static_handler))
         .merge(auth::get_routes())
         .with_state(app_state)
-        .layer(TraceLayer::new_for_http());
+        .layer(TraceLayer::new_for_http())
+        .layer(session_layer);
 
     if settings.application.production {
         app = app.layer(middleware::from_fn(add_owasp_headers));
