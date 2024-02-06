@@ -83,7 +83,7 @@ pub fn get_tests_configuration() -> Settings {
 /// Spawn the axum app with the desired configuration, returns the
 /// URL for the launched host
 pub async fn spawn_test_app(configuration: &Settings) -> String {
-    let (listener, app) = get_listener_and_application(&configuration).await;
+    let (listener, app, _) = get_listener_and_application(&configuration).await;
     let port = listener.local_addr().unwrap().port();
 
     tokio::spawn(async move {

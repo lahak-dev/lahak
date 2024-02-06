@@ -21,8 +21,8 @@ async fn main() {
             cli::dump_config::dump_config(&configuration, format)
         }
         Some(Commands::RunServer) => {
-            let (listener, app) = get_listener_and_application(&configuration).await;
-            cli::run_server::run_server(&configuration, listener, app).await
+            let (listener, app, session_store) = get_listener_and_application(&configuration).await;
+            cli::run_server::run_server(&configuration, listener, app, session_store).await
         }
         Some(Commands::Migrate) => migrate(&configuration).await,
         Some(Commands::ShowMigrations) => show_migrations(&configuration).await,

@@ -19,6 +19,7 @@ askama = { version = "0.12.1", features = ["with-axum"] }
 askama_axum = "0.4.0"
 async-trait = "0.1.77"
 axum = "0.7.3"
+axum-login = "0.13.1"
 clap = { version = "4.4.12", features = ["derive"] }
 deadpool-postgres = { version = "0.12.1", features = ["serde"] }
 djangohashers = "1.7.2"
@@ -32,7 +33,8 @@ serde = { version = "1.0.194", features = ["derive"] }
 serde_json = "1.0.110"
 serde_yaml = "0.9.30"
 thiserror = "1.0.56"
-tokio = { version = "1.35.1", features = ["macros", "rt-multi-thread"] }
+time = "0.3.34"
+tokio = { version = "1.35.1", features = ["full"] }
 tokio-postgres = { version = "0.7.10", features = ["with-uuid-1", "with-time-0_3", "with-serde_json-1"] }
 toml = "0.8.8"
 tower-http = { version = "0.5.0", features = ["trace"] }
@@ -42,7 +44,7 @@ tracing = "0.1.40"
 tracing-log = "0.2.0"
 tracing-subscriber = { version = "0.3.18", features = ["env-filter"] }
 unic-langid = "0.9.4"
-uuid = { version = "1.6.1", features = ["v4", "fast-rng", "macro-diagnostics"] }
+uuid = { version = "1.6.1", features = ["v4", "fast-rng", "macro-diagnostics", "serde"] }
 validator = { version = "0.16.1", features = ["derive"] }
 
 [dev-dependencies]

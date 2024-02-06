@@ -11,7 +11,7 @@ BEGIN;
         is_superuser BOOLEAN NOT NULL DEFAULT FALSE,
         is_active BOOLEAN NOT NULL DEFAULT FALSE,
         is_email_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
-        properties JSONB,
+        properties JSONB NOT NULL DEFAULT '{}'::JSONB,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (id)

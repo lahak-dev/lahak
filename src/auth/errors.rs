@@ -13,3 +13,16 @@ pub enum CreateUserError {
     #[error("Username or email already exists")]
     AlreadyExists,
 }
+
+/// Denotes errors during Login
+#[derive(Debug, thiserror::Error)]
+pub enum LoginError {
+    #[error("DB connection error")]
+    ConnectionError(#[from] PoolError),
+    #[error("Failed fetching user")]
+    DBError(#[from] tokio_postgres::Error),
+    #[error("Invalid username or password")]
+    InvalidCredentials,
+    #[error("Inactive account")]
+    DisabledAccount,
+}
