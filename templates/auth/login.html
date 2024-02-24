@@ -7,8 +7,8 @@
   <div>
     <form method="post" action="/login">
       <h1>{{ meta.fluent("login") }}</h1>
-      {% call form::input(meta.fluent("username"), "username", form.username, None) %}
-      {% call form::input(meta.fluent("password"), "password", form.password, None) %}
+      {% call form::input(meta.fluent("username"), "username", "text", form.username, None) %}
+      {% call form::input(meta.fluent("password"), "password", "password", form.password, None) %}
       <input type="submit" value="{{meta.fluent("login") }}" />
     </form>
   </div>

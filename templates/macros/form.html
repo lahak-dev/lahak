@@ -1,8 +1,8 @@
-{% macro input(label, name, value, required) %}
+{% macro input(label, name, input_type, value, required) %}
     <fieldset>
       <label>
         {{label}}
-        <input name="{{name}}" value="{{value}}" required="{{required.unwrap_or(false)}}"/>
+    <input name="{{name}}" value="{{value}}" type="{{input_type}}" required="{{required.unwrap_or(false)}}"/>
       </label>
     </fieldset>
 {% endmacro %}
