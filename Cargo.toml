@@ -19,6 +19,7 @@ askama = { version = "0.12.1", features = ["with-axum"] }
 askama_axum = "0.4.0"
 async-trait = "0.1.77"
 axum = "0.7.3"
+axum-embed = "0.1.0"
 axum-login = "0.13.1"
 clap = { version = "4.4.12", features = ["derive"] }
 deadpool-postgres = { version = "0.12.1", features = ["serde"] }
