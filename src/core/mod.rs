@@ -1,4 +1,5 @@
 pub mod configuration;
+pub mod validation_errors;
 pub mod db;
 pub mod extractors;
 pub mod i18n;

@@ -1485,6 +1485,7 @@ dependencies = [
  "djangohashers",
  "figment",
  "fluent-templates",
+ "heck",
  "once_cell",
  "refinery",
  "reqwest",

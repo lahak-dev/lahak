@@ -6,3 +6,13 @@
       </label>
     </fieldset>
 {% endmacro %}
+
+{% macro global_form_errors(errors) %}
+{% if let Some(errors) = errors %}
+{% if let Some(global_errors) = errors.get("__global__") %}
+{% for error in global_errors %}
+{{ meta.fluent(error.code) }}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endmacro %}
