@@ -37,7 +37,7 @@ pub async fn get_listener_and_application(
     let mut app = Router::new()
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
-        .nest_service("/static/", static_assets)
+        .fallback_service(static_assets)
         .merge(auth::get_routes())
         .with_state(app_state)
         .layer(TraceLayer::new_for_http())
