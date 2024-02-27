@@ -8,7 +8,7 @@ use axum::{
     RequestPartsExt,
 };
 use fluent_templates::Loader;
-use unic_langid::LanguageIdentifier;
+use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
 
 #[derive(Debug)]
 pub struct TemplateMeta {
@@ -16,15 +16,16 @@ pub struct TemplateMeta {
     pub direction: String,
     pub site_name: String,
     pub debug: bool,
+    parsed_lang: Result<LanguageIdentifier, LanguageIdentifierError>,
 }
 
 impl TemplateMeta {
     pub fn fluent(&self, text_id: &str) -> String {
-        let parsed_lang = &self.language.parse::<LanguageIdentifier>();
-        if let Err(_) = parsed_lang {
+        if let Err(_) = &self.parsed_lang {
             return text_id.to_owned();
         }
-        let lang = parsed_lang.as_ref().unwrap();
+        // TODO handle cases where language could not be parsed
+        let lang = &self.parsed_lang.as_ref().unwrap();
 
         LOCALES
             .lookup(&lang, text_id)
@@ -44,11 +45,16 @@ where
         parts
             .extract_with_state::<AppState, _>(state)
             .await
-            .map(|s| Self {
-                language: s.settings.application.language,
-                direction: s.settings.application.direction,
-                site_name: s.settings.application.site_name,
-                debug: s.settings.application.debug,
+            .map(|s| {
+                let lang = s.settings.application.language;
+                let parsed_lang = lang.parse::<LanguageIdentifier>();
+                Self {
+                    language: lang,
+                    direction: s.settings.application.direction,
+                    site_name: s.settings.application.site_name,
+                    debug: s.settings.application.debug,
+                    parsed_lang,
+                }
             })
             .map_err(|_| (StatusCode::BAD_REQUEST, "`User-Agent` header is missing"))
     }
