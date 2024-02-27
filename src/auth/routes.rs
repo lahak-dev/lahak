@@ -29,7 +29,7 @@ pub async fn login(meta: TemplateMeta) -> impl IntoResponse {
     }
 }
 
-#[instrument]
+#[instrument(skip_all, fields(username=creds.username))]
 pub async fn do_login(
     meta: TemplateMeta,
     mut auth_session: AuthSession,
