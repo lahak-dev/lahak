@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use axum_login::{AuthnBackend, UserId};
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::check_password_tolerant;
+use tracing::instrument;
 
 use super::{errors::LoginError, forms::LoginForm, models::User};
 
@@ -22,6 +23,7 @@ impl AuthnBackend for Backend {
     type Credentials = LoginForm;
     type Error = LoginError;
 
+    #[instrument()]
     async fn authenticate(
         &self,
         creds: Self::Credentials,
@@ -38,11 +40,11 @@ impl AuthnBackend for Backend {
         if let Some(user) = opt_user {
             let pass_ok = check_password_tolerant(&creds.password, &user.password_hash);
             if !user.is_active {
-                return Err(LoginError::DisabledAccount);
+                return Ok(None);
             }
             match pass_ok {
                 true => Ok(Some(user)),
-                false => Err(LoginError::InvalidCredentials),
+                false => Ok(None),
             }
         } else {
             // check password with some dummy hash
@@ -51,7 +53,7 @@ impl AuthnBackend for Backend {
                 &creds.password,
                 "$argon2id$v=19$m=16,t=2,p=1$YXNmNXdldHdlcw$zdVZUjAT/XHTZjh6WLuSgA",
             );
-            Err(LoginError::InvalidCredentials)
+            Ok(None)
         }
     }
 

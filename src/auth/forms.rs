@@ -38,7 +38,7 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[derive(Deserialize, Default, Validate)]
+#[derive(Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
     pub username: String,
     pub password: String,

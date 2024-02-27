@@ -1,24 +1,62 @@
+use crate::core::validation_errors::{validation_errors_as_hashmap, ValidationErrorsMap};
 use askama::Template;
-use axum::{response::IntoResponse, routing::get, Router};
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Redirect},
+    routing::get,
+    Form, Router,
+};
+use tracing::instrument;
+use validator::{ValidationError, ValidationErrors};
 
 use crate::core::{extractors::TemplateMeta, state::AppState};
 
-use super::forms::LoginForm;
+use super::{backend::AuthSession, forms::LoginForm};
 
 #[derive(Template)]
 #[template(path = "auth/login.html")]
-struct LoginTemplate {
+struct LoginTemplate<'a> {
     meta: TemplateMeta,
     form: LoginForm,
+    errors: Option<ValidationErrorsMap<'a>>,
 }
 
 pub async fn login(meta: TemplateMeta) -> impl IntoResponse {
     LoginTemplate {
         meta,
         form: LoginForm::default(),
+        errors: None,
     }
 }
 
+#[instrument]
+pub async fn do_login(
+    meta: TemplateMeta,
+    mut auth_session: AuthSession,
+    Form(creds): Form<LoginForm>,
+) -> impl IntoResponse {
+    let auth_res = auth_session.authenticate(creds.clone()).await;
+    if auth_res.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    let user = auth_res.unwrap();
+    if user.is_none() {
+        let mut errors = ValidationErrors::new();
+        errors.add("__global__", ValidationError::new("login-failed"));
+        let template = LoginTemplate {
+            meta,
+            form: creds,
+            errors: Some(validation_errors_as_hashmap(&errors)),
+        };
+        return (StatusCode::UNAUTHORIZED, template).into_response();
+    }
+    let user = user.unwrap();
+    if auth_session.login(&user).await.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    return Redirect::to("/").into_response();
+}
+
 pub fn get_routes() -> Router<AppState> {
-    Router::new().route("/login", get(login))
+    Router::new().route("/login", get(login).post(do_login))
 }
