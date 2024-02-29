@@ -1,2 +1,4 @@
 /target
 dev.toml
+assets/css/*
+!assets/css/.gitkeep

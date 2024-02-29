@@ -55,3 +55,7 @@ once_cell = "1.19.0"
 reqwest = "0.11.23"
 scraper = "0.18.1"
 test-context = "0.1.4"
+
+[build-dependencies]
+flate2 = "1.0.28"
+lightningcss = "1.0.0-alpha.54"
