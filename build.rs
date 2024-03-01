@@ -10,6 +10,7 @@ use flate2::{write::GzEncoder, Compression};
 use lightningcss::{
     printer::PrinterOptions,
     stylesheet::{MinifyOptions, ParserOptions, StyleSheet},
+    targets::{Features, Targets},
 };
 
 fn main() {
@@ -33,6 +34,10 @@ fn minify_and_compress_assets() {
             let minified = css
                 .to_css(PrinterOptions {
                     minify: true,
+                    targets: Targets {
+                        include: Features::Nesting,
+                        ..Default::default()
+                    },
                     ..Default::default()
                 })
                 .unwrap();
