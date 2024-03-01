@@ -1,3 +1,5 @@
+use crate::auth::{backend::AuthSession, models::User};
+
 use super::i18n::LOCALES;
 use super::state::AppState;
 
@@ -5,7 +7,7 @@ use axum::{
     async_trait,
     extract::{FromRef, FromRequestParts},
     http::{request::Parts, StatusCode},
-    RequestPartsExt,
+    Extension, RequestPartsExt,
 };
 use fluent_templates::Loader;
 use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
@@ -17,6 +19,7 @@ pub struct TemplateMeta {
     pub site_name: String,
     pub debug: bool,
     parsed_lang: Result<LanguageIdentifier, LanguageIdentifierError>,
+    pub user: Option<User>,
 }
 
 impl TemplateMeta {
@@ -31,6 +34,14 @@ impl TemplateMeta {
             .lookup(&lang, text_id)
             .unwrap_or_else(|| text_id.to_owned())
     }
+
+    pub fn is_authenticated(&self) -> bool {
+        self.user.is_some()
+    }
+
+    pub fn is_anonymous(&self) -> bool {
+        self.user.is_none()
+    }
 }
 
 #[async_trait]
@@ -42,20 +53,20 @@ where
     type Rejection = (StatusCode, &'static str);
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        parts
-            .extract_with_state::<AppState, _>(state)
+        let app_state = AppState::from_ref(state);
+        let lang = app_state.settings.application.language;
+        let parsed_lang = lang.parse::<LanguageIdentifier>();
+        let Extension(session) = parts
+            .extract::<Extension<AuthSession>>()
             .await
-            .map(|s| {
-                let lang = s.settings.application.language;
-                let parsed_lang = lang.parse::<LanguageIdentifier>();
-                Self {
-                    language: lang,
-                    direction: s.settings.application.direction,
-                    site_name: s.settings.application.site_name,
-                    debug: s.settings.application.debug,
-                    parsed_lang,
-                }
-            })
-            .map_err(|_| (StatusCode::BAD_REQUEST, "`User-Agent` header is missing"))
+            .map_err(|_| (StatusCode::BAD_REQUEST, "`User-Agent` header is missing"))?;
+        Ok(Self {
+            language: lang,
+            direction: app_state.settings.application.direction,
+            site_name: app_state.settings.application.site_name,
+            debug: app_state.settings.application.debug,
+            parsed_lang,
+            user: session.user,
+        })
     }
 }

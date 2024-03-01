@@ -23,6 +23,12 @@
         </ul>
       </nav>
     </header>
+      {% match meta.user %}
+        {% when Some with (user) %}
+          hello {{ user.username }}
+        {% when None %}
+          login
+      {% endmatch %}
     <main class="container">
       {% block content %}Content goes here{% endblock %}
     </main>
