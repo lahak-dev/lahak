@@ -40,7 +40,7 @@ impl SessionStore for PostgreSQLStore {
         ON CONFLICT (id) DO UPDATE
         SET
             data = excluded.data,
-            expires = excluded.expires,
+            expires = excluded.expires
 
         "#
         );
