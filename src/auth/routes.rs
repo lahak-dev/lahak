@@ -1,4 +1,5 @@
 use crate::core::validation_errors::{validation_errors_as_hashmap, ValidationErrorsMap};
+use crate::fluent_args;
 use askama::Template;
 use axum::{
     http::StatusCode,
@@ -6,7 +7,6 @@ use axum::{
     routing::get,
     Form, Router,
 };
-use fluent::fluent_args;
 use tracing::instrument;
 use validator::{ValidationError, ValidationErrors};
 
