@@ -53,7 +53,7 @@ fn minify_and_compress_assets() {
 
 fn compress_asset(content: &[u8], target_path: &PathBuf) {
     let target_enc = append_ext("gz", target_path);
-    let target = fs::File::create(&target_enc).unwrap();
+    let target = fs::File::create(target_enc).unwrap();
     let mut enc = GzEncoder::new(target, Compression::best());
     let mut content = Cursor::new(content);
     copy(&mut content, &mut enc).unwrap();
@@ -61,16 +61,16 @@ fn compress_asset(content: &[u8], target_path: &PathBuf) {
 }
 
 pub fn prepend_ext(ext: impl AsRef<OsStr>, path: &Path) -> PathBuf {
-    let mut parent: PathBuf = path.parent().unwrap().to_owned().into();
+    let mut parent: PathBuf = path.parent().unwrap().to_owned();
     let stem = path.file_stem().unwrap();
     let orig_ext = path.extension();
     parent.push(stem);
     let mut parent_string: OsString = parent.into();
     parent_string.push(".");
-    parent_string.push(ext.as_ref().to_owned());
-    if orig_ext.is_some() {
+    parent_string.push(ext.as_ref());
+    if let Some(ext) = orig_ext {
         parent_string.push(".");
-        parent_string.push(orig_ext.unwrap().to_owned());
+        parent_string.push(ext);
     }
 
     parent_string.into()

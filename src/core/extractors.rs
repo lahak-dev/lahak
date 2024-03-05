@@ -27,19 +27,19 @@ pub struct TemplateMeta {
 
 impl TemplateMeta {
     pub fn fluent(&self, text_id: &str) -> String {
-        if let Err(_) = &self.parsed_lang {
+        if self.parsed_lang.is_err() {
             return text_id.to_owned();
         }
         // TODO handle cases where language could not be parsed
         let lang = &self.parsed_lang.as_ref().unwrap();
 
         LOCALES
-            .lookup(&lang, text_id)
+            .lookup(lang, text_id)
             .unwrap_or_else(|| text_id.to_owned())
     }
 
     pub fn fluent_with_args<'a>(&self, text_id: &'a str, args: &'a FluentArgs) -> String {
-        if let Err(_) = &self.parsed_lang {
+        if self.parsed_lang.is_err() {
             return text_id.to_owned();
         }
         // TODO handle cases where language could not be parsed
@@ -52,7 +52,7 @@ impl TemplateMeta {
             hash_args.insert(key, val.to_owned());
         });
         LOCALES
-            .lookup_with_args(&lang, text_id, &hash_args)
+            .lookup_with_args(lang, text_id, &hash_args)
             .unwrap_or_else(|| text_id.to_owned())
     }
 

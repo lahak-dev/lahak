@@ -16,7 +16,7 @@ use figment::{
 pub fn get_configuration(config_file: &Option<PathBuf>) -> Result<Settings, figment::Error> {
     let mut settings_figment = Figment::from(Serialized::defaults(Settings::default()));
     let mut tmp_config_file = config_file;
-    let config_from_env = env::var("LAHAK_SETTINGS").map(|c| PathBuf::from(c)).ok();
+    let config_from_env = env::var("LAHAK_SETTINGS").map(PathBuf::from).ok();
     if config_file.is_none() {
         tmp_config_file = &config_from_env;
     }
