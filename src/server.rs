@@ -2,6 +2,7 @@ use askama::Template;
 use axum::{http::StatusCode, middleware, routing::get, Router};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
+use fluent::fluent_args;
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::time::Duration;

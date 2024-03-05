@@ -25,7 +25,8 @@
     </header>
       {% match meta.user %}
         {% when Some with (user) %}
-          hello {{ user.username }}
+        {% let username = user.username.as_str() %}
+        {{ meta.fluent_with_args("hello-user", fluent_args!("user" => username)) }}
         {% when None %}
           login
       {% endmatch %}

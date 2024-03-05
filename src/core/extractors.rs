@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::auth::{backend::AuthSession, models::User};
 
 use super::i18n::LOCALES;
@@ -9,6 +11,7 @@ use axum::{
     http::{request::Parts, StatusCode},
     Extension, RequestPartsExt,
 };
+use fluent::{FluentArgs, FluentValue};
 use fluent_templates::Loader;
 use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
 
@@ -32,6 +35,24 @@ impl TemplateMeta {
 
         LOCALES
             .lookup(&lang, text_id)
+            .unwrap_or_else(|| text_id.to_owned())
+    }
+
+    pub fn fluent_with_args<'a>(&self, text_id: &'a str, args: &'a FluentArgs) -> String {
+        if let Err(_) = &self.parsed_lang {
+            return text_id.to_owned();
+        }
+        // TODO handle cases where language could not be parsed
+        let lang = &self.parsed_lang.as_ref().unwrap();
+
+        // This is ugly, as we convert to a HashMap for fluent-templats, which converts back to
+        // FluentArgs
+        let mut hash_args: HashMap<&str, FluentValue> = HashMap::new();
+        args.iter().for_each(|(key, val)| {
+            hash_args.insert(key, val.to_owned());
+        });
+        LOCALES
+            .lookup_with_args(&lang, text_id, &hash_args)
             .unwrap_or_else(|| text_id.to_owned())
     }
 

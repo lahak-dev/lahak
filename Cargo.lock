@@ -1716,6 +1716,7 @@ dependencies = [
  "djangohashers",
  "figment",
  "flate2",
+ "fluent",
  "fluent-templates",
  "heck",
  "lightningcss",
