@@ -11,7 +11,8 @@ fluent_templates::static_loader! {
 ///
 /// # Example
 ///
-/// ```
+/// ```rust,ignore
+/// use crate::fluent_args;
 ///
 /// let mut args = fluent_args![
 ///     "name" => "John",

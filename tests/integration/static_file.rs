@@ -5,7 +5,7 @@ use test_context::test_context;
 #[test_context(TestContext)]
 #[tokio::test]
 async fn static_file_handler_works(ctx: &mut TestContext) {
-    let resp = reqwest::get(format!("{}/static/css/pico.min.css", ctx.url))
+    let resp = reqwest::get(format!("{}/css/pico.min.css", ctx.url))
         .await
         .unwrap();
 
