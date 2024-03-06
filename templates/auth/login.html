@@ -5,7 +5,7 @@
 <div class="grid">
   <div></div>
   <div>
-    <form method="post" action="/login">
+    <form method="post" action="/auth/login">
       <h1>{{ meta.fluent("login") }}</h1>
       {% call form::global_form_errors(errors) %}
       {% call form::input(meta.fluent("username"), "username", "text", form.username, None) %}

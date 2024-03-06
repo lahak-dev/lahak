@@ -39,7 +39,7 @@ pub async fn get_listener_and_application(
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
         .fallback_service(static_assets)
-        .merge(auth::get_routes())
+        .nest("/auth", auth::get_routes())
         .with_state(app_state)
         .layer(TraceLayer::new_for_http())
         .layer(auth_layer);
