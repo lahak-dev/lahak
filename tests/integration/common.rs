@@ -1,3 +1,5 @@
+use std::ops::DerefMut;
+
 use deadpool_postgres::Pool;
 use lahak::core::configuration::settings::DatabaseSettings;
 use lahak::core::configuration::{get_configuration, Settings};
@@ -95,6 +97,11 @@ pub async fn spawn_test_app(configuration: &Settings) -> String {
     format!("http://127.0.0.1:{port}")
 }
 
+mod embedded {
+    use refinery::embed_migrations;
+    embed_migrations!();
+}
+
 /// Configures and sets up a new db for the test
 async fn configure_database(config: &DatabaseSettings) -> Pool {
     let mut db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
@@ -112,6 +119,12 @@ async fn configure_database(config: &DatabaseSettings) -> Pool {
         .expect("Failed to create database");
 
     db_conn = get_db_conn(config, ConnOpts::WithDB).await;
+    let mut conn = db_conn.get().await.unwrap();
+    let client = conn.deref_mut().deref_mut();
+    embedded::migrations::runner()
+        .run_async(client)
+        .await
+        .unwrap();
 
     db_conn
 }
