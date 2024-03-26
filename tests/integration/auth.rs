@@ -54,7 +54,7 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     let status = resp.status();
     let body = resp.text().await.unwrap();
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert!(body.contains("alert-danger"));
+    assert!(body.contains("alert-error"));
     assert!(body.contains("username"));
     assert!(body.contains("password"));
 }

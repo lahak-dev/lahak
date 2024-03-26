@@ -78,7 +78,8 @@ where
         let Extension(session) = parts
             .extract::<Extension<AuthSession>>()
             .await
-            .map_err(|_| (StatusCode::BAD_REQUEST, "`User-Agent` header is missing"))?;
+            .map_err(|_| (StatusCode::BAD_REQUEST, "Error extracting session"))?;
+
         Ok(Self {
             language: lang,
             direction: app_state.settings.application.direction,

@@ -16,20 +16,20 @@
         <ul>
           <li><strong><a href="/">{{ meta.site_name }}</a></strong></li>
         </ul>
+{% block user_panel %}
         <ul>
-          <li><a href="#">About</a></li>
-          <li><a href="#">Services</a></li>
-          <li><a href="#">Products</a></li>
-        </ul>
-      </nav>
-    </header>
-      {% match meta.user %}
+        {% match meta.user %}
         {% when Some with (user) %}
         {% let username = user.username.as_str() %}
-        {{ meta.fluent_with_args("hello-user", fluent_args!("user" => username)) }}
+          <li>{{ meta.fluent_with_args("hello-user", fluent_args!("user" => username)) }}</li>
+          <li><a href="/auth/logout">{{ meta.fluent("logout")}}</a></li>
         {% when None %}
-          login
-      {% endmatch %}
+          <li><a href="/auth/login">{{ meta.fluent("login")}}</a></li>
+        {% endmatch %}
+        </ul>
+{% endblock user_panel %}
+      </nav>
+    </header>
     <main class="container">
       {% block content %}Content goes here{% endblock %}
     </main>

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title%}{{ meta.fluent("logged-out")}}{% endblock %}
+
+{% block user_panel %}{% endblock %}
+
+{% block content %}
+  <div class="alert alert-success" role="alert">{{ meta.fluent("logged-out")}}</div>
+{% endblock %}

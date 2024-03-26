@@ -1,5 +1,4 @@
 use crate::core::validation_errors::{validation_errors_as_hashmap, ValidationErrorsMap};
-use crate::fluent_args;
 use askama::Template;
 use axum::{
     http::StatusCode,
@@ -20,6 +19,12 @@ struct LoginTemplate<'a> {
     meta: TemplateMeta,
     form: LoginForm,
     errors: Option<ValidationErrorsMap<'a>>,
+}
+
+#[derive(Template)]
+#[template(path = "auth/logout.html")]
+struct LogoutTemplate {
+    meta: TemplateMeta,
 }
 
 pub async fn login(meta: TemplateMeta) -> impl IntoResponse {
@@ -58,6 +63,18 @@ pub async fn do_login(
     return Redirect::to("/").into_response();
 }
 
+pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> impl IntoResponse {
+    match auth_session.logout().await {
+        Ok(_) => {
+            meta.user = None;
+            LogoutTemplate { meta }.into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
 pub fn get_routes() -> Router<AppState> {
-    Router::new().route("/login", get(login).post(do_login))
+    Router::new()
+        .route("/login", get(login).post(do_login))
+        .route("/logout", get(logout))
 }
