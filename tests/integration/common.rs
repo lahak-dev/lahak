@@ -26,7 +26,6 @@ pub struct TestContext {
     pub db_pool: Pool,
 }
 
-#[async_trait::async_trait]
 impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();

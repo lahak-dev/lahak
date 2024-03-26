@@ -10,7 +10,7 @@ pub struct NewUserForm {
     pub email: String,
     #[validate(length(min = 4))]
     pub password: String,
-    #[validate(must_match = "password", length(min = 4))]
+    #[validate(must_match(other = "password"), length(min = 4))]
     pub password_again: String,
     pub is_admin: bool,
     pub is_superuser: bool,

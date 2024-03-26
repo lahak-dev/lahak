@@ -33,9 +33,7 @@ impl TemplateMeta {
         // TODO handle cases where language could not be parsed
         let lang = &self.parsed_lang.as_ref().unwrap();
 
-        LOCALES
-            .lookup(lang, text_id)
-            .unwrap_or_else(|| text_id.to_owned())
+        LOCALES.lookup(lang, text_id)
     }
 
     pub fn fluent_with_args<'a>(
@@ -49,9 +47,7 @@ impl TemplateMeta {
         // TODO handle cases where language could not be parsed
         let lang = &self.parsed_lang.as_ref().unwrap();
 
-        LOCALES
-            .lookup_with_args(lang, text_id, args)
-            .unwrap_or_else(|| text_id.to_owned())
+        LOCALES.lookup_with_args(lang, text_id, args)
     }
 
     pub fn is_authenticated(&self) -> bool {
