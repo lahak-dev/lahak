@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {%- import "macros/form.html" as form -%}
 {% block title%}{{ meta.fluent("login")}}{% endblock %}
+
+{% block user_panel %}{% endblock %}
+
 {% block content %}
+{% if meta.is_authenticated() %}
+  <div class="alert alert-warning" role="alert">{{ meta.fluent("already-logged-in")}}</div>
+{% else %}
 <div class="grid">
   <div></div>
   <div>
@@ -15,4 +21,5 @@
   </div>
   <div></div>
 </div>
+{% endif %}
 {% endblock %}
