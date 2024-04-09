@@ -1,9 +1,11 @@
 use crate::common::TestContext;
+use lahak::auth::models::User;
+
 use fake::{
-    faker::internet::en::{Password, Username},
+    faker::internet::en::{Password, SafeEmail, Username},
     Fake,
 };
-use reqwest::StatusCode;
+use reqwest::{redirect::Policy, StatusCode};
 use test_context::test_context;
 
 #[test_context(TestContext)]
@@ -57,4 +59,43 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     assert!(body.contains("alert-error"));
     assert!(body.contains("username"));
     assert!(body.contains("password"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_page_success(ctx: &mut TestContext) {
+    let username = Username().fake::<String>();
+    let password = Password(4..20).fake::<String>();
+    let email = SafeEmail().fake::<String>();
+
+    // create the user
+    User::create(
+        &ctx.db_pool,
+        &username,
+        &email,
+        &password,
+        false,
+        false,
+        true,
+    )
+    .await
+    .unwrap();
+
+    let data = [("username", username), ("password", password)];
+
+    let client = reqwest::Client::builder()
+        .redirect(Policy::none())
+        .build()
+        .unwrap();
+    let resp = client
+        .post(format!("{}/auth/login", ctx.url))
+        .form(&data)
+        .send()
+        .await
+        .expect("Could not send post form");
+
+    let status = resp.status();
+    let location = resp.headers().get("Location").unwrap();
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(location, "/")
 }
