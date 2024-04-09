@@ -23,7 +23,7 @@ pub async fn create_user(
     );
 
     let conn = get_db_conn(&settings.database, WithDB).await;
-    let res = User::create(&conn, &new_user).await;
+    let res = User::create_from_form(&conn, &new_user).await;
 
     if let Err(e) = res {
         eprintln!("Error creating user: {}", e);

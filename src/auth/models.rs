@@ -26,20 +26,46 @@ pub struct User {
 
 impl User {
     /// Validate and saves the user in the db.
-    pub async fn create(pool: &Pool, create_form: &NewUserForm) -> Result<(), CreateUserError> {
+    pub async fn create_from_form(
+        pool: &Pool,
+        create_form: &NewUserForm,
+    ) -> Result<(), CreateUserError> {
         create_form.validate()?;
+
+        User::create(
+            pool,
+            &create_form.username,
+            &create_form.email,
+            &create_form.password,
+            create_form.is_admin,
+            create_form.is_superuser,
+            true,
+        )
+        .await
+    }
+
+    pub async fn create(
+        pool: &Pool,
+        username: &str,
+        email: &str,
+        password: &str,
+        is_admin: bool,
+        is_superuser: bool,
+        is_active: bool,
+    ) -> Result<(), CreateUserError> {
         let uid = Uuid::new_v4();
         let client = pool.get().await?;
 
         client.execute(
             r#"INSERT INTO users (id, username, email, password_hash, is_admin, is_superuser, is_active)
-            VALUES ($1, $2, $3, $4, $5, $6, true)"#,
+            VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
             &[&uid,
-            &create_form.username,
-            &create_form.email,
-            &make_password(&create_form.password),
-            &create_form.is_admin,
-            &create_form.is_superuser]
+            &username,
+            &email,
+            &make_password(password),
+            &is_admin,
+            &is_superuser,
+            &is_active]
         )
         .await
         .map_err(|e| {
