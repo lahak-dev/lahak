@@ -1,11 +1,7 @@
 use crate::core::validation_errors::{validation_errors_as_hashmap, ValidationErrorsMap};
 use askama::Template;
-use axum::{
-    http::StatusCode,
-    response::{IntoResponse, Redirect},
-    routing::get,
-    Form, Router,
-};
+use axum::response::{IntoResponse, Redirect};
+use axum::{http::StatusCode, routing::get, Form, Router};
 use axum_csrf::CsrfToken;
 use tracing::instrument;
 use validator::{ValidationError, ValidationErrors};
