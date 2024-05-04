@@ -11,9 +11,7 @@ use test_context::test_context;
 #[test_context(TestContext)]
 #[tokio::test]
 async fn login_page_get_works(ctx: &mut TestContext) {
-    let resp = reqwest::get(format!("{}/auth/login", ctx.url))
-        .await
-        .unwrap();
+    let resp = reqwest::get(ctx.url("/auth/login")).await.unwrap();
 
     let status = resp.status();
     let body = resp.text().await.unwrap();
@@ -30,7 +28,7 @@ async fn login_page_get_works(ctx: &mut TestContext) {
 async fn login_page_invalid_fails(ctx: &mut TestContext) {
     let client = reqwest::Client::new();
     let resp = client
-        .post(format!("{}/auth/login", ctx.url))
+        .post(ctx.url("/auth/login"))
         .send()
         .await
         .expect("Failed to execute request");
@@ -47,7 +45,7 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     ];
 
     let resp = client
-        .post(format!("{}/auth/login", ctx.url))
+        .post(ctx.url("/auth/login"))
         .form(&data)
         .send()
         .await
@@ -88,7 +86,7 @@ async fn login_page_success(ctx: &mut TestContext) {
         .build()
         .unwrap();
     let resp = client
-        .post(format!("{}/auth/login", ctx.url))
+        .post(ctx.url("/auth/login"))
         .form(&data)
         .send()
         .await

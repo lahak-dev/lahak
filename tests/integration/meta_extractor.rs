@@ -11,7 +11,7 @@ fn get_tag<'a>(document: &'a Html, tag: &'a str) -> ElementRef<'a> {
 #[test_context(TestContext)]
 #[tokio::test]
 async fn template_meta_extractor_default_settings_works(ctx: &mut TestContext) {
-    let resp = reqwest::get(format!("{}/", ctx.url)).await.unwrap();
+    let resp = reqwest::get(ctx.url("/")).await.unwrap();
 
     let status = resp.status();
     let body = resp.text().await.unwrap();

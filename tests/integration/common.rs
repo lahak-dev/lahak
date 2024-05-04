@@ -26,6 +26,13 @@ pub struct TestContext {
     pub db_pool: Pool,
 }
 
+impl TestContext {
+    /// Get the full url for the test server's host and port
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{path}", &self.url)
+    }
+}
+
 impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();
