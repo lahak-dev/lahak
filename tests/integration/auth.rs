@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::common::TestContext;
 use lahak::auth::models::User;
 
@@ -5,8 +7,20 @@ use fake::{
     faker::internet::en::{Password, SafeEmail, Username},
     Fake,
 };
-use reqwest::{redirect::Policy, StatusCode};
+use reqwest::{redirect::Policy, Client, StatusCode};
+use scraper::{Html, Selector};
 use test_context::test_context;
+
+const LOGIN_URL: &str = "/auth/login";
+
+async fn get_authentication_token(client: &Client, ctx: &mut TestContext, url: &str) -> String {
+    let get_resp = client.get(ctx.url(url)).send().await.unwrap();
+    let body = get_resp.text().await.unwrap();
+    let document = Html::parse_document(&body);
+    let selector = Selector::parse(r#"input[name="authentication_token"]"#).unwrap();
+    let input = document.select(&selector).next().unwrap();
+    input.value().attr("value").unwrap().to_owned()
+}
 
 #[test_context(TestContext)]
 #[tokio::test]
@@ -21,14 +35,24 @@ async fn login_page_get_works(ctx: &mut TestContext) {
 
     assert!(body.contains("username"));
     assert!(body.contains("password"));
+    assert!(body.contains("authentication_token"));
 }
 
 #[test_context(TestContext)]
 #[tokio::test]
 async fn login_page_invalid_fails(ctx: &mut TestContext) {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .cookie_store(true)
+        .build()
+        .unwrap();
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+
+    let mut form = HashMap::new();
+    form.insert("authentication_token", &token);
+
     let resp = client
-        .post(ctx.url("/auth/login"))
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
         .send()
         .await
         .expect("Failed to execute request");
@@ -36,17 +60,18 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     let status = resp.status();
     let body = resp.text().await.unwrap();
 
-    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(!body.is_empty());
 
-    let data = [
-        ("username", Username().fake::<String>()),
-        ("password", Password(4..20).fake::<String>()),
-    ];
+    let username = Username().fake::<String>();
+    let password = Password(4..20).fake::<String>();
+
+    form.insert("username", &username);
+    form.insert("password", &password);
 
     let resp = client
-        .post(ctx.url("/auth/login"))
-        .form(&data)
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
         .send()
         .await
         .expect("Could not send post form");
@@ -79,15 +104,22 @@ async fn login_page_success(ctx: &mut TestContext) {
     .await
     .unwrap();
 
-    let data = [("username", username), ("password", password)];
-
     let client = reqwest::Client::builder()
+        .cookie_store(true)
         .redirect(Policy::none())
         .build()
         .unwrap();
+
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+    let form = [
+        ("authentication_token", token),
+        ("username", username),
+        ("password", password),
+    ];
+
     let resp = client
-        .post(ctx.url("/auth/login"))
-        .form(&data)
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
         .send()
         .await
         .expect("Could not send post form");
