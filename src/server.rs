@@ -1,5 +1,6 @@
 use askama::Template;
 use axum::{http::StatusCode, middleware, routing::get, Router};
+use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
 use tokio::net::TcpListener;
@@ -32,8 +33,10 @@ pub async fn get_listener_and_application(
     let session_layer = SessionManagerLayer::new(session_store.clone())
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
     let auth_backend = Backend::new(db_pool);
-    let auth_layer = AuthManagerLayerBuilder::new(auth_backend, session_layer).build();
+    let auth_layer = AuthManagerLayerBuilder::new(auth_backend, session_layer.clone()).build();
+
     let static_assets = ServeEmbed::<Assets>::new();
+    let csrf_layer = CsrfLayer::new(CsrfConfig::default());
 
     let mut app = Router::new()
         .route("/", get(index))
@@ -42,7 +45,9 @@ pub async fn get_listener_and_application(
         .nest("/auth", auth::get_routes())
         .with_state(app_state)
         .layer(TraceLayer::new_for_http())
-        .layer(auth_layer);
+        .layer(session_layer)
+        .layer(auth_layer)
+        .layer(csrf_layer);
 
     if settings.application.production {
         app = app.layer(middleware::from_fn(add_owasp_headers));

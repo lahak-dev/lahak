@@ -42,4 +42,5 @@ impl NewUserForm {
 pub struct LoginForm {
     pub username: String,
     pub password: String,
+    pub authentication_token: String,
 }

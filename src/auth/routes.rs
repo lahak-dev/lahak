@@ -6,6 +6,7 @@ use axum::{
     routing::get,
     Form, Router,
 };
+use axum_csrf::CsrfToken;
 use tracing::instrument;
 use validator::{ValidationError, ValidationErrors};
 
@@ -27,20 +28,31 @@ struct LogoutTemplate {
     meta: TemplateMeta,
 }
 
-pub async fn login(meta: TemplateMeta) -> impl IntoResponse {
-    LoginTemplate {
+pub async fn login(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
+    let form = LoginForm {
+        authentication_token: token.authenticity_token().unwrap(),
+        ..LoginForm::default()
+    };
+
+    let template = LoginTemplate {
         meta,
-        form: LoginForm::default(),
+        form,
         errors: None,
-    }
+    };
+
+    (token, template)
 }
 
 #[instrument(skip_all, fields(username=creds.username))]
 pub async fn do_login(
     meta: TemplateMeta,
     mut auth_session: AuthSession,
+    token: CsrfToken,
     Form(creds): Form<LoginForm>,
 ) -> impl IntoResponse {
+    if token.verify(&creds.authentication_token).is_err() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let auth_res = auth_session.authenticate(creds.clone()).await;
     if auth_res.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();

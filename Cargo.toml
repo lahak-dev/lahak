@@ -21,6 +21,7 @@ async-trait = "0.1.79"
 axum = "0.7.5"
 axum-embed = "0.1.0"
 axum-login = "0.15.0"
+axum_csrf = { version = "0.9.0", features = ["layer"] }
 clap = { version = "4.5.4", features = ["derive"] }
 deadpool-postgres = { version = "0.12.1", features = ["serde"] }
 djangohashers = "1.7.2"

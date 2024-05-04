@@ -7,6 +7,7 @@
     </fieldset>
 {% endmacro %}
 
+
 {% macro global_form_errors(errors) %}
 {% if let Some(errors) = errors %}
 {% if let Some(global_errors) = errors.get("__global__") %}
@@ -17,4 +18,9 @@
 </div>
 {% endif %}
 {% endif %}
+{% endmacro %}
+
+
+{% macro csrf_token(token) %}
+  <input type="hidden" name="authentication_token" value="{{token}}"/>
 {% endmacro %}
