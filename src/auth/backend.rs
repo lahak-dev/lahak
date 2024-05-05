@@ -2,7 +2,6 @@ use async_trait::async_trait;
 use axum_login::{AuthnBackend, UserId};
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::check_password_tolerant;
-use tracing::instrument;
 
 use super::{errors::LoginError, forms::LoginForm, models::User};
 
@@ -23,7 +22,6 @@ impl AuthnBackend for Backend {
     type Credentials = LoginForm;
     type Error = LoginError;
 
-    #[instrument()]
     async fn authenticate(
         &self,
         creds: Self::Credentials,
