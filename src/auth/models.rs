@@ -1,14 +1,15 @@
 use axum_login::AuthUser;
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
+use lahak_derive::FromRow;
 use time::OffsetDateTime;
-use tokio_postgres::{error::SqlState, Row};
+use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 use validator::Validate;
 
 use super::{errors::CreateUserError, forms::NewUserForm};
 
-#[derive(Clone)]
+#[derive(Clone, FromRow)]
 pub struct User {
     pub id: Uuid,
     pub email: String,
@@ -107,24 +108,5 @@ impl AuthUser for User {
 
     fn session_auth_hash(&self) -> &[u8] {
         self.password_hash.as_bytes()
-    }
-}
-
-impl From<Row> for User {
-    fn from(value: Row) -> Self {
-        Self {
-            id: value.get("id"),
-            email: value.get("email"),
-            username: value.get("username"),
-            full_name: value.get("full_name"),
-            password_hash: value.get("password_hash"),
-            is_admin: value.get("is_admin"),
-            is_superuser: value.get("is_superuser"),
-            is_active: value.get("is_active"),
-            is_email_confirmed: value.get("is_email_confirmed"),
-            properties: value.get("properties"),
-            created_at: value.get("created_at"),
-            updated_at: value.get("updated_at"),
-        }
     }
 }
