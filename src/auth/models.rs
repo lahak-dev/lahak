@@ -1,6 +1,7 @@
 use axum_login::AuthUser;
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
+use educe::Educe;
 use lahak_derive::FromRow;
 use time::OffsetDateTime;
 use tokio_postgres::error::SqlState;
@@ -9,12 +10,14 @@ use validator::Validate;
 
 use super::{errors::CreateUserError, forms::NewUserForm};
 
-#[derive(Clone, FromRow)]
+#[derive(Educe, Clone, FromRow)]
+#[educe(Debug)]
 pub struct User {
     pub id: Uuid,
     pub email: String,
     pub username: String,
     pub full_name: Option<String>,
+    #[educe(Debug(ignore))]
     pub password_hash: String,
     pub is_admin: bool,
     pub is_superuser: bool,
@@ -75,27 +78,6 @@ impl User {
         })?;
 
         Ok(())
-    }
-}
-
-// Implement `Debug` manually to avoid accidentally logging the
-// password hash.
-impl std::fmt::Debug for User {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("User")
-            .field("id", &self.id)
-            .field("email", &self.email)
-            .field("username", &self.username)
-            .field("full_name", &self.full_name)
-            .field("password_hash", &"[redacted]")
-            .field("is_admin", &self.is_admin)
-            .field("is_superuser", &self.is_superuser)
-            .field("is_active", &self.is_active)
-            .field("is_email_confirmed", &self.is_email_confirmed)
-            .field("properties", &self.properties)
-            .field("created_at", &self.created_at)
-            .field("updated_at", &self.updated_at)
-            .finish()
     }
 }
 

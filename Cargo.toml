@@ -56,6 +56,7 @@ unic-langid = "0.9.4"
 uuid = { version = "1.8.0", features = ["v4", "fast-rng", "macro-diagnostics", "serde"] }
 validator = { version = "0.18.1", features = ["derive"] }
 lahak_derive = { path = "./lahak_derive/" }
+educe = "0.5.11"
 
 [dev-dependencies]
 fake = "2.9.2"
