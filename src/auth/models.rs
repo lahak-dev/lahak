@@ -53,14 +53,12 @@ impl User {
         is_superuser: bool,
         is_active: bool,
     ) -> Result<(), CreateUserError> {
-        let uid = Uuid::new_v4();
         let client = pool.get().await?;
 
         client.execute(
-            r#"INSERT INTO users (id, username, email, password_hash, is_admin, is_superuser, is_active)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
-            &[&uid,
-            &username,
+            r#"INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
+            VALUES ($1, $2, $3, $4, $5, $6)"#,
+            &[&username,
             &email,
             &make_password(password),
             &is_admin,

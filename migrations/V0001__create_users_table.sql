@@ -2,7 +2,7 @@
 BEGIN;
 
     CREATE TABLE users (
-        id UUID NOT NULL,
+        id UUID NOT NULL DEFAULT gen_random_uuid(),
         email VARCHAR(254) NOT NULL UNIQUE,
         username VARCHAR(150) NOT NULL UNIQUE,
         full_name VARCHAR(255),
