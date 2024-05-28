@@ -35,8 +35,8 @@ fn error_to_fluent_keystring(error: &ValidationError) -> String {
     match code {
         "length" => {
             let (has_min, has_max) = (
-                error.params.get("min").is_some(),
-                error.params.get("max").is_some(),
+                error.params.contains_key("min"),
+                error.params.contains_key("max"),
             );
             match (has_min, has_max) {
                 (true, false) => "length-min".into(),
