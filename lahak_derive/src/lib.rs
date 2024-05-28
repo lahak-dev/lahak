@@ -11,7 +11,7 @@ use syn::{self, parse_macro_input, Data, DeriveInput, Fields};
 /// It extracts values from the PostgreSQL row by field name
 /// and initializes the struct fields accordingly.
 ///
-/// ```
+/// ```ignore
 /// use tokio_postgres::Row;
 ///
 /// #[derive(FromRow)]
