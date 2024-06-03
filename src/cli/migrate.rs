@@ -41,8 +41,9 @@ pub async fn show_migrations(settings: &Settings) {
         }
     };
     applied_migrations.reverse();
-    let mut pending_migrations = runner
-        .get_migrations()
+    let mut all_migrations = runner.get_migrations().to_owned();
+    all_migrations.sort_by_key(|m| m.version());
+    let mut pending_migrations = all_migrations
         .iter()
         .skip(applied_migrations.len())
         .collect::<Vec<_>>();
