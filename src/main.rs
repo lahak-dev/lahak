@@ -13,7 +13,7 @@ async fn main() {
     let configuration =
         configuration::get_configuration(&args.config).expect("Error getting configuration");
 
-    let subscriber = get_subscriber("info,lahak=trace,tower_http=debug,axum=trace".into());
+    let subscriber = get_subscriber("info".into());
     init_subscriber(subscriber);
 
     match &args.command {

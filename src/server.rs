@@ -4,10 +4,11 @@ use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
 use tokio::net::TcpListener;
-use tower_http::trace::TraceLayer;
+use tower_http::trace::{self, TraceLayer};
 use tower_sessions::cookie::time::Duration;
 use tower_sessions::SessionManagerLayer;
 use tower_sessions_core::Expiry;
+use tracing::Level;
 
 use crate::auth;
 use crate::auth::backend::Backend;
@@ -44,7 +45,11 @@ pub async fn get_listener_and_application(
         .fallback_service(static_assets)
         .nest("/auth", auth::get_routes())
         .with_state(app_state)
-        .layer(TraceLayer::new_for_http())
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(trace::DefaultMakeSpan::new().level(Level::INFO))
+                .on_response(trace::DefaultOnResponse::new().level(Level::INFO)),
+        )
         .layer(session_layer)
         .layer(auth_layer)
         .layer(csrf_layer);
