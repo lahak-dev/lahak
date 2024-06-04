@@ -26,3 +26,11 @@ pub enum LoginError {
     #[error("Inactive account")]
     DisabledAccount,
 }
+
+#[derive(Debug, thiserror::Error)]
+pub enum PermissionError {
+    #[error("DB connection error")]
+    ConnectionError(#[from] PoolError),
+    #[error("Failed to create permissions")]
+    DBError(#[from] tokio_postgres::Error),
+}
