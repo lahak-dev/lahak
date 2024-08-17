@@ -2,3 +2,5 @@
 dev.toml
 assets/css/*
 !assets/css/.gitkeep
+assets/js/*
+!assets/js/.gitkeep

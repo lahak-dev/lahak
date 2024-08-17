@@ -71,6 +71,7 @@ uuid = { version = "1.8.0", features = [
 validator = { version = "0.18.1", features = ["derive"] }
 lahak_derive = { path = "./lahak_derive/" }
 educe = "0.6.0"
+axum-htmx = "0.6.0"
 
 [dev-dependencies]
 fake = "2.9.2"

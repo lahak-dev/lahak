@@ -18,10 +18,11 @@ fn main() {
     println!("cargo:rerun-if-changed=migrations");
     println!("cargo:rerun-if-changed=templates");
     println!("cargo:rerun-if-changed=assets-src");
-    minify_and_compress_assets();
+    minify_and_compress_css();
+    compress_js();
 }
 
-fn minify_and_compress_assets() {
+fn minify_and_compress_css() {
     fs::create_dir_all("./assets/css").unwrap();
     fs::read_dir("./assets-src/css/")
         .unwrap()
@@ -48,6 +49,23 @@ fn minify_and_compress_assets() {
             let content = minified.code.as_bytes();
             target.write_all(content).unwrap();
             compress_asset(content, &target_path);
+        })
+}
+
+fn compress_js() {
+    fs::create_dir_all("./assets/js").unwrap();
+    fs::read_dir("./assets-src/js/")
+        .unwrap()
+        .filter(|entry| entry.is_ok() && entry.as_ref().unwrap().path().is_file())
+        .map(|entry| entry.unwrap().path())
+        .for_each(|path| {
+            let content = fs::read(&path).unwrap();
+            let base = path.strip_prefix("./assets-src").unwrap();
+            let mut target_path = PathBuf::from_str("./assets").unwrap();
+            target_path.push(base);
+            let mut target = fs::File::create(&target_path).unwrap();
+            target.write_all(&content).unwrap();
+            compress_asset(&content, &target_path);
         })
 }
 
