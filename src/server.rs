@@ -1,5 +1,4 @@
-use askama::Template;
-use axum::{http::StatusCode, middleware, routing::get, Router};
+use axum::{middleware, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
@@ -10,17 +9,15 @@ use tower_sessions::SessionManagerLayer;
 use tower_sessions_core::Expiry;
 use tracing::Level;
 
-use crate::auth;
 use crate::auth::backend::Backend;
 use crate::core::app::AppRegistry;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
-use crate::core::extractors::TemplateMeta;
 use crate::core::pg_store::PostgreSQLStore;
 use crate::core::server::middleware::add_owasp_headers;
 use crate::core::state::AppState;
 use crate::core::static_file::Assets;
-use crate::fluent_args;
+use crate::{auth, homepage_and_health};
 
 pub async fn get_listener_and_application(
     settings: &Settings,
@@ -43,8 +40,6 @@ pub async fn get_listener_and_application(
     regiser_apps(&mut app_registry);
 
     let mut app = Router::new()
-        .route("/", get(index))
-        .route("/health-check", get(|| async { StatusCode::OK }))
         .merge(app_registry.get_routes())
         .fallback_service(static_assets)
         .with_state(app_state)
@@ -70,15 +65,9 @@ pub async fn get_listener_and_application(
 }
 
 pub fn regiser_apps(registry: &mut AppRegistry) {
+    registry.register(
+        "".to_string(),
+        Box::new(homepage_and_health::HomeApp::default()),
+    );
     registry.register("/auth".to_string(), Box::new(auth::AuthApp::default()));
-}
-
-#[derive(Template)]
-#[template(path = "index.html")]
-struct IndexTemplate {
-    meta: TemplateMeta,
-}
-
-async fn index(meta: TemplateMeta) -> IndexTemplate {
-    IndexTemplate { meta }
 }
