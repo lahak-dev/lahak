@@ -1,5 +1,5 @@
 use crate::common::{get_tests_configuration, spawn_test_app};
-use lahak::core::server::owasp_headers;
+use lahak::core::http::owasp_headers;
 
 #[tokio::test]
 async fn security_headers_added_in_production() {
