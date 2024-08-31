@@ -12,6 +12,7 @@ use crate::core::{extractors::TemplateMeta, state::AppState};
 
 use super::{backend::AuthSession, forms::LoginForm};
 
+/// Login page template
 #[derive(Template)]
 #[template(path = "auth/login.html")]
 struct LoginTemplate<'a> {
@@ -20,6 +21,7 @@ struct LoginTemplate<'a> {
     errors: Option<ValidationErrorsMap<'a>>,
 }
 
+/// Partial template for the login form, included by LoginTemplate
 #[derive(Template)]
 #[template(path = "auth/_login_form.html")]
 struct LoginFormTemplate<'a> {
@@ -28,6 +30,7 @@ struct LoginFormTemplate<'a> {
     errors: Option<ValidationErrorsMap<'a>>,
 }
 
+/// Logout page template
 #[derive(Template)]
 #[template(path = "auth/logout.html")]
 struct LogoutTemplate {
@@ -49,6 +52,7 @@ pub async fn login(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
     (token, template)
 }
 
+/// login POST handler (full and htmx boosted)
 #[instrument(skip_all, fields(username=creds.username))]
 pub async fn do_login(
     meta: TemplateMeta,
@@ -99,6 +103,7 @@ pub async fn do_login(
     }
 }
 
+/// Logout handler
 pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> impl IntoResponse {
     match auth_session.logout().await {
         Ok(_) => {
