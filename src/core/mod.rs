@@ -1,5 +1,6 @@
+pub mod admin;
+pub mod app;
 pub mod configuration;
-pub mod validation_errors;
 pub mod db;
 pub mod extractors;
 pub mod i18n;
@@ -8,3 +9,4 @@ pub mod server;
 pub mod state;
 pub mod static_file;
 pub mod telemetry;
+pub mod validation_errors;

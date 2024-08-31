@@ -12,6 +12,7 @@ use tracing::Level;
 
 use crate::auth;
 use crate::auth::backend::Backend;
+use crate::core::app::AppRegistry;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::extractors::TemplateMeta;
@@ -38,12 +39,14 @@ pub async fn get_listener_and_application(
 
     let static_assets = ServeEmbed::<Assets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
+    let mut app_registry = AppRegistry::default();
+    regiser_apps(&mut app_registry);
 
     let mut app = Router::new()
         .route("/", get(index))
         .route("/health-check", get(|| async { StatusCode::OK }))
+        .merge(app_registry.get_routes())
         .fallback_service(static_assets)
-        .nest("/auth", auth::get_routes())
         .with_state(app_state)
         .layer(
             TraceLayer::new_for_http()
@@ -64,6 +67,10 @@ pub async fn get_listener_and_application(
     );
     let listener = tokio::net::TcpListener::bind(host).await.unwrap();
     (listener, app, session_store)
+}
+
+pub fn regiser_apps(registry: &mut AppRegistry) {
+    registry.register("/auth".to_string(), Box::new(auth::AuthApp::default()));
 }
 
 #[derive(Template)]
