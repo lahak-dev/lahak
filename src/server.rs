@@ -31,7 +31,7 @@ pub async fn get_listener_and_application(
     let session_store = PostgreSQLStore::new(db_pool.clone());
     let session_layer = SessionManagerLayer::new(session_store.clone())
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
-    let auth_backend = Backend::new(db_pool);
+    let auth_backend = Backend::new(db_pool.clone());
     let auth_layer = AuthManagerLayerBuilder::new(auth_backend, session_layer.clone()).build();
 
     let static_assets = ServeEmbed::<Assets>::new();
@@ -51,6 +51,10 @@ pub async fn get_listener_and_application(
         .layer(session_layer)
         .layer(auth_layer)
         .layer(csrf_layer);
+
+    tokio::spawn(async move {
+        app_registry.ensure_permissions(db_pool).await;
+    });
 
     if settings.application.production {
         app = app.layer(middleware::from_fn(add_owasp_headers));

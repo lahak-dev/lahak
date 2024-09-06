@@ -30,3 +30,27 @@ pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> P
     let mgr = Manager::from_config(pg_config, NoTls, mgr_config);
     Pool::builder(mgr).max_size(16).build().unwrap()
 }
+
+/// Builds the parameters for a multi insert query
+///
+/// e.g:
+/// ```
+/// use lahak::core::db::build_multi_insert_query_params;
+/// let rows = 2;
+/// let columns = 3;
+/// let multi_params = build_multi_insert_query_params(rows, columns);
+/// assert_eq!(multi_params, "($1, $2, $3), ($4, $5, $6)");
+///
+/// ```
+pub fn build_multi_insert_query_params(rows: usize, columns: usize) -> String {
+    (0..rows)
+        .map(|row_idx| {
+            let col_params = (1..=columns)
+                .map(|col_idx| format!("${}", row_idx * columns + col_idx))
+                .collect::<Vec<String>>()
+                .join(", ");
+            format!("({col_params})")
+        })
+        .collect::<Vec<String>>()
+        .join(", ")
+}

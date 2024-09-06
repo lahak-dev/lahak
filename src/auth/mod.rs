@@ -19,4 +19,8 @@ impl App for AuthApp {
             .route("/login", get(login).post(do_login))
             .route("/logout", get(logout))
     }
+
+    fn get_models_names(&self) -> Option<Vec<String>> {
+        Some(vec!["user".to_string(), "group".to_string()])
+    }
 }

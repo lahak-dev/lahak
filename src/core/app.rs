@@ -8,6 +8,9 @@
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
+use deadpool_postgres::Pool;
+
+use crate::core::db::build_multi_insert_query_params;
 
 use super::{admin::AdminModel, state::AppState};
 
@@ -15,10 +18,33 @@ pub trait App: Send + Sync {
     /// Get the routes for the app
     fn get_routes(&self) -> axum::Router<crate::core::state::AppState>;
 
-    /// Get the permissions the app registers
-    fn get_permissions(&self) -> Vec<String> {
-        vec![]
+    /// Get the optional models names the app, will be used to calculate the default permissions
+    fn get_models_names(&self) -> Option<Vec<String>> {
+        None
     }
+
+    /// The default permissions to create during registration, based on the models names
+    fn get_defult_permissions(&self) -> Option<Vec<String>> {
+        self.get_models_names().map(|models_names| {
+            models_names
+                .iter()
+                .flat_map(|model_name| {
+                    vec![
+                        format!("{model_name}.add"),
+                        format!("{model_name}.change"),
+                        format!("{model_name}.delete"),
+                        format!("{model_name}.view"),
+                    ]
+                })
+                .collect()
+        })
+    }
+
+    /// Get the permissions the app registers
+    fn get_permissions(&self) -> Option<Vec<String>> {
+        self.get_defult_permissions()
+    }
+
     /// Get the admin sites for the app models
     fn get_admin_sites(&self) -> Vec<Box<dyn AdminModel>> {
         vec![]
@@ -49,5 +75,32 @@ impl AppRegistry {
             router = router.nest(&app_entry.url_root, app);
         }
         router
+    }
+
+    pub async fn ensure_permissions(&self, db_pool: Pool) {
+        let apps = self.apps.clone();
+        let permissions: Vec<String> = apps
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|app_entry| app_entry.app.get_permissions())
+            .flatten()
+            .collect();
+        tracing::info!("Ensuring {} permissions", permissions.len());
+
+        let client = db_pool.get().await.unwrap();
+        let multi_insert_params = build_multi_insert_query_params(permissions.len(), 1);
+
+        let query = format!(
+            r#"INSERT INTO permissions (name) VALUES {multi_insert_params}
+              ON CONFLICT (name) DO NOTHING"#
+        );
+
+        let result = client.execute_raw(&query, &permissions).await;
+        if let Ok(count) = result {
+            tracing::info!("{count} new Permissions inserted");
+        } else {
+            tracing::error!("Failed to insert permissions: {:?}", result);
+        }
     }
 }
