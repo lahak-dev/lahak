@@ -92,9 +92,7 @@ impl AuthUser for User {
     }
 }
 
-/// Represent a permission in the db
-#[derive(Debug, FromRow)]
+#[derive(Debug, FromRow, Clone, Eq, PartialEq, Hash)]
 pub struct Permission {
-    pub id: Uuid,
     pub name: String,
 }

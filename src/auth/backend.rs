@@ -1,10 +1,12 @@
+use std::collections::HashSet;
+
 use async_trait::async_trait;
-use axum_login::{AuthnBackend, UserId};
+use axum_login::{AuthnBackend, AuthzBackend, UserId};
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::check_password_tolerant;
 use tracing::instrument;
 
-use super::{errors::LoginError, forms::LoginForm, models::User};
+use super::{errors::LoginError, forms::LoginForm, models::Permission, models::User};
 
 #[derive(Debug, Clone)]
 pub struct Backend {
@@ -65,6 +67,36 @@ impl AuthnBackend for Backend {
             .map(|row| row.into());
 
         Ok(user)
+    }
+}
+
+#[async_trait]
+impl AuthzBackend for Backend {
+    type Permission = Permission;
+
+    async fn get_group_permissions(
+        &self,
+        user: &Self::User,
+    ) -> Result<HashSet<Self::Permission>, Self::Error> {
+        let conn = self.pool.get().await?;
+        let permissions: HashSet<Self::Permission> = conn
+            .query(
+                r#"
+                SELECT DISTINCT permissions.name
+                FROM users
+                JOIN users_groups ON users.id = users_groups.user_id
+                JOIN groups_permissions ON users_groups.group_id = groups_permissions.group_id
+                JOIN permissions ON groups_permissions.permission_id = permissions.id
+                WHERE users.id = $1
+                "#,
+                &[&user.id],
+            )
+            .await?
+            .into_iter()
+            .map(|row| row.into())
+            .collect();
+
+        Ok(permissions)
     }
 }
 
