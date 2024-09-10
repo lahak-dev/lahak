@@ -2,13 +2,13 @@ use crate::core::validation_errors::{validation_errors_as_hashmap, ValidationErr
 use askama::Template;
 use axum::http::Uri;
 use axum::response::{IntoResponse, Redirect};
-use axum::{http::StatusCode, routing::get, Form, Router};
+use axum::{http::StatusCode, Form};
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
 use tracing::instrument;
 use validator::{ValidationError, ValidationErrors};
 
-use crate::core::{extractors::TemplateMeta, state::AppState};
+use crate::core::extractors::TemplateMeta;
 
 use super::{backend::AuthSession, forms::LoginForm};
 
@@ -112,10 +112,4 @@ pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> im
         }
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
-}
-
-pub fn get_routes() -> Router<AppState> {
-    Router::new()
-        .route("/login", get(login).post(do_login))
-        .route("/logout", get(logout))
 }

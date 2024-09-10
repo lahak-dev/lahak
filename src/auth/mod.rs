@@ -5,7 +5,6 @@ pub mod models;
 mod routes;
 
 use axum::{routing::get, Router};
-pub use routes::get_routes;
 use routes::{do_login, login, logout};
 
 use crate::core::app::App;
