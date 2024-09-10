@@ -15,3 +15,4 @@ pub(crate) const DEFAULT_DB_HOST: &str = "localhost";
 pub(crate) const DEFAULT_DB_PORT: u16 = 5432;
 pub(crate) const DEFAULT_DB_NAME: &str = "lahak";
 pub(crate) const DEFAULT_DB_REQUIRE_TLS: bool = false;
+pub(crate) const DEFAULT_ADMIN_URL: &str = "/admin";

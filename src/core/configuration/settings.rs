@@ -17,6 +17,7 @@ pub struct ApplicationSettings {
     pub site_name: String,
     pub debug: bool,
     pub production: bool,
+    pub admin_url: String,
 }
 
 impl Default for ApplicationSettings {
@@ -30,6 +31,7 @@ impl Default for ApplicationSettings {
             site_name: defaults::DEFAULT_SITE_NAME.to_string(),
             debug: defaults::DEFAULT_DEBUG,
             production: defaults::DEFAULT_PRODUCTION,
+            admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
         }
     }
 }
