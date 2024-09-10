@@ -8,7 +8,7 @@ use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 use validator::Validate;
 
-use super::errors::{CreateUserError, PermissionError};
+use super::errors::CreateUserError;
 use super::forms::NewUserForm;
 
 #[derive(Educe, Clone, FromRow)]

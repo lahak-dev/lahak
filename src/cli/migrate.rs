@@ -35,10 +35,7 @@ pub async fn show_migrations(settings: &Settings) {
 
     let mut applied_migrations = {
         let m = runner.get_applied_migrations_async(client).await;
-        match m {
-            Ok(applied) => applied,
-            Err(_) => Vec::new(),
-        }
+        m.unwrap_or_default()
     };
     applied_migrations.reverse();
     let mut all_migrations = runner.get_migrations().to_owned();
