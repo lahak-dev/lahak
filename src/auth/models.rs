@@ -92,32 +92,6 @@ impl AuthUser for User {
     }
 }
 
-#[derive(Debug)]
-pub enum PermissionsOpts<'a> {
-    /// Create default permissions for a specific model
-    ///
-    /// Assuming `Default`, for model `user`, this will create the permissions:
-    /// - `user.add`
-    /// - `user.change`
-    /// - `user.delete`
-    /// - `user.view`
-    Default,
-    /// Create default permissions + custom ones in the vec.
-    ///
-    /// Assuming `DefaultPlusCustom(vec!["can_ping", "can_pong"])` for model `user`,
-    /// will create in addition to the default ones above:
-    /// - `user.can_ping`
-    /// - `user.can_pong`
-    DefaultPlusCustom(Vec<&'a str>),
-    /// Create just the custom permissions, without the default ones.
-    ///
-    /// Assuming `CustomOnly(vec!["can_ping", "can_pong"])` for model `user`,
-    /// will create *only*:
-    /// - `user.can_ping`
-    /// - `user.can_pong`
-    CustomOnly(Vec<&'a str>),
-}
-
 /// Represent a permission in the db
 #[derive(Debug, FromRow)]
 pub struct Permission {
