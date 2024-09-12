@@ -74,6 +74,30 @@ impl AuthnBackend for Backend {
 impl AuthzBackend for Backend {
     type Permission = Permission;
 
+    async fn get_user_permissions(
+        &self,
+        user: &Self::User,
+    ) -> Result<HashSet<Self::Permission>, Self::Error> {
+        let conn = self.pool.get().await?;
+        let permissions: HashSet<Self::Permission> = conn
+            .query(
+                r#"
+                SELECT DISTINCT permissions.name
+                FROM users
+                JOIN user_permissions on user_permissions.user_id = users.id
+                JOIN permissions ON user_permissions.permission_id = permissions.id
+                WHERE users.id = $1
+                "#,
+                &[&user.id],
+            )
+            .await?
+            .into_iter()
+            .map(|row| row.into())
+            .collect();
+
+        Ok(permissions)
+    }
+
     async fn get_group_permissions(
         &self,
         user: &Self::User,
@@ -97,6 +121,17 @@ impl AuthzBackend for Backend {
             .collect();
 
         Ok(permissions)
+    }
+
+    async fn has_perm(
+        &self,
+        user: &Self::User,
+        perm: Self::Permission,
+    ) -> Result<bool, Self::Error> {
+        if user.is_superuser {
+            return Ok(true);
+        }
+        Ok(self.get_all_permissions(user).await?.contains(&perm))
     }
 }
 
