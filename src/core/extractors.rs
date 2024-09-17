@@ -30,7 +30,7 @@ impl TemplateMeta {
         if self.parsed_lang.is_err() {
             return text_id.to_owned();
         }
-        // TODO handle cases where language could not be parsed
+        // TODO: handle cases where language could not be parsed
         let lang = &self.parsed_lang.as_ref().unwrap();
 
         LOCALES.lookup(lang, text_id)
@@ -69,6 +69,7 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
+        // TODO: choose the language based on some cookie or ACCEPT-LANGUAGE header
         let lang = app_state.settings.application.language;
         let parsed_lang = lang.parse::<LanguageIdentifier>();
         let Extension(session) = parts
