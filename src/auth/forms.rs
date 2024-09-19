@@ -1,3 +1,4 @@
+use lahak_derive::LahakForm;
 use serde::Deserialize;
 use validator::Validate;
 
@@ -38,9 +39,12 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[derive(Deserialize, Default, Validate, Debug, Clone)]
+// #[add_lahak_form_fields]
+#[derive(Deserialize, Default, Validate, Debug, Clone, LahakForm)]
 pub struct LoginForm {
-    pub username: String,
-    pub password: String,
+    #[widget(input_type = "hidden")]
     pub authentication_token: String,
+    pub username: String,
+    #[widget(input_type = "password")]
+    pub password: String,
 }

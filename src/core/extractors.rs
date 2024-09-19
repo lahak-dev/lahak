@@ -31,7 +31,7 @@ impl TemplateMeta {
             return text_id.to_owned();
         }
         // TODO: handle cases where language could not be parsed
-        let lang = &self.parsed_lang.as_ref().unwrap();
+        let lang = self.parsed_lang.as_ref().unwrap();
 
         LOCALES.lookup(lang, text_id)
     }

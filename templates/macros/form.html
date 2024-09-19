@@ -2,25 +2,32 @@
     <fieldset>
       <label>
         {{label}}
-    <input name="{{name}}" value="{{value}}" type="{{input_type}}" required="{{required.unwrap_or(false)}}"/>
+    <input name="{{name}}" value="{{value}}" type="{{input_type}}"{% if required %} required{% endif %}/>
       </label>
     </fieldset>
 {% endmacro %}
 
-
-{% macro global_form_errors(errors) %}
-{% if let Some(errors) = errors %}
-{% if let Some(global_errors) = errors.get("__global__") %}
-<div class="alert alert-error" role="alert">
-{% for error in global_errors %}
-{{ meta.fluent(error.code) }}
-{% endfor %}
-</div>
-{% endif %}
-{% endif %}
+{% macro input_hidden(name, value) %}
+    <input type="hidden" name="{{name}}" value="{{value}}"/>
 {% endmacro %}
 
+{% macro widget(widget) %}
+    {% match widget.input_type %}
+      {% when crate::core::widgets::InputType::Hidden %}
+          {% call input_hidden(widget.name, widget.value) %}
+      {% when crate::core::widgets::InputType::Global %}
+          {% call global_form_errors(widget.errors) %}
+      {% else %}
+          {% call input(meta.fluent(widget.label), widget.name, widget.input_type, widget.value, widget.required) %}
+    {% endmatch %}
+{% endmacro %}
 
-{% macro csrf_token(token) %}
-  <input type="hidden" name="authentication_token" value="{{token}}"/>
+{% macro global_form_errors(errors) %}
+    {% if let Some(global_errors) = errors %}
+        <div class="alert alert-error" role="alert">
+          {% for error in global_errors %}
+          {{ meta.fluent(error.code) }}
+          {% endfor %}
+        </div>
+    {% endif %}
 {% endmacro %}

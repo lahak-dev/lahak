@@ -9,6 +9,7 @@ use tracing::instrument;
 use validator::{ValidationError, ValidationErrors};
 
 use crate::core::extractors::TemplateMeta;
+use crate::core::forms::LahakForm;
 
 use super::{backend::AuthSession, forms::LoginForm};
 

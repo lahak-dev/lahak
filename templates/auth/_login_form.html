@@ -2,9 +2,8 @@
 
     <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
       <h1>{{ meta.fluent("login") }}</h1>
-      {% call form::csrf_token(form.authentication_token) %}
-      {% call form::global_form_errors(errors) %}
-      {% call form::input(meta.fluent("username"), "username", "text", form.username, None) %}
-      {% call form::input(meta.fluent("password"), "password", "password", form.password, None) %}
+      {% for widget in form.get_widgets() %}
+        {% call form::widget(widget) %}
+      {% endfor %}
       <input type="submit" value="{{meta.fluent("login") }}" />
     </form>

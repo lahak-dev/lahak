@@ -1,6 +1,7 @@
 use proc_macro::TokenStream;
 
 mod from_row;
+mod lahak_form;
 
 /// Derive macro implementing `From<tokio_postgres::Row>` for a struct.
 /// The struct must have named fields.
@@ -29,4 +30,14 @@ mod from_row;
 #[proc_macro_derive(FromRow)]
 pub fn from_row(input: TokenStream) -> TokenStream {
     from_row::from_row_impl(input)
+}
+
+#[proc_macro_derive(LahakForm, attributes(widget))]
+pub fn lahak_form(input: TokenStream) -> TokenStream {
+    lahak_form::lahak_form_impl(input)
+}
+
+#[proc_macro_attribute]
+pub fn add_lahak_form_errors(args: TokenStream, input: TokenStream) -> TokenStream {
+    lahak_form::add_lahak_form_errors_impl(args, input)
 }
