@@ -10,5 +10,4 @@ pub mod pg_store;
 pub mod state;
 pub mod static_file;
 pub mod telemetry;
-pub mod validation_errors;
 pub mod widgets;
