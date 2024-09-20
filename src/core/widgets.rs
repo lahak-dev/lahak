@@ -57,7 +57,7 @@ impl Display for InputType {
 }
 
 #[derive(Default, Debug, Clone)]
-pub struct Widget {
+pub struct Widget<'a> {
     pub id: String,
     pub name: String,
     pub label: String,
@@ -67,5 +67,5 @@ pub struct Widget {
     pub disabled: bool,
     pub readonly: bool,
     pub required: bool,
-    pub errors: Option<Vec<ValidationError>>,
+    pub errors: Option<&'a Vec<ValidationError>>,
 }

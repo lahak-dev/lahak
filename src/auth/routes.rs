@@ -15,7 +15,7 @@ use super::{backend::AuthSession, forms::LoginForm};
 
 /// Login page template
 #[derive(Template)]
-#[template(path = "auth/login.html")]
+#[template(path = "auth/login.html", whitespace = "minimize")]
 struct LoginTemplate<'a> {
     meta: TemplateMeta,
     form: LoginForm,
