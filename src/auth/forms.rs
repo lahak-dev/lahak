@@ -44,6 +44,7 @@ impl NewUserForm {
 pub struct LoginForm {
     #[widget(input_type = "hidden")]
     pub authentication_token: String,
+    #[widget(required = true)]
     pub username: String,
     #[widget(input_type = "password")]
     pub password: String,

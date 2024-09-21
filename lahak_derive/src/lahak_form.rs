@@ -9,6 +9,7 @@ struct WidgetAttr {
     input_type: Option<String>,
     label: Option<String>,
     skip: Option<bool>,
+    required: Option<bool>,
 }
 
 pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
@@ -83,6 +84,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
             let attrs = WidgetAttr::from_field(f).unwrap();
             let label = attrs.label.clone().unwrap_or_else(|| field_name.clone());
             let input_type = attrs.input_type.unwrap_or_else(|| "text".to_string());
+            let required = attrs.required.unwrap_or_default();
             let skip = attrs.skip.unwrap_or(false);
 
             if skip {
@@ -95,6 +97,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                     name: #field_name.to_string(),
                     input_type: #input_type.into(),
                     label: #label.into(),
+                    required: #required,
                     value: self.#ident.clone(),
                     ..crate::core::widgets::Widget::default()
                 },
