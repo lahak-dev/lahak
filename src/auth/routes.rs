@@ -64,6 +64,7 @@ pub async fn do_login(
     if auth_res.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
+    creds.is_valid();
     let user = auth_res.unwrap();
     if user.is_none() {
         // Login failed

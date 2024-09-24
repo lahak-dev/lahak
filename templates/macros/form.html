@@ -1,8 +1,11 @@
-{% macro input(label, name, input_type, value, required) %}
+{% macro input(widget) %}
     <fieldset>
       <label>
-        {{label}}
-    <input name="{{name}}" value="{{value}}" type="{{input_type}}"{% if required %} required{% endif %}/>
+        {{meta.fluent(widget.label)}}
+        <input name="{{widget.name}}" value="{{widget.value}}" type="{{widget.input_type}}"
+          {% if widget.required %}required{% endif %}
+          {% if widget.has_errors() %}aria-invalid="true"{% endif %}
+        />
       </label>
     </fieldset>
 {% endmacro %}
@@ -18,7 +21,7 @@
       {% when crate::core::widgets::InputType::Global %}
           {% call global_form_errors(widget.errors) %}
       {% else %}
-          {% call input(meta.fluent(widget.label), widget.name, widget.input_type, widget.value, widget.required) %}
+          {% call input(widget) %}
     {% endmatch %}
 {% endmacro %}
 

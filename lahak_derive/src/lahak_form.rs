@@ -54,6 +54,10 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                         self.errors.get_mut(field).unwrap().push(converted_error);
                         Ok(())
                     }
+
+                    fn get_errors(&self) -> &crate::core::forms::FormErrors {
+                        &self.errors
+                    }
                 }
             };
 
@@ -99,6 +103,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                     label: #label.into(),
                     required: #required,
                     value: self.#ident.clone(),
+                    errors: self.errors.get(#field_name),
                     ..crate::core::widgets::Widget::default()
                 },
             })
@@ -139,7 +144,7 @@ pub fn add_lahak_form_errors_impl(_args: TokenStream, input: TokenStream) -> Tok
     let new_field: Field = syn::parse_quote! {
         #[widget(skip)]
         #[serde(skip)]
-        pub errors: std::collections::HashMap<String, Vec<validator::ValidationError>>
+        pub errors: crate::core::forms::FormErrors
     };
 
     // Generate the modified struct

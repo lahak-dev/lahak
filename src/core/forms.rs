@@ -1,11 +1,33 @@
 use heck::ToKebabCase;
+use std::collections::HashMap;
 use validator::{Validate, ValidationError};
 
 use super::widgets::Widget;
 
+// Type for the form errors
+pub type FormErrors = HashMap<String, Vec<validator::ValidationError>>;
+
 pub trait LahakForm: Validate {
     fn get_widgets(&self) -> Vec<Widget>;
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
+    fn get_errors(&self) -> &FormErrors;
+    fn is_valid(&mut self) -> bool {
+        let is_empty = self.get_errors().is_empty();
+        if is_empty {
+            // not validated yet, or all valid (in that case we shouldn't check again but leave it
+            // for now)
+            let validation_result = self.validate();
+            if let Err(validation_errors) = validation_result {
+                for (field, error) in validation_errors.field_errors() {
+                    for e in error {
+                        self.add_error_to_field(field, e).unwrap();
+                    }
+                }
+            }
+        }
+        let errors = self.get_errors();
+        errors.is_empty()
+    }
 }
 
 /// Transforms [ValidationError] error code to fluent translatable key

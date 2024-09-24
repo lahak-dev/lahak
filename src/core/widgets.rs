@@ -19,6 +19,7 @@ pub enum InputType {
     Global,
 }
 
+// TODO: Implement all input types
 impl From<&str> for InputType {
     fn from(type_name: &str) -> Self {
         match type_name {
@@ -68,4 +69,10 @@ pub struct Widget<'a> {
     pub readonly: bool,
     pub required: bool,
     pub errors: Option<&'a Vec<ValidationError>>,
+}
+
+impl<'a> Widget<'a> {
+    pub fn has_errors(&self) -> bool {
+        self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty()
+    }
 }
