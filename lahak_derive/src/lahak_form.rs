@@ -102,7 +102,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                     input_type: #input_type.into(),
                     label: #label.into(),
                     required: #required,
-                    value: self.#ident.clone(),
+                    value: self.#ident.clone().to_string(),
                     errors: self.errors.get(#field_name),
                     ..crate::core::widgets::Widget::default()
                 },
