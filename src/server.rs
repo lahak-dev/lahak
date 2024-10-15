@@ -41,6 +41,10 @@ pub async fn get_listener_and_application(
 
     let mut app = Router::new()
         .merge(app_registry.get_routes())
+        .nest(
+            &settings.application.admin_url,
+            app_registry.get_admin_routes(),
+        )
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(

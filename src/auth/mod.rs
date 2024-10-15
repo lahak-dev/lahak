@@ -1,3 +1,4 @@
+mod admin;
 pub mod backend;
 pub mod errors;
 pub mod forms;
@@ -21,5 +22,12 @@ impl App for AuthApp {
 
     fn get_models_names(&self) -> Option<Vec<String>> {
         Some(vec!["user".to_string(), "group".to_string()])
+    }
+
+    fn get_admin_models(&self) -> Vec<std::sync::Arc<dyn crate::core::admin::AdminModel>> {
+        vec![
+            std::sync::Arc::new(admin::UserAdmin {}),
+            std::sync::Arc::new(admin::GroupAdmin {}),
+        ]
     }
 }

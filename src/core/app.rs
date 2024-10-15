@@ -46,7 +46,7 @@ pub trait App: Send + Sync {
     }
 
     /// Get the admin sites for the app models
-    fn get_admin_sites(&self) -> Vec<Box<dyn AdminModel>> {
+    fn get_admin_models(&self) -> Vec<Arc<dyn AdminModel>> {
         vec![]
     }
 }
@@ -67,13 +67,32 @@ impl AppRegistry {
         apps.push(AppEntry { url_root, app });
     }
 
+    /// Get the routes for all the registered apps, excluding the admin routes
     pub fn get_routes(&self) -> Router<AppState> {
         let apps = self.apps.lock().unwrap();
         let mut router = Router::new();
         for app_entry in apps.iter() {
-            let app = app_entry.app.get_routes();
-            router = router.nest(&app_entry.url_root, app);
+            let app_routes = app_entry.app.get_routes();
+            router = router.nest(&app_entry.url_root, app_routes);
         }
+        router
+    }
+
+    /// Get the admin routes for all the registered apps
+    pub fn get_admin_routes(&self) -> Router<AppState> {
+        let apps = self.apps.lock().unwrap();
+        let mut router = Router::new();
+
+        for app_entry in apps.iter() {
+            let admin_models = app_entry.app.get_admin_models();
+            for admin_model in admin_models.into_iter() {
+                router = router.nest(
+                    &format!("/{}", admin_model.get_model_name()),
+                    admin_model.clone().get_routes(),
+                );
+            }
+        }
+
         router
     }
 

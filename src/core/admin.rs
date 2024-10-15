@@ -1,32 +1,37 @@
-use crate::core::configuration::Settings;
+use std::sync::Arc;
 
-pub struct AdminSite<'a> {
-    settings: &'a Settings,
-}
+use axum::response::IntoResponse;
+use axum::response::Response;
+use axum::routing::get;
+use axum::Router;
 
-impl<'a> AdminSite<'a> {
-    pub fn new(settings: &'a Settings) -> Self {
-        Self { settings }
-    }
-}
+use crate::auth::backend::AuthSession;
 
-pub trait AdminModel {
+use super::extractors::TemplateMeta;
+use super::state::AppState;
+
+#[async_trait::async_trait]
+pub trait AdminModel: Send + Sync + 'static {
     /// The title to display in the admin site. Will be translated with fluent
     fn get_title(&self) -> &'static str;
+
     /// The model name (will be used in URLs, created permission, etc)
     fn get_model_name(&self) -> &'static str;
-    /// The default permissions to create during registration
-    fn get_defult_permissions(&self) -> Vec<String> {
-        let model_name = self.get_model_name();
-        vec![
-            format!("{model_name}.add"),
-            format!("{model_name}.change"),
-            format!("{model_name}.delete"),
-            format!("{model_name}.view"),
-        ]
+
+    /// The group title to display in the admin site. Will be translated with fluent
+    fn get_group_title(&self) -> &'static str;
+
+    async fn list(&self, meta: TemplateMeta, auth_session: AuthSession) -> Response {
+        format!("List {}", self.get_model_name()).into_response()
     }
-    /// The permissions to create during registration. Overrride this for adding your own custom permissions
-    fn get_model_permissions(&self) -> Vec<String> {
-        self.get_defult_permissions()
+
+    fn get_routes(self: Arc<Self>) -> Router<AppState> {
+        Router::new().route(
+            "/",
+            get(move |meta: TemplateMeta, auth_session: AuthSession| {
+                let admin_model = Arc::clone(&self);
+                async move { admin_model.list(meta, auth_session).await }
+            }),
+        )
     }
 }
