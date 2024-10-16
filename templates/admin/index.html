@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title%}{{ meta.fluent("admin")}}{% endblock %}
+
+{% block content %}
+Admin index page
+{% for (group_title, admin_models) in grouped_admins %}
+<details open>
+  <summary role="button">{{ meta.fluent(group_title) }}</summary>
+  {% for admin_model in admin_models %}
+    <p>{{ meta.fluent(admin_model.get_title()) }}</p>
+  {% endfor %}
+</details>
+{% endfor %}
+{% endblock %}

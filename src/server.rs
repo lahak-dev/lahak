@@ -23,11 +23,6 @@ pub async fn get_listener_and_application(
     settings: &Settings,
 ) -> (TcpListener, Router, PostgreSQLStore) {
     let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
-    let app_state = AppState {
-        settings: settings.clone(),
-        db_pool: db_pool.clone(),
-    };
-
     let session_store = PostgreSQLStore::new(db_pool.clone());
     let session_layer = SessionManagerLayer::new(session_store.clone())
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
@@ -38,6 +33,12 @@ pub async fn get_listener_and_application(
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
     let mut app_registry = AppRegistry::default();
     regiser_apps(&mut app_registry);
+
+    let app_state = AppState {
+        settings: settings.clone(),
+        db_pool: db_pool.clone(),
+        registry: app_registry.clone(),
+    };
 
     let mut app = Router::new()
         .merge(app_registry.get_routes())

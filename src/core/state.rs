@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 
-use super::configuration::Settings;
+use super::{app::AppRegistry, configuration::Settings};
 use axum::{
     async_trait,
     extract::{FromRef, FromRequestParts},
@@ -12,6 +12,7 @@ use deadpool_postgres::Pool;
 pub struct AppState {
     pub settings: Settings,
     pub db_pool: Pool,
+    pub registry: AppRegistry,
 }
 
 #[async_trait]

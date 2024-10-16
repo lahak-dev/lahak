@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use axum::Router;
+use axum::{routing::get, Router};
 use deadpool_postgres::Pool;
 
 use crate::core::db::build_multi_insert_query_params;
@@ -51,14 +51,14 @@ pub trait App: Send + Sync {
     }
 }
 
-struct AppEntry {
+pub(crate) struct AppEntry {
     pub url_root: String,
     pub app: Box<dyn App>,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct AppRegistry {
-    apps: Arc<Mutex<Vec<AppEntry>>>,
+    pub(crate) apps: Arc<Mutex<Vec<AppEntry>>>,
 }
 
 impl AppRegistry {
@@ -81,7 +81,7 @@ impl AppRegistry {
     /// Get the admin routes for all the registered apps
     pub fn get_admin_routes(&self) -> Router<AppState> {
         let apps = self.apps.lock().unwrap();
-        let mut router = Router::new();
+        let mut router = Router::new().route("/", get(crate::core::admin::admin_index));
 
         for app_entry in apps.iter() {
             let admin_models = app_entry.app.get_admin_models();
