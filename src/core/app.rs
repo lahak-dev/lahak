@@ -8,6 +8,7 @@
 use std::sync::{Arc, Mutex};
 
 use axum::{routing::get, Router};
+use axum_login::predicate_required;
 use deadpool_postgres::Pool;
 
 use crate::core::db::build_multi_insert_query_params;
@@ -93,7 +94,10 @@ impl AppRegistry {
             }
         }
 
-        router
+        router.layer(predicate_required!(
+            crate::core::admin::can_connect_to_admin,
+            crate::auth::routes::create_redicrect_for_login()
+        ))
     }
 
     pub async fn ensure_permissions(&self, db_pool: Pool) {

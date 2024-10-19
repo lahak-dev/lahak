@@ -14,6 +14,8 @@ use crate::fluent_args;
 use super::extractors::TemplateMeta;
 use super::state::AppState;
 
+// TODO: Break this into a module dir with sub modules
+
 #[async_trait::async_trait]
 pub trait AdminModel: Send + Sync + 'static {
     /// The title to display in the admin site. Will be translated with fluent
@@ -74,4 +76,12 @@ pub async fn admin_index(meta: TemplateMeta, State(state): State<AppState>) -> R
         grouped_admins,
     };
     template.into_response()
+}
+
+/// Use for inistal predicate for admin connection
+pub async fn can_connect_to_admin(auth_sesssion: AuthSession) -> bool {
+    if let Some(user) = auth_sesssion.user {
+        return user.is_superuser || user.is_admin;
+    }
+    false
 }

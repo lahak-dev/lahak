@@ -3,7 +3,7 @@ pub mod backend;
 pub mod errors;
 pub mod forms;
 pub mod models;
-mod routes;
+pub mod routes;
 
 use axum::{routing::get, Router};
 use routes::{do_login, login, logout};

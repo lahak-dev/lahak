@@ -101,3 +101,7 @@ pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> im
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
+
+pub fn create_redicrect_for_login() -> Redirect {
+    Redirect::temporary("/auth/login")
+}
