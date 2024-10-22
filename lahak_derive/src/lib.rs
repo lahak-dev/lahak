@@ -27,8 +27,8 @@ mod lahak_form;
 ///
 /// let member: Member = row.into();
 /// ```
-#[proc_macro_derive(FromRow)]
-pub fn from_row(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(FromRow, attributes(from_row))]
+pub fn from_row_derive(input: TokenStream) -> TokenStream {
     from_row::from_row_impl(input)
 }
 
