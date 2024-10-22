@@ -53,15 +53,12 @@ struct AdminIndexTemplate {
 
 /// The admin index page
 pub async fn admin_index(meta: TemplateMeta, State(state): State<AppState>) -> Response {
-    let apps = state.registry.apps.lock();
-    if apps.is_err() {
+    let admin_models = state.registry.admin_models.lock();
+    if admin_models.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let apps = apps.unwrap();
-    let admins: Vec<_> = apps
-        .iter()
-        .flat_map(|app| app.app.get_admin_models())
-        .collect();
+    let admin_models = admin_models.unwrap();
+    let admins: Vec<_> = admin_models.values().cloned().collect();
     let mut grouped_admins: HashMap<&str, Vec<Arc<dyn AdminModel>>> = HashMap::new();
 
     for admin in &admins {
@@ -78,7 +75,7 @@ pub async fn admin_index(meta: TemplateMeta, State(state): State<AppState>) -> R
     template.into_response()
 }
 
-/// Use for inistal predicate for admin connection
+/// Used as the initial predicate for admin connection
 pub async fn can_connect_to_admin(auth_sesssion: AuthSession) -> bool {
     if let Some(user) = auth_sesssion.user {
         return user.is_superuser || user.is_admin;

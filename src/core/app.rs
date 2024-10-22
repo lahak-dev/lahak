@@ -5,7 +5,10 @@
 //! * The permissions the app registers
 //! * AdminSites for the app models
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use axum::{routing::get, Router};
 use axum_login::predicate_required;
@@ -60,12 +63,21 @@ pub(crate) struct AppEntry {
 #[derive(Default, Clone)]
 pub struct AppRegistry {
     pub(crate) apps: Arc<Mutex<Vec<AppEntry>>>,
+    pub(crate) admin_models: Arc<Mutex<HashMap<String, Arc<dyn AdminModel>>>>,
 }
 
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
         let mut apps = self.apps.lock().unwrap();
+        let app_admin_models = &app.get_admin_models();
         apps.push(AppEntry { url_root, app });
+        let mut admin_models = self.admin_models.lock().unwrap();
+        for admin_model in app_admin_models {
+            admin_models.insert(
+                admin_model.get_model_name().to_string(),
+                admin_model.clone(),
+            );
+        }
     }
 
     /// Get the routes for all the registered apps, excluding the admin routes
