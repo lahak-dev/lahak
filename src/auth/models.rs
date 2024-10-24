@@ -1,3 +1,7 @@
+use std::borrow::BorrowMut;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
 use axum_login::AuthUser;
 use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
@@ -8,7 +12,7 @@ use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 use validator::Validate;
 
-use super::errors::CreateUserError;
+use super::errors::{CreateUserError, LoginError};
 use super::forms::NewUserForm;
 
 #[derive(Educe, Clone, FromRow)]
@@ -27,6 +31,8 @@ pub struct User {
     pub properties: serde_json::Value,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
+    #[from_row(skip)]
+    pub permissions: Arc<Mutex<Option<HashSet<Permission>>>>,
 }
 
 impl User {
@@ -77,6 +83,77 @@ impl User {
             }
             e.into()
         })
+    }
+
+    pub async fn get_user_permissions(
+        &self,
+        pool: &Pool,
+    ) -> Result<HashSet<Permission>, LoginError> {
+        let conn = pool.get().await?;
+        let permissions: HashSet<Permission> = conn
+            .query(
+                r#"
+                SELECT DISTINCT permissions.name
+                FROM users
+                JOIN user_permissions on user_permissions.user_id = users.id
+                JOIN permissions ON user_permissions.permission_id = permissions.id
+                WHERE users.id = $1
+                "#,
+                &[&self.id],
+            )
+            .await?
+            .into_iter()
+            .map(|row| row.into())
+            .collect();
+
+        Ok(permissions)
+    }
+
+    pub async fn get_group_permissions(
+        &self,
+        pool: &Pool,
+    ) -> Result<HashSet<Permission>, LoginError> {
+        let conn = pool.get().await?;
+        let permissions: HashSet<Permission> = conn
+            .query(
+                r#"
+                SELECT DISTINCT permissions.name
+                FROM users
+                JOIN users_groups ON users.id = users_groups.user_id
+                JOIN groups_permissions ON users_groups.group_id = groups_permissions.group_id
+                JOIN permissions ON groups_permissions.permission_id = permissions.id
+                WHERE users.id = $1
+                "#,
+                &[&self.id],
+            )
+            .await?
+            .into_iter()
+            .map(|row| row.into())
+            .collect();
+
+        Ok(permissions)
+    }
+
+    /// Get all permissions for the user. Implemented on the user to avoid
+    /// re-reading permissions from the auth backend for each check, is it's stores them in the struct.
+    pub async fn get_all_permissions(
+        &self,
+        pool: &Pool,
+    ) -> Result<HashSet<Permission>, LoginError> {
+        let permissions = {
+            let guard = self.permissions.lock().unwrap();
+            guard.clone()
+        };
+        let permissions = if let Some(permissions) = permissions {
+            permissions
+        } else {
+            let mut permissions = self.get_user_permissions(pool).await?;
+            permissions.extend(self.get_group_permissions(pool).await?);
+            let mut permissions_mut = self.permissions.lock().unwrap();
+            *permissions_mut = Some(permissions.clone());
+            permissions
+        };
+        Ok(permissions.clone())
     }
 }
 

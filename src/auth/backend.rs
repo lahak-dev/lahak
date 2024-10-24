@@ -78,49 +78,21 @@ impl AuthzBackend for Backend {
         &self,
         user: &Self::User,
     ) -> Result<HashSet<Self::Permission>, Self::Error> {
-        let conn = self.pool.get().await?;
-        let permissions: HashSet<Self::Permission> = conn
-            .query(
-                r#"
-                SELECT DISTINCT permissions.name
-                FROM users
-                JOIN user_permissions on user_permissions.user_id = users.id
-                JOIN permissions ON user_permissions.permission_id = permissions.id
-                WHERE users.id = $1
-                "#,
-                &[&user.id],
-            )
-            .await?
-            .into_iter()
-            .map(|row| row.into())
-            .collect();
-
-        Ok(permissions)
+        user.get_user_permissions(&self.pool).await
     }
 
     async fn get_group_permissions(
         &self,
         user: &Self::User,
     ) -> Result<HashSet<Self::Permission>, Self::Error> {
-        let conn = self.pool.get().await?;
-        let permissions: HashSet<Self::Permission> = conn
-            .query(
-                r#"
-                SELECT DISTINCT permissions.name
-                FROM users
-                JOIN users_groups ON users.id = users_groups.user_id
-                JOIN groups_permissions ON users_groups.group_id = groups_permissions.group_id
-                JOIN permissions ON groups_permissions.permission_id = permissions.id
-                WHERE users.id = $1
-                "#,
-                &[&user.id],
-            )
-            .await?
-            .into_iter()
-            .map(|row| row.into())
-            .collect();
+        user.get_group_permissions(&self.pool).await
+    }
 
-        Ok(permissions)
+    async fn get_all_permissions(
+        &self,
+        user: &Self::User,
+    ) -> Result<HashSet<Self::Permission>, Self::Error> {
+        user.get_all_permissions(&self.pool).await
     }
 
     async fn has_perm(
