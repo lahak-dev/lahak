@@ -7,14 +7,24 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
+use deadpool_postgres::Pool;
 
 use crate::auth::backend::AuthSession;
+use crate::auth::models::{Permission, User};
 use crate::fluent_args;
 
 use super::extractors::TemplateMeta;
 use super::state::AppState;
 
 // TODO: Break this into a module dir with sub modules
+#[derive(Debug)]
+pub enum AdminAccessPerm {
+    Any,
+    Add,
+    Change,
+    Delete,
+    View,
+}
 
 #[async_trait::async_trait]
 pub trait AdminModel: Send + Sync + 'static {
@@ -29,17 +39,82 @@ pub trait AdminModel: Send + Sync + 'static {
     /// The group title will be translated with fluent.
     fn get_group_title(&self) -> &'static str;
 
-    async fn list(&self, meta: TemplateMeta, auth_session: AuthSession) -> Response {
+    async fn has_access_perm(
+        &self,
+        auth_session: &AuthSession,
+        pool: &Pool,
+        perm: AdminAccessPerm,
+    ) -> bool {
+        let user = auth_session.user.as_ref();
+        if user.is_none() {
+            return false;
+        }
+        let user = user.unwrap();
+        if user.is_superuser {
+            return true;
+        }
+        if !user.is_admin {
+            return false;
+        }
+        let model_name = self.get_model_name();
+        let perm_check_result = match perm {
+            AdminAccessPerm::Any => user.has_any_model_perm(pool, model_name).await,
+            AdminAccessPerm::Add => {
+                user.has_perm(pool, &Permission::from(format!("{model_name}_add")))
+                    .await
+            }
+            AdminAccessPerm::Change => {
+                user.has_perm(pool, &Permission::from(format!("{model_name}_change")))
+                    .await
+            }
+            AdminAccessPerm::Delete => {
+                user.has_perm(pool, &Permission::from(format!("{model_name}_delete")))
+                    .await
+            }
+            AdminAccessPerm::View => {
+                user.has_perm(pool, &Permission::from(format!("{model_name}_view")))
+                    .await
+            }
+        };
+        perm_check_result.unwrap_or(false)
+    }
+
+    /// Wraps the model's list page, checking permissions
+    async fn list_wrapper(
+        &self,
+        state: AppState,
+        meta: TemplateMeta,
+        auth_session: AuthSession,
+    ) -> Response {
+        if !self
+            .has_access_perm(&auth_session, &state.db_pool, AdminAccessPerm::Any)
+            .await
+        {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        self.list(state, meta, auth_session).await
+    }
+
+    async fn list(
+        &self,
+        state: AppState,
+        meta: TemplateMeta,
+        auth_session: AuthSession,
+    ) -> Response {
         format!("List {}", self.get_model_name()).into_response()
     }
 
     fn get_routes(self: Arc<Self>) -> Router<AppState> {
         Router::new().route(
             "/",
-            get(move |meta: TemplateMeta, auth_session: AuthSession| {
-                let admin_model = Arc::clone(&self);
-                async move { admin_model.list(meta, auth_session).await }
-            }),
+            get(
+                move |State(state): State<AppState>,
+                      meta: TemplateMeta,
+                      auth_session: AuthSession| {
+                    let admin_model = Arc::clone(&self);
+                    async move { admin_model.list_wrapper(state, meta, auth_session).await }
+                },
+            ),
         )
     }
 }
