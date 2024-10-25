@@ -189,3 +189,9 @@ impl AuthUser for User {
 pub struct Permission {
     pub name: String,
 }
+
+impl From<String> for Permission {
+    fn from(name: String) -> Self {
+        Self { name }
+    }
+}
