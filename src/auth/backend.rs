@@ -100,10 +100,7 @@ impl AuthzBackend for Backend {
         user: &Self::User,
         perm: Self::Permission,
     ) -> Result<bool, Self::Error> {
-        if user.is_superuser {
-            return Ok(true);
-        }
-        Ok(self.get_all_permissions(user).await?.contains(&perm))
+        user.has_perm(&self.pool, &perm).await
     }
 }
 

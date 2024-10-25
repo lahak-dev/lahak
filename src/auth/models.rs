@@ -155,6 +155,22 @@ impl User {
         };
         Ok(permissions.clone())
     }
+
+    pub async fn has_perm(&self, pool: &Pool, perm: &Permission) -> Result<bool, LoginError> {
+        Ok(self.is_superuser || self.get_all_permissions(pool).await?.contains(perm))
+    }
+
+    pub async fn has_any_model_perm(
+        &self,
+        pool: &Pool,
+        model_name: &str,
+    ) -> Result<bool, LoginError> {
+        let all_perms = self.get_all_permissions(pool).await?;
+        let found_match = all_perms
+            .iter()
+            .any(|perm| perm.name.starts_with(model_name));
+        Ok(found_match)
+    }
 }
 
 impl AuthUser for User {
