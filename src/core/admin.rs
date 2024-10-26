@@ -124,6 +124,7 @@ pub trait AdminModel: Send + Sync + 'static {
 struct AdminIndexTemplate {
     meta: TemplateMeta,
     grouped_admins: HashMap<&'static str, Vec<Arc<dyn AdminModel>>>,
+    admin_url: String,
 }
 
 /// The admin index page
@@ -158,6 +159,7 @@ pub async fn admin_index(
     let template = AdminIndexTemplate {
         meta,
         grouped_admins,
+        admin_url: state.settings.application.admin_url,
     };
     template.into_response()
 }
