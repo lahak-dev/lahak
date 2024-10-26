@@ -1,14 +1,22 @@
 use std::ops::DerefMut;
 
 use deadpool_postgres::Pool;
-use lahak::core::configuration::settings::DatabaseSettings;
+use fake::{
+    faker::internet::en::{Password, SafeEmail, Username},
+    Fake,
+};
 use lahak::core::configuration::{get_configuration, Settings};
 use lahak::core::db::{get_db_conn, ConnOpts};
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
+use lahak::{auth::models::User, core::configuration::settings::DatabaseSettings};
 use once_cell::sync::Lazy;
+use reqwest::{cookie, redirect::Policy, Client};
+use scraper::{Html, Selector};
 use test_context::AsyncTestContext;
 use uuid::Uuid;
+
+pub(crate) const LOGIN_URL: &str = "/auth/login";
 
 static TRACING: Lazy<()> = Lazy::new(|| {
     let filter = if std::env::var("TEST_LOG").is_ok() {
@@ -133,4 +141,88 @@ async fn configure_database(config: &DatabaseSettings) -> Pool {
         .unwrap();
 
     db_conn
+}
+
+#[derive(Default)]
+pub struct CreatedUser {
+    pub username: String,
+    pub password: String,
+    pub email: String,
+}
+
+impl CreatedUser {
+    pub(crate) fn fake() -> Self {
+        Self {
+            username: Username().fake(),
+            password: Password(4..20).fake(),
+            email: SafeEmail().fake(),
+        }
+    }
+}
+
+/// Create a new user in the db, retuning username, password (unhashed) and email
+pub async fn create_fake_user(
+    ctx: &mut TestContext,
+    is_admin: bool,
+    is_superuser: bool,
+) -> CreatedUser {
+    let user = CreatedUser::fake();
+
+    // create the user
+    User::create(
+        &ctx.db_pool,
+        &user.username,
+        &user.email,
+        &user.password,
+        is_admin,
+        is_superuser,
+        true,
+    )
+    .await
+    .unwrap();
+
+    user
+}
+
+pub(crate) fn get_client(cookie_store: bool, redirect_policy: Option<Policy>) -> Client {
+    let mut builder = Client::builder();
+    if cookie_store {
+        builder = builder.cookie_store(true);
+    }
+    if let Some(policy) = redirect_policy {
+        builder = builder.redirect(policy);
+    }
+    builder.build().unwrap()
+}
+
+pub(crate) async fn get_authentication_token(
+    client: &Client,
+    ctx: &mut TestContext,
+    url: &str,
+) -> String {
+    let get_resp = client.get(ctx.url(url)).send().await.unwrap();
+    let body = get_resp.text().await.unwrap();
+    let document = Html::parse_document(&body);
+    let selector = Selector::parse(r#"input[name="authentication_token"]"#).unwrap();
+    let input = document.select(&selector).next().unwrap();
+    input.value().attr("value").unwrap().to_owned()
+}
+
+pub(crate) async fn get_login_response(
+    client: &Client,
+    ctx: &mut TestContext,
+    user: &CreatedUser,
+) -> reqwest::Response {
+    let token = get_authentication_token(client, ctx, LOGIN_URL).await;
+    let mut form = std::collections::HashMap::new();
+
+    form.insert("authentication_token", &token);
+    form.insert("username", &user.username);
+    form.insert("password", &user.password);
+    client
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
+        .send()
+        .await
+        .expect("Could not send post form")
 }
