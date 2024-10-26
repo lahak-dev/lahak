@@ -21,7 +21,7 @@ members = ["lahak_derive"]
 askama = { version = "0.12.1", features = ["with-axum"] }
 askama_axum = "0.4.0"
 async-trait = "0.1.83"
-axum = "0.7.7"
+axum = { version = "0.7.7", features = ["macros"] }
 axum-embed = "0.1.0"
 axum-login = "0.16.0"
 axum_csrf = { version = "0.10.0", features = ["layer"] }

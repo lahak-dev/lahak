@@ -1,4 +1,3 @@
-use std::borrow::BorrowMut;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
@@ -165,6 +164,9 @@ impl User {
         pool: &Pool,
         model_name: &str,
     ) -> Result<bool, LoginError> {
+        if self.is_superuser {
+            return Ok(true);
+        }
         let all_perms = self.get_all_permissions(pool).await?;
         let found_match = all_perms
             .iter()

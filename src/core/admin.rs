@@ -10,7 +10,7 @@ use axum::Router;
 use deadpool_postgres::Pool;
 
 use crate::auth::backend::AuthSession;
-use crate::auth::models::{Permission, User};
+use crate::auth::models::Permission;
 use crate::fluent_args;
 
 use super::extractors::TemplateMeta;
@@ -127,20 +127,32 @@ struct AdminIndexTemplate {
 }
 
 /// The admin index page
-pub async fn admin_index(meta: TemplateMeta, State(state): State<AppState>) -> Response {
-    let admin_models = state.registry.admin_models.lock();
-    if admin_models.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-    let admin_models = admin_models.unwrap();
-    let admins: Vec<_> = admin_models.values().cloned().collect();
+#[axum::debug_handler]
+pub async fn admin_index(
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    auth_session: AuthSession,
+) -> Response {
+    let admins: Vec<_> = {
+        let admin_models = state.registry.admin_models.lock();
+        if admin_models.is_err() {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        let admin_models = admin_models.unwrap();
+        admin_models.values().cloned().collect()
+    };
     let mut grouped_admins: HashMap<&str, Vec<Arc<dyn AdminModel>>> = HashMap::new();
 
     for admin in &admins {
-        grouped_admins
-            .entry(admin.get_group_title())
-            .or_default()
-            .push(admin.clone());
+        if admin
+            .has_access_perm(&auth_session, &state.db_pool, AdminAccessPerm::Any)
+            .await
+        {
+            grouped_admins
+                .entry(admin.get_group_title())
+                .or_default()
+                .push(admin.clone());
+        }
     }
 
     let template = AdminIndexTemplate {
