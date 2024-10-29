@@ -44,8 +44,8 @@ impl TestContext {
 impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();
-        let url = spawn_test_app(&settings).await;
         let db_pool = configure_database(&settings.database).await;
+        let url = spawn_test_app(&settings).await;
         TestContext {
             url,
             settings,
