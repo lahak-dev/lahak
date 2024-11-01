@@ -39,7 +39,7 @@ impl User {
     pub async fn create_from_form(
         pool: &Pool,
         create_form: &NewUserForm,
-    ) -> Result<u64, CreateUserError> {
+    ) -> Result<Self, CreateUserError> {
         create_form.validate()?;
 
         User::create(
@@ -62,18 +62,24 @@ impl User {
         is_admin: bool,
         is_superuser: bool,
         is_active: bool,
-    ) -> Result<u64, CreateUserError> {
-        let client = pool.get().await?;
+    ) -> Result<Self, CreateUserError> {
+        let conn = pool.get().await?;
 
-        client.execute(
-            r#"INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
-            VALUES ($1, $2, $3, $4, $5, $6)"#,
-            &[&username,
-            &email,
-            &make_password(password),
-            &is_admin,
-            &is_superuser,
-            &is_active]
+        conn.query_one(
+            r#"
+            INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING id, email, username, full_name, password_hash, is_admin, is_superuser,
+                      is_active, is_email_confirmed, properties, created_at, updated_at
+            "#,
+            &[
+                &username,
+                &email,
+                &make_password(password),
+                &is_admin,
+                &is_superuser,
+                &is_active,
+            ],
         )
         .await
         .map_err(|e| {
@@ -82,8 +88,10 @@ impl User {
             }
             e.into()
         })
+        .map(Into::into)
     }
 
+    /// Get the permissions directly assigned to the user
     pub async fn get_user_permissions(
         &self,
         pool: &Pool,
@@ -108,6 +116,7 @@ impl User {
         Ok(permissions)
     }
 
+    /// Get the permissions for the user's groups.
     pub async fn get_group_permissions(
         &self,
         pool: &Pool,
@@ -131,6 +140,29 @@ impl User {
             .collect();
 
         Ok(permissions)
+    }
+
+    /// Adds permissions directly assigned to the user
+    pub async fn add_permissions(
+        &self,
+        pool: &Pool,
+        permissions: &[Permission],
+    ) -> Result<u64, LoginError> {
+        let conn = pool.get().await?;
+        let permissions_names = permissions.iter().map(|p| &p.name).collect::<Vec<_>>();
+
+        conn.execute(
+            r#"
+            INSERT INTO user_permissions (user_id, permission_id)
+            SELECT $1, permissions.id
+            FROM permissions
+            WHERE permissions.name = ANY($2)
+            ON CONFLICT (user_id, permission_id) DO NOTHING
+            "#,
+            &[&self.id, &permissions_names],
+        )
+        .await
+        .map_err(Into::into)
     }
 
     /// Get all permissions for the user. Implemented on the user to avoid
@@ -195,5 +227,13 @@ pub struct Permission {
 impl From<String> for Permission {
     fn from(name: String) -> Self {
         Self { name }
+    }
+}
+
+impl From<&str> for Permission {
+    fn from(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+        }
     }
 }

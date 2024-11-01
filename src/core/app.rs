@@ -123,7 +123,12 @@ impl AppRegistry {
             .collect();
         tracing::info!("Ensuring {} permissions", permissions.len());
 
-        let client = db_pool.get().await.unwrap();
+        let client = db_pool.get().await;
+        if client.is_err() {
+            tracing::debug!("Failed to get db connection, skipping permissions creation");
+            return;
+        }
+        let client = client.unwrap();
         let multi_insert_params = build_multi_insert_query_params(permissions.len(), 1);
 
         let query = format!(

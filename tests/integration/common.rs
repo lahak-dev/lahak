@@ -5,13 +5,16 @@ use fake::{
     faker::internet::en::{Password, SafeEmail, Username},
     Fake,
 };
-use lahak::core::configuration::{get_configuration, Settings};
 use lahak::core::db::{get_db_conn, ConnOpts};
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
+use lahak::{
+    auth::models::Permission,
+    core::configuration::{get_configuration, Settings},
+};
 use lahak::{auth::models::User, core::configuration::settings::DatabaseSettings};
 use once_cell::sync::Lazy;
-use reqwest::{cookie, redirect::Policy, Client};
+use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
 use test_context::AsyncTestContext;
 use uuid::Uuid;
@@ -144,13 +147,13 @@ async fn configure_database(config: &DatabaseSettings) -> Pool {
 }
 
 #[derive(Default)]
-pub struct CreatedUser {
+pub struct FakeUser {
     pub username: String,
     pub password: String,
     pub email: String,
 }
 
-impl CreatedUser {
+impl FakeUser {
     pub(crate) fn fake() -> Self {
         Self {
             username: Username().fake(),
@@ -165,15 +168,16 @@ pub async fn create_fake_user(
     ctx: &mut TestContext,
     is_admin: bool,
     is_superuser: bool,
-) -> CreatedUser {
-    let user = CreatedUser::fake();
+    permissions: Option<&[Permission]>,
+) -> FakeUser {
+    let fake_user = FakeUser::fake();
 
     // create the user
-    User::create(
+    let user = User::create(
         &ctx.db_pool,
-        &user.username,
-        &user.email,
-        &user.password,
+        &fake_user.username,
+        &fake_user.email,
+        &fake_user.password,
         is_admin,
         is_superuser,
         true,
@@ -181,7 +185,13 @@ pub async fn create_fake_user(
     .await
     .unwrap();
 
-    user
+    if let Some(permissions) = permissions {
+        user.add_permissions(&ctx.db_pool, permissions)
+            .await
+            .unwrap();
+    }
+
+    fake_user
 }
 
 pub(crate) fn get_client(cookie_store: bool, redirect_policy: Option<Policy>) -> Client {
@@ -211,7 +221,7 @@ pub(crate) async fn get_authentication_token(
 pub(crate) async fn get_login_response(
     client: &Client,
     ctx: &mut TestContext,
-    user: &CreatedUser,
+    user: &FakeUser,
 ) -> reqwest::Response {
     let token = get_authentication_token(client, ctx, LOGIN_URL).await;
     let mut form = std::collections::HashMap::new();

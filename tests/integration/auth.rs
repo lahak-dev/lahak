@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::common::{
-    create_fake_user, get_authentication_token, get_client, get_login_response, CreatedUser,
+    create_fake_user, get_authentication_token, get_client, get_login_response, FakeUser,
     TestContext, LOGIN_URL,
 };
 
@@ -48,7 +48,7 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(!body.is_empty());
 
-    let user = CreatedUser::fake();
+    let user = FakeUser::fake();
     let resp = get_login_response(&client, ctx, &user).await;
 
     let status = resp.status();
@@ -62,7 +62,7 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
 #[test_context(TestContext)]
 #[tokio::test]
 async fn login_page_success(ctx: &mut TestContext) {
-    let user = create_fake_user(ctx, false, false).await;
+    let user = create_fake_user(ctx, false, false, None).await;
     let client = get_client(true, Some(Policy::none()));
     let resp = get_login_response(&client, ctx, &user).await;
 

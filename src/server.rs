@@ -57,9 +57,9 @@ pub async fn get_listener_and_application(
         .layer(auth_layer)
         .layer(csrf_layer);
 
-    tokio::spawn(async move {
-        app_registry.ensure_permissions(db_pool).await;
-    });
+    // tokio::spawn(async move {
+    app_registry.ensure_permissions(db_pool).await;
+    // });
 
     if settings.application.production {
         app = app.layer(middleware::from_fn(add_owasp_headers));
