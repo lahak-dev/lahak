@@ -29,7 +29,10 @@ pub enum AdminAccessPerm {
 #[async_trait::async_trait]
 pub trait AdminModel: Send + Sync + 'static {
     /// The title to display in the admin site. Will be translated with fluent
-    fn get_title(&self) -> &'static str;
+    fn get_verbose_name_plural(&self) -> &'static str;
+
+    /// The title to display in the admin site. Will be translated with fluent
+    fn get_verbose_name(&self) -> &'static str;
 
     /// The model name (will be used in URLs, created permission, etc)
     fn get_model_name(&self) -> &'static str;

@@ -6,8 +6,11 @@ impl AdminModel for UserAdmin {
     fn get_group_title(&self) -> &'static str {
         "authentication-and-permissions"
     }
-    fn get_title(&self) -> &'static str {
-        "users"
+    fn get_verbose_name(&self) -> &'static str {
+        "User"
+    }
+    fn get_verbose_name_plural(&self) -> &'static str {
+        "Users"
     }
     fn get_model_name(&self) -> &'static str {
         "user"
@@ -20,8 +23,11 @@ impl AdminModel for GroupAdmin {
     fn get_group_title(&self) -> &'static str {
         "authentication-and-permissions"
     }
-    fn get_title(&self) -> &'static str {
-        "groups"
+    fn get_verbose_name(&self) -> &'static str {
+        "Group"
+    }
+    fn get_verbose_name_plural(&self) -> &'static str {
+        "Groups"
     }
     fn get_model_name(&self) -> &'static str {
         "group"

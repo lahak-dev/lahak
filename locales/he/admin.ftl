@@ -1,4 +1,6 @@
 admin = ניהול
 authentication-and-permissions = אימות והרשאות
-users = משתמשים
-groups = קבוצות
+Users = משתמשים
+Groups = קבוצות
+User = משתמש
+Group = קבוצה
