@@ -12,8 +12,7 @@
 
 .alert {
   margin-bottom: var(--pico-spacing);
-  padding: var(--pico-form-element-spacing-vertical)
-    var(--pico-form-element-spacing-horizontal);
+  padding: var(--pico-form-element-spacing-vertical) var(--pico-form-element-spacing-horizontal);
   border-radius: var(--pico-border-radius);
 }
 
@@ -45,4 +44,8 @@
     background-color: var(--pico-color-amber-900);
     color: var(--pico-color-amber-50);
   }
+}
+
+[dir=rtl] nav[aria-label=breadcrumb] ul li:not(:last-child) ::after {
+  content: none;
 }

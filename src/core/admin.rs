@@ -104,7 +104,23 @@ pub trait AdminModel: Send + Sync + 'static {
         meta: TemplateMeta,
         auth_session: AuthSession,
     ) -> Response {
-        format!("List {}", self.get_model_name()).into_response()
+        let admin_models = state.registry.admin_models.lock();
+        if admin_models.is_err() {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        let admin_models = admin_models.unwrap();
+        let admin_model = admin_models.get(self.get_model_name());
+        if admin_model.is_none() {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        let admin_model = admin_model.unwrap();
+
+        AdminModelIndexTemplate {
+            meta,
+            admin_url: state.settings.application.admin_url,
+            admin_model,
+        }
+        .into_response()
     }
 
     fn get_routes(self: Arc<Self>) -> Router<AppState> {
@@ -120,6 +136,14 @@ pub trait AdminModel: Send + Sync + 'static {
             ),
         )
     }
+}
+
+#[derive(Template)]
+#[template(path = "admin/model_index.html")]
+struct AdminModelIndexTemplate<'a> {
+    meta: TemplateMeta,
+    admin_url: String,
+    admin_model: &'a Arc<dyn AdminModel>,
 }
 
 #[derive(Template)]
