@@ -1,8 +1,8 @@
-use crate::core::admin::AdminModel;
+use crate::core::admin::module::AdminModule;
 
 pub(crate) struct UserAdmin {}
 
-impl AdminModel for UserAdmin {
+impl AdminModule for UserAdmin {
     fn get_group_title(&self) -> &'static str {
         "authentication-and-permissions"
     }
@@ -19,7 +19,7 @@ impl AdminModel for UserAdmin {
 
 pub(crate) struct GroupAdmin {}
 
-impl AdminModel for GroupAdmin {
+impl AdminModule for GroupAdmin {
     fn get_group_title(&self) -> &'static str {
         "authentication-and-permissions"
     }

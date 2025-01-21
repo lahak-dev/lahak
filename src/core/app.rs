@@ -16,7 +16,8 @@ use deadpool_postgres::Pool;
 
 use crate::core::db::build_multi_insert_query_params;
 
-use super::{admin::AdminModel, state::AppState};
+use super::admin::module::AdminModule;
+use super::state::AppState;
 
 pub trait App: Send + Sync {
     /// Get the routes for the app
@@ -50,7 +51,7 @@ pub trait App: Send + Sync {
     }
 
     /// Get the admin sites for the app models
-    fn get_admin_models(&self) -> Vec<Arc<dyn AdminModel>> {
+    fn get_admin_models(&self) -> Vec<Arc<dyn AdminModule>> {
         vec![]
     }
 }
@@ -63,7 +64,7 @@ pub(crate) struct AppEntry {
 #[derive(Default, Clone)]
 pub struct AppRegistry {
     pub(crate) apps: Arc<Mutex<Vec<AppEntry>>>,
-    pub(crate) admin_models: Arc<Mutex<HashMap<String, Arc<dyn AdminModel>>>>,
+    pub(crate) admin_models: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
 impl AppRegistry {
@@ -94,7 +95,7 @@ impl AppRegistry {
     /// Get the admin routes for all the registered apps
     pub fn get_admin_routes(&self) -> Router<AppState> {
         let apps = self.apps.lock().unwrap();
-        let mut router = Router::new().route("/", get(crate::core::admin::admin_index));
+        let mut router = Router::new().route("/", get(crate::core::admin::routes::admin_index));
 
         for app_entry in apps.iter() {
             let admin_models = app_entry.app.get_admin_models();
@@ -107,7 +108,7 @@ impl AppRegistry {
         }
 
         router.layer(predicate_required!(
-            crate::core::admin::can_connect_to_admin,
+            crate::core::admin::access::can_connect_to_admin,
             crate::auth::routes::create_redicrect_for_login()
         ))
     }

@@ -8,6 +8,7 @@ pub mod routes;
 use axum::{routing::get, Router};
 use routes::{do_login, login, logout};
 
+use crate::core::admin::module::AdminModule;
 use crate::core::app::App;
 
 #[derive(Default)]
@@ -24,7 +25,7 @@ impl App for AuthApp {
         Some(vec!["user".to_string(), "group".to_string()])
     }
 
-    fn get_admin_models(&self) -> Vec<std::sync::Arc<dyn crate::core::admin::AdminModel>> {
+    fn get_admin_models(&self) -> Vec<std::sync::Arc<dyn AdminModule>> {
         vec![
             std::sync::Arc::new(admin::UserAdmin {}),
             std::sync::Arc::new(admin::GroupAdmin {}),
