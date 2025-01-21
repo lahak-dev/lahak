@@ -71,7 +71,7 @@ pub struct Widget<'a> {
     pub errors: Option<&'a Vec<ValidationError>>,
 }
 
-impl<'a> Widget<'a> {
+impl Widget<'_> {
     pub fn has_errors(&self) -> bool {
         self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty()
     }
