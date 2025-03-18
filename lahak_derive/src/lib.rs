@@ -2,6 +2,7 @@ use proc_macro::TokenStream;
 
 mod from_row;
 mod lahak_form;
+mod template_response;
 
 /// Derive macro implementing `From<tokio_postgres::Row>` for a struct.
 /// The struct must have named fields.
@@ -66,4 +67,10 @@ pub fn lahak_form(input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn add_lahak_form_errors(args: TokenStream, input: TokenStream) -> TokenStream {
     lahak_form::add_lahak_form_errors_impl(args, input)
+}
+
+/// Implements axum::IntoResponse for askama's Template
+#[proc_macro_derive(TemplateResponse)]
+pub fn template_response(input: TokenStream) -> TokenStream {
+    template_response::template_response_impl(input)
 }
