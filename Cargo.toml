@@ -73,10 +73,10 @@ educe = "0.6.0"
 axum-htmx = "0.6.0"
 
 [dev-dependencies]
-fake = "3.0.1"
+fake = "4.0.0"
 reqwest = { version = "0.12.7", features = ["cookies"] }
-scraper = "0.21.0"
-test-context = "0.3.0"
+scraper = "0.23.1"
+test-context = "0.4.1"
 
 [build-dependencies]
 flate2 = "1.0.34"
