@@ -24,9 +24,9 @@ fluent_templates::static_loader! {
 macro_rules! fluent_args {
     ( $($key:expr => $value:expr),* ) => {
         {
-            let mut args: std::collections::HashMap<&str, fluent::FluentValue> = std::collections::HashMap::new();
+            let mut args: std::collections::HashMap<std::borrow::Cow<'static, str>, fluent::FluentValue> = std::collections::HashMap::new();
             $(
-                let _ = args.insert($key, $value.into());
+                let _ = args.insert(std::borrow::Cow::Owned($key.to_string()), $value.into());
             )*
             args
         }

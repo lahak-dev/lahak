@@ -36,16 +36,15 @@ impl TemplateMeta {
         LOCALES.lookup(lang, text_id)
     }
 
-    pub fn fluent_with_args<'a>(
+    pub fn fluent_with_args(
         &self,
-        text_id: &'a str,
-        args: &'a HashMap<&'a str, FluentValue>,
+        text_id: &str,
+        args: &HashMap<std::borrow::Cow<'static, str>, FluentValue>,
     ) -> String {
         if self.parsed_lang.is_err() {
             return text_id.to_owned();
         }
-        // TODO handle cases where language could not be parsed
-        let lang = &self.parsed_lang.as_ref().unwrap();
+        let lang = self.parsed_lang.as_ref().unwrap();
 
         LOCALES.lookup_with_args(lang, text_id, args)
     }
