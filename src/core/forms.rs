@@ -20,7 +20,7 @@ pub trait LahakForm: Validate {
             if let Err(validation_errors) = validation_result {
                 for (field, error) in validation_errors.field_errors() {
                     for e in error {
-                        self.add_error_to_field(field, e).unwrap();
+                        self.add_error_to_field(&field, e).unwrap();
                     }
                 }
             }

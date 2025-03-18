@@ -2,7 +2,6 @@ use std::convert::Infallible;
 
 use super::{app::AppRegistry, configuration::Settings};
 use axum::{
-    async_trait,
     extract::{FromRef, FromRequestParts},
     http::request::Parts,
 };
@@ -15,7 +14,6 @@ pub struct AppState {
     pub registry: AppRegistry,
 }
 
-#[async_trait]
 impl<S> FromRequestParts<S> for AppState
 where
     Self: FromRef<S>, // <---- added this line

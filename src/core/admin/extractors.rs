@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use axum::async_trait;
 use axum::extract::{FromRef, FromRequestParts, OriginalUri};
 use axum::http::request::Parts;
 
@@ -11,7 +10,6 @@ use super::module::AdminModule;
 /// Extractor for the admin module, used in admin routes.
 pub struct AdminModuleExtractor(pub Arc<dyn AdminModule>);
 
-#[async_trait]
 impl<S> FromRequestParts<S> for AdminModuleExtractor
 where
     AppState: FromRef<S>,

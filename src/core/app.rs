@@ -87,7 +87,11 @@ impl AppRegistry {
         let mut router = Router::new();
         for app_entry in apps.iter() {
             let app_routes = app_entry.app.get_routes();
-            router = router.nest(&app_entry.url_root, app_routes);
+            if app_entry.url_root.is_empty() {
+                router = router.merge(app_routes);
+            } else {
+                router = router.nest(&app_entry.url_root, app_routes);
+            }
         }
         router
     }

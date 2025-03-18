@@ -6,7 +6,6 @@ use super::i18n::LOCALES;
 use super::state::AppState;
 
 use axum::{
-    async_trait,
     extract::{FromRef, FromRequestParts},
     http::{request::Parts, StatusCode},
     Extension, RequestPartsExt,
@@ -58,7 +57,6 @@ impl TemplateMeta {
     }
 }
 
-#[async_trait]
 impl<S> FromRequestParts<S> for TemplateMeta
 where
     AppState: FromRef<S>,
