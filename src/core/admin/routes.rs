@@ -6,6 +6,7 @@ use askama::Template;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use lahak_derive::TemplateResponse;
 
 use crate::auth::backend::AuthSession;
 use crate::core::extractors::TemplateMeta;
@@ -17,7 +18,7 @@ use super::extractors::AdminModuleExtractor;
 use super::module::AdminModule;
 
 /// Template for the index page
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "admin/index.html")]
 struct AdminIndexTemplate {
     meta: TemplateMeta,
@@ -63,7 +64,7 @@ pub async fn admin_index(
 }
 
 /// Template is for a specific admin module index (usually listing items)
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "admin/model_index.html")]
 struct AdminModelIndexTemplate {
     meta: TemplateMeta,

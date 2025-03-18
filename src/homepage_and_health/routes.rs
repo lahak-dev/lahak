@@ -1,9 +1,10 @@
 use askama::Template;
+use lahak_derive::TemplateResponse;
 
 use crate::core::extractors::TemplateMeta;
 use crate::fluent_args;
 
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "index.html")]
 pub struct IndexTemplate {
     meta: TemplateMeta,

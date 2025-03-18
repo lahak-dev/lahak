@@ -4,6 +4,7 @@ use axum::response::{IntoResponse, Redirect};
 use axum::{http::StatusCode, Form};
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
+use lahak_derive::TemplateResponse;
 use tracing::instrument;
 use validator::ValidationError;
 
@@ -13,7 +14,7 @@ use crate::core::forms::LahakForm;
 use super::{backend::AuthSession, forms::LoginForm};
 
 /// Login page template
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "auth/login.html", whitespace = "minimize")]
 struct LoginTemplate {
     meta: TemplateMeta,
@@ -21,7 +22,7 @@ struct LoginTemplate {
 }
 
 /// Partial template for the login form, included by LoginTemplate
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "auth/_login_form.html")]
 struct LoginFormTemplate {
     meta: TemplateMeta,
@@ -29,7 +30,7 @@ struct LoginFormTemplate {
 }
 
 /// Logout page template
-#[derive(Template)]
+#[derive(Template, TemplateResponse)]
 #[template(path = "auth/logout.html")]
 struct LogoutTemplate {
     meta: TemplateMeta,

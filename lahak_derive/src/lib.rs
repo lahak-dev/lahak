@@ -69,7 +69,30 @@ pub fn add_lahak_form_errors(args: TokenStream, input: TokenStream) -> TokenStre
     lahak_form::add_lahak_form_errors_impl(args, input)
 }
 
-/// Implements axum::IntoResponse for askama's Template
+/// Implements [IntoResponse] for [askama::Template]. Enables returning a template from am axum
+/// route.
+///
+/// In case of rendering error it'll return a 500 Internal Server Error response.
+///
+/// # Example
+///
+/// ```ignore
+/// use askama::Template;
+/// use axum::response::IntoResponse;
+/// use lahak_derive::TemplateResponse;
+///
+/// #[derive(Template, TemplateResponse)]
+/// #[template(path = "hello.html")]
+/// struct HelloTemplate {
+///     body: String,
+/// }
+///
+/// async fn index() -> impl IntoResponse {
+///     HelloTemplate {
+///         body: "Hello, world!".to_string(),
+///     }
+/// }
+/// ```
 #[proc_macro_derive(TemplateResponse)]
 pub fn template_response(input: TokenStream) -> TokenStream {
     template_response::template_response_impl(input)
