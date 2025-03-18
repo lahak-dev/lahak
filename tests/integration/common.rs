@@ -13,15 +13,17 @@ use lahak::{
     core::configuration::{get_configuration, Settings},
 };
 use lahak::{auth::models::User, core::configuration::settings::DatabaseSettings};
-use once_cell::sync::Lazy;
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
+use std::sync::Once;
 use test_context::AsyncTestContext;
 use uuid::Uuid;
 
 pub(crate) const LOGIN_URL: &str = "/auth/login";
 
-static TRACING: Lazy<()> = Lazy::new(|| {
+static TRACING: Once = Once::new();
+
+fn init_tracing() {
     let filter = if std::env::var("TEST_LOG").is_ok() {
         "debug"
     } else {
@@ -29,7 +31,7 @@ static TRACING: Lazy<()> = Lazy::new(|| {
     };
     let subscriber = get_subscriber(filter.into());
     init_subscriber(subscriber);
-});
+}
 
 pub struct TestContext {
     pub url: String,
@@ -91,7 +93,7 @@ impl AsyncTestContext for TestContext {
 
 /// Get the configuartion for the application, ovveriding some settings for the tests
 pub fn get_tests_configuration() -> Settings {
-    Lazy::force(&TRACING);
+    TRACING.call_once(init_tracing);
     let mut c = get_configuration(&None).expect("Failed to read configuration");
     c.application.port = 0; // random OS port
     c.application.host = "127.0.0.1".into();
