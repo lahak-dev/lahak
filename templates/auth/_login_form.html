@@ -1,9 +1,0 @@
-{%- import "macros/form.html" as form -%}
-
-    <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
-      <h1>{{ meta.fluent("login") }}</h1>
-      {% for widget in form.get_widgets() %}
-        {% call form::widget(widget) %}
-      {% endfor %}
-      <input type="submit" value="{{meta.fluent("login") }}" />
-    </form>

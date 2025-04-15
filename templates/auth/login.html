@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{%- import "macros/form.html" as form -%}
 {% block title%}{{ meta.fluent("login")}}{% endblock %}
 
 {% block user_panel %}{% endblock %}
@@ -10,7 +11,15 @@
 <div class="grid">
   <div></div>
   <div>
-    {% include "auth/_login_form.html" %}
+  {% block login_form %}
+    <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
+      <h1>{{ meta.fluent("login") }}</h1>
+      {% for widget in form.get_widgets() %}
+        {% call form::widget(widget) %}
+      {% endfor %}
+      <input type="submit" value="{{meta.fluent("login") }}" />
+    </form>
+  {% endblock %}
   </div>
   <div></div>
 </div>
