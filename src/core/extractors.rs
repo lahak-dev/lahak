@@ -38,14 +38,14 @@ impl TemplateMeta {
     pub fn fluent_with_args(
         &self,
         text_id: &str,
-        args: &HashMap<std::borrow::Cow<'static, str>, FluentValue>,
+        args: HashMap<std::borrow::Cow<'static, str>, FluentValue>,
     ) -> String {
         if self.parsed_lang.is_err() {
             return text_id.to_owned();
         }
         let lang = self.parsed_lang.as_ref().unwrap();
 
-        LOCALES.lookup_with_args(lang, text_id, args)
+        LOCALES.lookup_with_args(lang, text_id, &args)
     }
 
     pub fn is_authenticated(&self) -> bool {
