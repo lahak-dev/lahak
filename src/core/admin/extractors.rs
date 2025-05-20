@@ -24,7 +24,6 @@ where
         } else {
             parts.uri.path()
         };
-        tracing::info!("AAA {:?}, {:?}", &parts, path);
         let path = path
             .strip_prefix(&app_state.settings.application.admin_url)
             .ok_or(axum::http::StatusCode::NOT_FOUND)?;
