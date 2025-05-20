@@ -7,4 +7,33 @@
     <li><a href="{{admin_url}}">{{ meta.fluent("admin") }}</a></li>
     <li><a href="{{admin_url}}/{{admin_model.get_model_name()}}" aria-current="page">{{ meta.fluent(admin_model.get_verbose_name_plural()) }}</a></li>
 </nav>
+
+    <table class="admin-listing">
+      <thead>
+        <tr>
+        {% for col in admin_model.get_columns() %}
+          <th>{{ col }}</th>
+        {% endfor %}
+        </tr>
+      </thead>
+    {% for row in rows %}
+      <tbody>
+        <tr>
+        {% for col in admin_model.get_columns() %}
+          <td>
+          {% let json_value = row.get(col).unwrap() %}
+          {% match json_value %}
+            {% when serde_json::Value::String with (value) %}
+              {{value}}
+            {% when serde_json::Value::Bool with (value) %}
+            <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
+            {% when _ %}
+              {{json_value}}
+          {% endmatch %}
+          </td>
+        {% endfor %}
+        </tr>
+      </tbody>
+    {% endfor %}
+    </table>
 {% endblock %}

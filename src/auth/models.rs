@@ -6,6 +6,7 @@ use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
 use educe::Educe;
 use lahak_derive::FromRow;
+use serde::Serialize;
 use time::OffsetDateTime;
 use tokio_postgres::error::SqlState;
 use uuid::Uuid;
@@ -236,4 +237,20 @@ impl From<&str> for Permission {
             name: name.to_owned(),
         }
     }
+}
+
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct UserInAdminList {
+    pub id: Uuid,
+    pub email: String,
+    pub username: String,
+    pub is_admin: bool,
+    pub is_superuser: bool,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct GroupInAdminList {
+    pub id: Uuid,
+    pub name: String,
 }

@@ -3,10 +3,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::State;
+use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
+use serde_json::Value;
 
 use crate::auth::backend::AuthSession;
 use crate::core::extractors::TemplateMeta;
@@ -70,6 +71,7 @@ struct AdminModelIndexTemplate {
     meta: TemplateMeta,
     admin_url: String,
     admin_model: Arc<dyn AdminModule>,
+    rows: Vec<Value>,
 }
 
 /// Display the list of items for a specific admin module
@@ -78,6 +80,7 @@ pub async fn admin_list(
     state: AppState,
     meta: TemplateMeta,
     auth_session: AuthSession,
+    request: Request,
 ) -> Response {
     // TODO: Implement perm checks as extractors
     if !AdminAccessPerm::Any
@@ -86,10 +89,16 @@ pub async fn admin_list(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let rows = match admin_model.get_list(&state, &request).await {
+        Ok(rows) => rows,
+        Err(e) => return e.into_response(),
+    };
+
     AdminModelIndexTemplate {
         meta,
         admin_url: state.settings.application.admin_url,
         admin_model,
+        rows,
     }
     .into_response()
 }
