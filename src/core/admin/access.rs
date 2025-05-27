@@ -1,25 +1,15 @@
 //! Admin app access helpers
 use deadpool_postgres::Pool;
 
-use crate::auth::{backend::AuthSession, models::Permission};
+use crate::auth::backend::AuthSession;
+use crate::auth::models::{Permission, User};
 
 /// Used as the initial predicate for admin connection
-pub async fn can_connect_to_admin(auth_sesssion: AuthSession) -> bool {
-    if let Some(user) = auth_sesssion.user {
-        return user.is_superuser || user.is_admin;
-    }
-    false
-}
-
-/// Does the user have any permission for the spcific admin module?
-pub async fn can_connect_to_admin_module(
-    auth_session: &AuthSession,
-    pool: &Pool,
-    module_name: &str,
-) -> bool {
-    AdminAccessPerm::Any
-        .is_valid_for(auth_session, pool, module_name)
-        .await
+pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
+    auth_session
+        .user
+        .map(|user| user.is_superuser || user.is_admin)
+        .unwrap_or(false)
 }
 
 /// Admin acccess perm checker
@@ -39,13 +29,7 @@ pub enum AdminAccessPerm {
 
 impl AdminAccessPerm {
     /// Check admin access for a specific model and permission
-    pub async fn is_valid_for(
-        &self,
-        auth_session: &AuthSession,
-        pool: &Pool,
-        model_name: &str,
-    ) -> bool {
-        let user = auth_session.user.as_ref();
+    pub async fn is_valid_for(&self, user: Option<&User>, pool: &Pool, model_name: &str) -> bool {
         if user.is_none() {
             return false;
         }

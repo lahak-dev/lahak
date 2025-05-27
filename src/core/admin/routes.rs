@@ -46,7 +46,11 @@ pub async fn admin_index(
 
     for admin in &admins {
         if AdminAccessPerm::Any
-            .is_valid_for(&auth_session, &state.db_pool, admin.get_model_name())
+            .is_valid_for(
+                auth_session.user.as_ref(),
+                &state.db_pool,
+                admin.get_model_name(),
+            )
             .await
         {
             grouped_admins
@@ -84,7 +88,11 @@ pub async fn admin_list(
 ) -> Response {
     // TODO: Implement perm checks as extractors
     if !AdminAccessPerm::Any
-        .is_valid_for(&auth_session, &state.db_pool, admin_model.get_model_name())
+        .is_valid_for(
+            auth_session.user.as_ref(),
+            &state.db_pool,
+            admin_model.get_model_name(),
+        )
         .await
     {
         return StatusCode::FORBIDDEN.into_response();
