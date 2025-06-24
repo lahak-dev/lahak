@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::core::state::AppState;
 
 use super::errors::AdminError;
-use super::routes::admin_list;
+use super::routes::{admin_item, admin_list};
 
 #[async_trait::async_trait]
 pub trait AdminModule: Send + Sync {
@@ -34,10 +34,26 @@ pub trait AdminModule: Send + Sync {
     /// The columns to display in the admin list view.
     fn get_columns(&self) -> &'static [&'static str];
 
+    /// Index of the columns displaying link to the item
+    fn get_link_column_indexes(&self) -> Vec<usize> {
+        vec![0]
+    }
+
+    /// Get the link value for displaing a link to the admin item.
+    /// Returns the value of the id column by default.
+    fn get_link_value<'a>(&self, row: &'a Value) -> &'a str {
+        row.get(self.get_id_column_name())
+            .unwrap()
+            .as_str()
+            .unwrap()
+    }
+
     /// Get the routes for this admin module.
     /// Extend/modify in implementing structs if needed
     fn get_routes(self: Arc<Self>) -> Router<AppState> {
-        Router::new().route("/", get(admin_list))
+        Router::new()
+            .route("/", get(admin_list))
+            .route("/{id}", get(admin_item))
     }
 
     /// Get the list of items to display for this module

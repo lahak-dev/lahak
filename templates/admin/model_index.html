@@ -2,11 +2,12 @@
 {% block title%}{{ meta.fluent("admin")}}{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb">
-  <ul>
-    <li><a href="{{admin_url}}">{{ meta.fluent("admin") }}</a></li>
-    <li><a href="{{admin_url}}/{{admin_model.get_model_name()}}" aria-current="page">{{ meta.fluent(admin_model.get_verbose_name_plural()) }}</a></li>
-</nav>
+    <nav aria-label="breadcrumb">
+      <ul>
+        <li><a href="{{admin_url}}">{{ meta.fluent("admin") }}</a></li>
+        <li><a href="{{admin_url}}/{{admin_model.get_model_name()}}" aria-current="page">{{ meta.fluent(admin_model.get_verbose_name_plural()) }}</a></li>
+      </ul>
+    </nav>
 
     <table class="admin-listing">
       <thead>
@@ -16,24 +17,27 @@
         {% endfor %}
         </tr>
       </thead>
-    {% for row in rows %}
       <tbody>
+    {% for row in rows %}
         <tr>
         {% for col in admin_model.get_columns() %}
           <td>
-          {% let json_value = row.get(col).unwrap() %}
-          {% match json_value %}
+          {%- let is_link_col = admin_model.get_link_column_indexes().contains(loop.index0) -%}
+          {%- if is_link_col %}<a href="{{admin_model.get_link_value(row)}}">{% endif -%}
+          {%- let json_value = row.get(col).unwrap() -%}
+          {% match json_value ~%}
             {% when serde_json::Value::String with (value) %}
               {{value}}
             {% when serde_json::Value::Bool with (value) %}
             <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
             {% when _ %}
               {{json_value}}
-          {% endmatch %}
+          {%~ endmatch %}
+          {%- if is_link_col %}</a>{% endif -%}
           </td>
-        {% endfor %}
+        {%~ endfor %}
         </tr>
-      </tbody>
     {% endfor %}
+      </tbody>
     </table>
 {% endblock %}

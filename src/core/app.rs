@@ -105,7 +105,7 @@ impl AppRegistry {
             let admin_models = app_entry.app.get_admin_models();
             for admin_model in admin_models.into_iter() {
                 router = router.nest(
-                    &format!("/{}", admin_model.get_model_name()),
+                    &format!("/{}/", admin_model.get_model_name()),
                     admin_model.clone().get_routes(),
                 );
             }

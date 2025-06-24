@@ -110,3 +110,13 @@ pub async fn admin_list(
     }
     .into_response()
 }
+
+pub async fn admin_item(
+    AdminModuleExtractor(admin_model): AdminModuleExtractor,
+    state: AppState,
+    meta: TemplateMeta,
+    auth_session: AuthSession,
+    request: Request,
+) -> Response {
+    "Hello".into_response()
+}
