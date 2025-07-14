@@ -9,17 +9,17 @@
   <div class="alert alert-warning" role="alert">{{ meta.fluent("already-logged-in")}}</div>
 {% else %}
 <div class="grid">
-  <div></div>
+  <div></div> <!-- for centering the form -->
   <div>
-  {% block login_form %}
+  {% block login_form ~%}
     <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
       <h1>{{ meta.fluent("login") }}</h1>
-      {% for widget in form.get_widgets() %}
-        {% call form::widget(widget) %}
-      {% endfor %}
+      {% for widget in form.get_widgets() -%}
+        {%- call form::widget(widget) -%}
+      {%- endfor %}
       <input type="submit" value="{{meta.fluent("login") }}" />
     </form>
-  {% endblock %}
+  {%- endblock %}
   </div>
   <div></div>
 </div>

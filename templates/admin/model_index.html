@@ -12,30 +12,30 @@
     <table class="admin-listing">
       <thead>
         <tr>
-        {% for col in admin_model.get_columns() %}
+        {% for col in admin_model.get_columns() -%}
           <th>{{ col }}</th>
-        {% endfor %}
+        {% endfor -%}
         </tr>
       </thead>
       <tbody>
     {% for row in rows %}
         <tr>
-        {% for col in admin_model.get_columns() %}
+        {%- for col in admin_model.get_columns() %}
           <td>
           {%- let is_link_col = admin_model.get_link_column_indexes().contains(loop.index0) -%}
           {%- if is_link_col %}<a href="{{admin_model.get_link_value(row)}}">{% endif -%}
           {%- let json_value = row.get(col).unwrap() -%}
-          {% match json_value ~%}
-            {% when serde_json::Value::String with (value) %}
-              {{value}}
-            {% when serde_json::Value::Bool with (value) %}
+          {%- match json_value -%}
+            {%- when serde_json::Value::String with (value) -%}
+              {{- value -}}
+            {%- when serde_json::Value::Bool with (value) -%}
             <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
-            {% when _ %}
-              {{json_value}}
+            {%- when _ -%}
+              {{- json_value -}}
           {%~ endmatch %}
           {%- if is_link_col %}</a>{% endif -%}
           </td>
-        {%~ endfor %}
+        {%- endfor %}
         </tr>
     {% endfor %}
       </tbody>
