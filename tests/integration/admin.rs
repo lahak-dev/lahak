@@ -9,7 +9,7 @@ async fn get_admin_page(
     admin_sub_url: Option<&str>,
 ) -> reqwest::Response {
     let url = match admin_sub_url {
-        Some(sub_url) => format!("{}/{}", ctx.settings.application.admin_url, sub_url),
+        Some(sub_url) => format!("{}/{}/", ctx.settings.application.admin_url, sub_url),
         None => ctx.settings.application.admin_url.clone(),
     };
     client
@@ -74,10 +74,10 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
     let resp = get_admin_page(&client, ctx, None).await;
     assert!(&resp.status().is_success());
     let body = resp.text().await.unwrap();
-    assert!(&body.contains("/user"));
+    assert!(&body.contains("/user/"));
 
     // should not see the group model
-    assert!(!&body.contains("/group"));
+    assert!(!&body.contains("/group/"));
 
     // should be able to access the user model
     let resp = get_admin_page(&client, ctx, Some("user")).await;
