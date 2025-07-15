@@ -1,7 +1,20 @@
+//! # Example
+//!
+//! ```rust
+//! use lahak_derive::lahak_form;
+//!
+//! #[lahak_form]
+//! struct MyForm {
+//!     #[widget] // default is text input
+//!     username: String,
+//!     #[widget(input_type = "password")]
+//!     password: String,
+//! }
+//!
 use darling::FromField;
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{self, parse_macro_input, Data, DeriveInput, Field, Fields, FieldsNamed, ItemStruct};
+use syn::{self, parse_macro_input, Field, Fields, FieldsNamed, ItemStruct};
 
 #[derive(Debug, FromField)]
 #[darling(attributes(widget))]
@@ -14,67 +27,101 @@ struct WidgetAttr {
 
 pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     // Parse the input tokens into a syntax tree
-    let input = parse_macro_input!(input as DeriveInput);
+    let input = parse_macro_input!(input as ItemStruct);
 
-    // Extract the name of the struct
     let struct_name = &input.ident;
+    let vis = &input.vis;
+    let attrs = &input.attrs;
 
-    // This works only for structs
-    if let Data::Struct(ref data) = input.data {
-        // And the struct must have named fields
-        if let Fields::Named(ref fields) = data.fields {
-            let widgets = map_fields_to_widgets(fields);
-            let errors_fields = get_error_fields(fields);
+    // Add the errors field
+    let fields = match input.fields {
+        Fields::Named(mut fields_named) => {
+            let errors_field: Field = syn::parse_quote! {
+                #[widget(skip)]
+                #[serde(skip)]
+                pub errors: crate::core::forms::FormErrors
+            };
+            fields_named.named.push(errors_field);
+            Fields::Named(fields_named)
+        }
+        _ => {
+            return quote! {
+                compile_error!("lahak_form macro only supports structs with named fields");
+            }
+            .into();
+        }
+    };
 
-            let expanded = quote! {
-
-                impl crate::core::forms::LahakForm for #struct_name {
-                    fn get_widgets(&self) -> Vec<crate::core::widgets::Widget> {
-                            // dummy widget for global form errors
-                            vec![
-                                crate::core::widgets::Widget {
-                                    input_type: crate::core::widgets::InputType::Global,
-                                    name: "__global__".to_string(),
-                                    errors: self.errors.get("__global__"),
-                                    ..crate::core::widgets::Widget::default()
-                                },
-                                #(#widgets)*
-                            ]
-                    }
-                    fn add_error_to_field(&mut self, field: &str, error: &validator::ValidationError) -> Result<(), String> {
-                        if self.errors.is_empty() {
-                            #(self.errors.insert(#errors_fields.to_string(), vec![]);)*
-                        }
-
-                        if !self.errors.contains_key(field) {
-                            return Err(format!("Field {} not found", field));
-                        }
-
-                        let converted_error = crate::core::forms::convert_error_to_fluent(error);
-                        self.errors.get_mut(field).unwrap().push(converted_error);
-                        Ok(())
-                    }
-
-                    fn get_errors(&self) -> &crate::core::forms::FormErrors {
-                        &self.errors
+    // Reconstruct the struct
+    let expanded_struct = {
+        let cleaned_fields = match &fields {
+            Fields::Named(fields_named) => {
+                let cleaned = fields_named
+                    .named
+                    .iter()
+                    .map(|f| {
+                        let mut f = f.clone();
+                        f.attrs.retain(|attr| !attr.path().is_ident("widget"));
+                        f
+                    })
+                    .collect::<Vec<_>>();
+                quote! {
+                    #(#attrs)*
+                    #vis struct #struct_name {
+                        #(#cleaned),*
                     }
                 }
-            };
-
-            // Return the generated implementation
-            TokenStream::from(expanded)
-        } else {
-            quote! {
-                compile_error!("LahakForm macro only supports structs with named fields");
             }
-            .into()
+            _ => unreachable!(),
+        };
+        cleaned_fields
+    };
+
+    // Generate LahakForm implementation
+    let fields_named = match &fields {
+        Fields::Named(fields_named) => fields_named,
+        _ => unreachable!(),
+    };
+    let widgets = map_fields_to_widgets(fields_named);
+    let errors_fields = get_error_fields(fields_named);
+
+    let expanded_impl = quote! {
+        impl crate::core::forms::LahakForm for #struct_name {
+            fn get_widgets(&self) -> Vec<crate::core::widgets::Widget> {
+                vec![
+                    crate::core::widgets::Widget {
+                        input_type: crate::core::widgets::InputType::Global,
+                        name: "__global__".to_string(),
+                        errors: self.errors.get("__global__"),
+                        ..crate::core::widgets::Widget::default()
+                    },
+                    #(#widgets)*
+                ]
+            }
+            fn add_error_to_field(&mut self, field: &str, error: &validator::ValidationError) -> Result<(), String> {
+                if self.errors.is_empty() {
+                    #(self.errors.insert(#errors_fields.to_string(), vec![]);)*
+                }
+
+                if !self.errors.contains_key(field) {
+                    return Err(format!("Field {} not found", field));
+                }
+
+                let converted_error = crate::core::forms::convert_error_to_fluent(error);
+                self.errors.get_mut(field).unwrap().push(converted_error);
+                Ok(())
+            }
+
+            fn get_errors(&self) -> &crate::core::forms::FormErrors {
+                &self.errors
+            }
         }
-    } else {
-        quote! {
-            compile_error!("LahakForm macro only supports struct input");
-        }
-        .into()
-    }
+    };
+
+    TokenStream::from(quote! {
+        #expanded_struct
+        #expanded_impl
+    })
 }
 
 /// helper function to map struct fields to widgets
@@ -131,44 +178,4 @@ fn get_error_fields(fields: &FieldsNamed) -> Vec<String> {
     field_names.push("__global__".to_string());
 
     field_names
-}
-
-pub fn add_lahak_form_errors_impl(_args: TokenStream, input: TokenStream) -> TokenStream {
-    // Parse the input tokens into a syntax tree
-    let input = parse_macro_input!(input as ItemStruct);
-
-    // Get the name of the struct
-    let name = input.ident;
-
-    // Generate the new field
-    let new_field: Field = syn::parse_quote! {
-        #[widget(skip)]
-        #[serde(skip)]
-        pub errors: crate::core::forms::FormErrors
-    };
-
-    // Generate the modified struct
-    let expanded = {
-        let vis = input.vis;
-        let attrs = input.attrs;
-        let fields = match input.fields {
-            Fields::Named(mut fields_named) => {
-                fields_named.named.push(new_field);
-                Fields::Named(fields_named)
-            }
-            Fields::Unnamed(mut fields_unnamed) => {
-                fields_unnamed.unnamed.push(new_field);
-                Fields::Unnamed(fields_unnamed)
-            }
-            Fields::Unit => Fields::Unit,
-        };
-
-        quote! {
-            #(#attrs)*
-            #vis struct #name #fields
-        }
-    };
-
-    // Return the generated impl
-    TokenStream::from(expanded)
 }

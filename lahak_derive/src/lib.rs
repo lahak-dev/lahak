@@ -33,40 +33,11 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
     from_row::from_row_impl(input)
 }
 
-/// Derive macro for generating form-related functionality for a struct.
-///
-/// This macro is used to derive the `LahakForm` trait for a struct, enabling
-/// it to be used as a form in a web application. The struct must have named fields.
-///
-/// The macro allows customization of form widgets by using the `#[widget]` attribute
-/// on the struct fields.
-///
-/// Don't forget to use `add_lahak_form_errors` to properly handle global form errors.
-///
-/// Example:
-/// ```ignore
-///
-/// #[add_lahak_form_errors]
-/// #[derive(LahakForm)]
-/// struct LoginForm {
-///     #[widget(type = "text")]
-///     username: String,
-///
-///     #[widget(type = "password")]
-///     password: String,
-/// }
-/// ```
-///
-/// The generated implementation provides functionality to render the form
-/// and handle form submissions.
-#[proc_macro_derive(LahakForm, attributes(widget))]
-pub fn lahak_form(input: TokenStream) -> TokenStream {
-    lahak_form::lahak_form_impl(input)
-}
-
+/// Attribute macro for generating form-related functionality for a struct,
+/// including an errors field for form errors.
 #[proc_macro_attribute]
-pub fn add_lahak_form_errors(args: TokenStream, input: TokenStream) -> TokenStream {
-    lahak_form::add_lahak_form_errors_impl(args, input)
+pub fn derive_lahak_form(_args: TokenStream, input: TokenStream) -> TokenStream {
+    lahak_form::lahak_form_impl(input)
 }
 
 /// Implements [IntoResponse] for [askama::Template]. Enables returning a template from am axum

@@ -1,4 +1,4 @@
-use lahak_derive::{add_lahak_form_errors, LahakForm};
+use lahak_derive::derive_lahak_form;
 use serde::Deserialize;
 use validator::Validate;
 
@@ -39,8 +39,8 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[add_lahak_form_errors]
-#[derive(Deserialize, Default, Validate, Debug, Clone, LahakForm)]
+#[derive_lahak_form]
+#[derive(Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
     #[widget(input_type = "hidden")]
     pub authentication_token: String,
