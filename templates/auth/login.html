@@ -16,7 +16,7 @@
       {% for widget in form.get_widgets() -%}
       {{widget.render(&meta)|safe}}
       {%- endfor %}
-      <input type="submit" value="{{meta.fluent("login") }}" />
+      <input type="submit" value="{{meta.fluent("login") }}">
     </form>
   {%- endblock %}
   </div>
