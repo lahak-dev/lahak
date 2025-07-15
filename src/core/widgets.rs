@@ -1,6 +1,9 @@
 use std::fmt::Display;
 
+use askama::Template;
 use validator::ValidationError;
+
+use super::extractors::TemplateMeta;
 
 #[derive(Default, Debug, Clone)]
 pub enum InputType {
@@ -53,7 +56,7 @@ impl Display for InputType {
             InputType::File => "file",
             InputType::Global => "__global__",
         };
-        write!(f, "{}", val)
+        write!(f, "{val}")
     }
 }
 
@@ -75,4 +78,32 @@ impl Widget<'_> {
     pub fn has_errors(&self) -> bool {
         self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty()
     }
+
+    pub fn render(&self, meta: &TemplateMeta) -> String {
+        match self.input_type {
+            InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
+            InputType::Hidden => HiddenTemplate { widget: self }.render().unwrap(),
+            _ => InputTemplate { widget: self, meta }.render().unwrap(),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "form/_global.html")]
+struct GlobalTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_hidden.html")]
+struct HiddenTemplate<'a> {
+    widget: &'a Widget<'a>,
+}
+
+#[derive(Template)]
+#[template(path = "form/_input.html")]
+struct InputTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
 }

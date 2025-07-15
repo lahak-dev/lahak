@@ -1,0 +1,9 @@
+<fieldset>
+  <label>
+    {{meta.fluent(widget.label)}}
+    <input name="{{widget.name}}" value="{{widget.value}}" type="{{widget.input_type}}"
+      {%- if widget.required %} required{%- endif %}
+      {%- if widget.has_errors() %} aria-invalid="true"{%- endif -%}
+    />
+  </label>
+</fieldset>
