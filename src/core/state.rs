@@ -1,16 +1,14 @@
 use std::convert::Infallible;
 
 use super::{app::AppRegistry, configuration::Settings};
-use axum::{
-    extract::{FromRef, FromRequestParts},
-    http::request::Parts,
-};
-use deadpool_postgres::Pool;
+use axum::extract::{FromRef, FromRequestParts};
+use axum::http::request::Parts;
+use sqlx::PgPool;
 
 #[derive(Clone)]
 pub struct AppState {
     pub settings: Settings,
-    pub db_pool: Pool,
+    pub db_pool: PgPool,
     pub registry: AppRegistry,
 }
 

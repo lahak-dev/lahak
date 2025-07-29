@@ -2,20 +2,18 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use axum_login::AuthUser;
-use deadpool_postgres::{GenericClient, Pool};
 use djangohashers::make_password;
 use educe::Educe;
-use lahak_derive::FromRow;
 use serde::Serialize;
+use sqlx::postgres::PgPool;
 use time::OffsetDateTime;
-use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 use validator::Validate;
 
 use super::errors::{CreateUserError, LoginError};
 use super::forms::NewUserForm;
 
-#[derive(Educe, Clone, FromRow)]
+#[derive(Educe, Clone, sqlx::FromRow)]
 #[educe(Debug)]
 pub struct User {
     pub id: Uuid,
@@ -31,14 +29,14 @@ pub struct User {
     pub properties: serde_json::Value,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
-    #[from_row(skip)]
+    #[sqlx(skip)]
     pub permissions: Arc<Mutex<Option<HashSet<Permission>>>>,
 }
 
 impl User {
     /// Validate and saves the user in the db.
     pub async fn create_from_form(
-        pool: &Pool,
+        pool: &PgPool,
         create_form: &NewUserForm,
     ) -> Result<Self, CreateUserError> {
         create_form.validate()?;
@@ -56,7 +54,7 @@ impl User {
     }
 
     pub async fn create(
-        pool: &Pool,
+        pool: &PgPool,
         username: &str,
         email: &str,
         password: &str,
@@ -64,55 +62,51 @@ impl User {
         is_superuser: bool,
         is_active: bool,
     ) -> Result<Self, CreateUserError> {
-        let conn = pool.get().await?;
-
-        conn.query_one(
+        let user = sqlx::query_as(
             r#"
             INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING id, email, username, full_name, password_hash, is_admin, is_superuser,
                       is_active, is_email_confirmed, properties, created_at, updated_at
             "#,
-            &[
-                &username,
-                &email,
-                &make_password(password),
-                &is_admin,
-                &is_superuser,
-                &is_active,
-            ],
         )
+        .bind(username)
+        .bind(email)
+        .bind(make_password(password))
+        .bind(is_admin)
+        .bind(is_superuser)
+        .bind(is_active)
+        .fetch_one(pool)
         .await
-        .map_err(|e| {
-            if e.code() == Some(&SqlState::UNIQUE_VIOLATION) {
-                return CreateUserError::AlreadyExists;
+        .map_err(|e| match e {
+            sqlx::Error::Database(e) if e.kind() == sqlx::error::ErrorKind::UniqueViolation => {
+                CreateUserError::AlreadyExists
             }
-            e.into()
-        })
-        .map(Into::into)
+            _ => e.into(),
+        })?;
+
+        Ok(user)
     }
 
     /// Get the permissions directly assigned to the user
     pub async fn get_user_permissions(
         &self,
-        pool: &Pool,
+        pool: &PgPool,
     ) -> Result<HashSet<Permission>, LoginError> {
-        let conn = pool.get().await?;
-        let permissions: HashSet<Permission> = conn
-            .query(
-                r#"
+        let permissions: HashSet<Permission> = sqlx::query_as(
+            r#"
                 SELECT DISTINCT permissions.name
                 FROM users
                 JOIN user_permissions on user_permissions.user_id = users.id
                 JOIN permissions ON user_permissions.permission_id = permissions.id
                 WHERE users.id = $1
                 "#,
-                &[&self.id],
-            )
-            .await?
-            .into_iter()
-            .map(|row| row.into())
-            .collect();
+        )
+        .bind(&self.id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
 
         Ok(permissions)
     }
@@ -120,12 +114,10 @@ impl User {
     /// Get the permissions for the user's groups.
     pub async fn get_group_permissions(
         &self,
-        pool: &Pool,
+        pool: &PgPool,
     ) -> Result<HashSet<Permission>, LoginError> {
-        let conn = pool.get().await?;
-        let permissions: HashSet<Permission> = conn
-            .query(
-                r#"
+        let permissions: HashSet<Permission> = sqlx::query_as(
+            r#"
                 SELECT DISTINCT permissions.name
                 FROM users
                 JOIN users_groups ON users.id = users_groups.user_id
@@ -133,12 +125,12 @@ impl User {
                 JOIN permissions ON groups_permissions.permission_id = permissions.id
                 WHERE users.id = $1
                 "#,
-                &[&self.id],
-            )
-            .await?
-            .into_iter()
-            .map(|row| row.into())
-            .collect();
+        )
+        .bind(&self.id)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
 
         Ok(permissions)
     }
@@ -146,13 +138,12 @@ impl User {
     /// Adds permissions directly assigned to the user
     pub async fn add_permissions(
         &self,
-        pool: &Pool,
+        pool: &PgPool,
         permissions: &[Permission],
     ) -> Result<u64, LoginError> {
-        let conn = pool.get().await?;
         let permissions_names = permissions.iter().map(|p| &p.name).collect::<Vec<_>>();
 
-        conn.execute(
+        sqlx::query(
             r#"
             INSERT INTO user_permissions (user_id, permission_id)
             SELECT $1, permissions.id
@@ -160,17 +151,20 @@ impl User {
             WHERE permissions.name = ANY($2)
             ON CONFLICT (user_id, permission_id) DO NOTHING
             "#,
-            &[&self.id, &permissions_names],
         )
+        .bind(&self.id)
+        .bind(&permissions_names)
+        .execute(pool)
         .await
+        .map(|result| result.rows_affected())
         .map_err(Into::into)
     }
 
     /// Get all permissions for the user. Implemented on the user to avoid
-    /// re-reading permissions from the auth backend for each check, is it's stores them in the struct.
+    /// re-reading permissions from the auth backend for each check, as it's stores them in the struct.
     pub async fn get_all_permissions(
         &self,
-        pool: &Pool,
+        pool: &PgPool,
     ) -> Result<HashSet<Permission>, LoginError> {
         let permissions = {
             let guard = self.permissions.lock().unwrap();
@@ -188,13 +182,13 @@ impl User {
         Ok(permissions.clone())
     }
 
-    pub async fn has_perm(&self, pool: &Pool, perm: &Permission) -> Result<bool, LoginError> {
+    pub async fn has_perm(&self, pool: &PgPool, perm: &Permission) -> Result<bool, LoginError> {
         Ok(self.is_superuser || self.get_all_permissions(pool).await?.contains(perm))
     }
 
     pub async fn has_any_model_perm(
         &self,
-        pool: &Pool,
+        pool: &PgPool,
         model_name: &str,
     ) -> Result<bool, LoginError> {
         if self.is_superuser {
@@ -220,7 +214,7 @@ impl AuthUser for User {
     }
 }
 
-#[derive(Debug, FromRow, Clone, Eq, PartialEq, Hash)]
+#[derive(Debug, sqlx::FromRow, Clone, Eq, PartialEq, Hash)]
 pub struct Permission {
     pub name: String,
 }
@@ -239,7 +233,7 @@ impl From<&str> for Permission {
     }
 }
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
 pub struct UserInAdminList {
     pub id: Uuid,
     pub email: String,
@@ -249,7 +243,7 @@ pub struct UserInAdminList {
     pub is_active: bool,
 }
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+#[derive(Debug, Clone, sqlx::FromRow, Serialize)]
 pub struct GroupInAdminList {
     pub id: Uuid,
     pub name: String,

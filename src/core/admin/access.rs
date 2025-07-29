@@ -1,5 +1,5 @@
 //! Admin app access helpers
-use deadpool_postgres::Pool;
+use sqlx::PgPool;
 
 use crate::auth::backend::AuthSession;
 use crate::auth::models::{Permission, User};
@@ -29,7 +29,7 @@ pub enum AdminAccessPerm {
 
 impl AdminAccessPerm {
     /// Check admin access for a specific model and permission
-    pub async fn is_valid_for(&self, user: Option<&User>, pool: &Pool, model_name: &str) -> bool {
+    pub async fn is_valid_for(&self, user: Option<&User>, pool: &PgPool, model_name: &str) -> bool {
         if user.is_none() {
             return false;
         }

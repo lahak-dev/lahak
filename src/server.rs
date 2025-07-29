@@ -7,6 +7,7 @@ use tower_http::trace::{self, TraceLayer};
 use tower_sessions::cookie::time::Duration;
 use tower_sessions::SessionManagerLayer;
 use tower_sessions_core::Expiry;
+use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
 use crate::auth::backend::Backend;
@@ -14,16 +15,15 @@ use crate::core::app::AppRegistry;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::http::middleware::add_owasp_headers;
-use crate::core::pg_store::PostgreSQLStore;
 use crate::core::state::AppState;
 use crate::core::static_file::Assets;
 use crate::{auth, homepage_and_health};
 
 pub async fn get_listener_and_application(
     settings: &Settings,
-) -> (TcpListener, Router, PostgreSQLStore) {
+) -> (TcpListener, Router, PostgresStore) {
     let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
-    let session_store = PostgreSQLStore::new(db_pool.clone());
+    let session_store = PostgresStore::new(db_pool.clone());
     let session_layer = SessionManagerLayer::new(session_store.clone())
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
     let auth_backend = Backend::new(db_pool.clone());

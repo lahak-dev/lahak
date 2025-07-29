@@ -9,8 +9,8 @@ CREATE TABLE users (
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
     is_email_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
     properties JSONB NOT NULL DEFAULT '{}'::JSONB,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (id)
 );
 

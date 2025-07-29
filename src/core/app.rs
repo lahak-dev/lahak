@@ -12,9 +12,7 @@ use std::{
 
 use axum::{routing::get, Router};
 use axum_login::predicate_required;
-use deadpool_postgres::Pool;
-
-use crate::core::db::build_multi_insert_query_params;
+use sqlx::PgPool;
 
 use super::admin::module::AdminModule;
 use super::state::AppState;
@@ -117,7 +115,7 @@ impl AppRegistry {
         ))
     }
 
-    pub async fn ensure_permissions(&self, db_pool: Pool) {
+    pub async fn ensure_permissions(&self, db_pool: PgPool) {
         let apps = self.apps.clone();
         let permissions: Vec<String> = apps
             .lock()
@@ -128,22 +126,16 @@ impl AppRegistry {
             .collect();
         tracing::info!("Ensuring {} permissions", permissions.len());
 
-        let client = db_pool.get().await;
-        if client.is_err() {
-            tracing::debug!("Failed to get db connection, skipping permissions creation");
-            return;
-        }
-        let client = client.unwrap();
-        let multi_insert_params = build_multi_insert_query_params(permissions.len(), 1);
-
-        let query = format!(
-            r#"INSERT INTO permissions (name) VALUES {multi_insert_params}
-              ON CONFLICT (name) DO NOTHING"#
-        );
-
-        let result = client.execute_raw(&query, &permissions).await;
-        if let Ok(count) = result {
-            tracing::info!("{count} new Permissions inserted");
+        let result = sqlx::query(
+            r#"INSERT INTO permissions (name)
+                SELECT * from UNNEST ($1::text[])
+              ON CONFLICT (name) DO NOTHING"#,
+        )
+        .bind(&permissions)
+        .execute(&db_pool)
+        .await;
+        if let Ok(res) = result {
+            tracing::info!("{} new Permissions inserted", res.rows_affected());
         } else {
             tracing::error!("Failed to insert permissions: {:?}", result);
         }

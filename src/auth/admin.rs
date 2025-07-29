@@ -32,16 +32,13 @@ impl AdminModule for UserAdmin {
         state: &AppState,
         _request: &Request,
     ) -> Result<Vec<Value>, AdminError> {
-        let conn = state.db_pool.get().await?;
-
-        let rows: Vec<Value> = conn
-            .query(
+        let rows: Vec<Value> = sqlx::query_as::<_, UserInAdminList>(
                 "SELECT id, username, email, is_admin, is_superuser, is_active FROM users ORDER BY username",
-                &[],
             )
+            .fetch_all(&state.db_pool)
             .await?
             .into_iter()
-            .map(|row| serde_json::to_value(UserInAdminList::from(row)).unwrap())
+            .map(|row| serde_json::to_value(row).unwrap())
             .collect();
 
         Ok(rows)
@@ -75,14 +72,13 @@ impl AdminModule for GroupAdmin {
         state: &AppState,
         _request: &Request,
     ) -> Result<Vec<Value>, AdminError> {
-        let conn = state.db_pool.get().await?;
-
-        let rows: Vec<Value> = conn
-            .query("SELECT id, name from groups ORDER BY name", &[])
-            .await?
-            .into_iter()
-            .map(|row| serde_json::to_value(GroupInAdminList::from(row)).unwrap())
-            .collect();
+        let rows: Vec<Value> =
+            sqlx::query_as::<_, GroupInAdminList>("SELECT id, name FROM groups ORDER BY name")
+                .fetch_all(&state.db_pool)
+                .await?
+                .into_iter()
+                .map(|row| serde_json::to_value(row).unwrap())
+                .collect();
 
         Ok(rows)
     }

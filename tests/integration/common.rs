@@ -1,22 +1,17 @@
-use std::ops::DerefMut;
-
-use deadpool_postgres::Pool;
-use fake::{
-    faker::internet::en::{Password, SafeEmail, Username},
-    Fake,
-};
-use lahak::core::db::{get_db_conn, ConnOpts};
+use fake::faker::internet::en::{Password, SafeEmail, Username};
+use fake::Fake;
+use lahak::auth::models::Permission;
+use lahak::core::configuration::{get_configuration, Settings};
+use lahak::core::db::{get_db_conn, ConnOpts, MIGRATOR};
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::get_listener_and_application;
-use lahak::{
-    auth::models::Permission,
-    core::configuration::{get_configuration, Settings},
-};
 use lahak::{auth::models::User, core::configuration::settings::DatabaseSettings};
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
+use sqlx::PgPool;
 use std::sync::Once;
 use test_context::AsyncTestContext;
+use tower_sessions_sqlx_store::PostgresStore;
 use uuid::Uuid;
 
 pub(crate) const LOGIN_URL: &str = "/auth/login";
@@ -36,7 +31,7 @@ fn init_tracing() {
 pub struct TestContext {
     pub url: String,
     pub settings: Settings,
-    pub db_pool: Pool,
+    pub db_pool: PgPool,
 }
 
 impl TestContext {
@@ -62,30 +57,23 @@ impl AsyncTestContext for TestContext {
     async fn teardown(self) {
         let config = &self.settings.database;
         let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
-        let client = db_conn
-            .get()
-            .await
-            .expect("Cannot get a client for the connection");
-        // disconnect all connections to the test db
-        let stmt = format!(
+        sqlx::query(
             r#"
                 SELECT pg_terminate_backend(pg_stat_activity.pid)
                 FROM pg_stat_activity
-                WHERE pg_stat_activity.datname = '{}'
+                WHERE pg_stat_activity.datname = $1
                   AND pid <> pg_backend_pid();
             "#,
-            config.database_name
-        );
-        client
-            .execute(&stmt, &[])
-            .await
-            .expect("Failed to close database connections");
+        )
+        .bind(&config.database_name)
+        .execute(&db_conn)
+        .await
+        .expect("Failed to close database connections");
 
-        client
-            .execute(
-                &format!(r#"DROP DATABASE "{}";"#, config.database_name),
-                &[],
-            )
+        let sql = format!(r#"DROP DATABASE "{}""#, config.database_name);
+        sqlx::query(&sql)
+            .bind(&config.database_name)
+            .execute(&db_conn)
             .await
             .expect("Failed to drop database");
     }
@@ -116,35 +104,21 @@ pub async fn spawn_test_app(configuration: &Settings) -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-mod embedded {
-    use refinery::embed_migrations;
-    embed_migrations!();
-}
-
 /// Configures and sets up a new db for the test
-async fn configure_database(config: &DatabaseSettings) -> Pool {
-    let mut db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
-    let client = db_conn
-        .get()
-        .await
-        .expect("Cannot get a client for the connection");
+pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
+    let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
 
-    client
-        .execute(
-            &*format!(r#"CREATE DATABASE "{}";"#, config.database_name),
-            &[],
-        )
+    let sql = format!(r#"CREATE DATABASE "{}""#, config.database_name);
+    sqlx::query(&sql)
+        .bind(&config.database_name)
+        .execute(&db_conn)
         .await
         .expect("Failed to create database");
 
-    db_conn = get_db_conn(config, ConnOpts::WithDB).await;
-    let mut conn = db_conn.get().await.unwrap();
-    let client = conn.deref_mut().deref_mut();
-    embedded::migrations::runner()
-        .run_async(client)
-        .await
-        .unwrap();
-
+    let db_conn = get_db_conn(config, ConnOpts::WithDB).await;
+    MIGRATOR.run(&db_conn).await.unwrap();
+    let session_store = PostgresStore::new(db_conn.clone());
+    session_store.migrate().await.unwrap();
     db_conn
 }
 

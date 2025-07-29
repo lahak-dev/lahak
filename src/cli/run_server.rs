@@ -1,15 +1,17 @@
 use tokio::{net::TcpListener, signal, task::AbortHandle};
 use tower_sessions_core::ExpiredDeletion;
+use tower_sessions_sqlx_store::PostgresStore;
 
-use crate::core::{configuration::Settings, pg_store::PostgreSQLStore};
+use crate::core::configuration::Settings;
 
 /// Runs the `dump-config` cli command
 pub async fn run_server(
     settings: &Settings,
     listener: TcpListener,
     app: axum::Router,
-    session_store: PostgreSQLStore,
+    session_store: PostgresStore,
 ) {
+    session_store.migrate().await.unwrap();
     tracing::info!(
         "listening on {}, debug: {}, production: {}",
         listener.local_addr().unwrap(),

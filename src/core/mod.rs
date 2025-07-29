@@ -6,7 +6,6 @@ pub mod extractors;
 pub mod forms;
 pub mod http;
 pub mod i18n;
-pub mod pg_store;
 pub mod state;
 pub mod static_file;
 pub mod telemetry;
