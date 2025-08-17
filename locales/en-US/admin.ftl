@@ -4,3 +4,6 @@ Users = Users
 User = User
 Groups = Groups
 Group = Group
+save-changes = Save Changes
+create = Create
+no-form-available = No form available for this model

@@ -1,14 +1,14 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::extract::Request;
 use axum::routing::get;
 use axum::Router;
 use serde_json::Value;
 
-use crate::core::state::AppState;
+use crate::core::{forms::LahakForm, state::AppState};
 
 use super::errors::AdminError;
-use super::routes::{admin_item, admin_list};
+use super::routes::{admin_item, admin_item_post, admin_list};
 
 #[async_trait::async_trait]
 pub trait AdminModule: Send + Sync {
@@ -53,7 +53,8 @@ pub trait AdminModule: Send + Sync {
     fn get_routes(self: Arc<Self>) -> Router<AppState> {
         Router::new()
             .route("/", get(admin_list))
-            .route("/{id}", get(admin_item))
+            .route("/{id}", get(admin_item).post(admin_item_post))
+            .route("/new", get(admin_item).post(admin_item_post))
     }
 
     /// Get the list of items to display for this module
@@ -62,4 +63,39 @@ pub trait AdminModule: Send + Sync {
     /// Json [Value].
     async fn get_list(&self, state: &AppState, request: &Request)
         -> Result<Vec<Value>, AdminError>;
+
+    /// Create a new empty form instance for this module
+    /// Returns None if this module doesn't support forms
+    fn create_form(&self) -> Option<Box<dyn LahakForm>> {
+        None
+    }
+
+    /// Populate a form with data from an existing record
+    /// Default implementation just returns an empty form
+    async fn populate_form(
+        &self,
+        _state: &AppState,
+        _id: &str,
+    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        Ok(self.create_form())
+    }
+
+    /// Process raw form data into a form instance
+    /// Override this to handle your specific form deserialization
+    async fn process_form_data(
+        &self,
+        _form_data: HashMap<String, String>,
+    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        Ok(self.create_form())
+    }
+
+    /// Handle form submission (create/update)
+    async fn handle_form_submission(
+        &self,
+        _state: &AppState,
+        _id: Option<&str>,
+        _form: Box<dyn LahakForm>,
+    ) -> Result<(), AdminError> {
+        Ok(())
+    }
 }

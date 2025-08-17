@@ -7,8 +7,8 @@ use super::widgets::Widget;
 // Type for the form errors
 pub type FormErrors = HashMap<String, Vec<validator::ValidationError>>;
 
-pub trait LahakForm: Validate {
-    fn get_widgets(&self) -> Vec<Widget>;
+pub trait LahakForm: Validate + Send {
+    fn get_widgets(&self) -> Vec<Widget<'_>>;
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
     fn get_errors(&self) -> &FormErrors;
     fn is_valid(&mut self) -> bool {
