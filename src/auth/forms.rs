@@ -1,6 +1,8 @@
-use lahak_derive::derive_lahak_form;
+use lahak_derive::LahakForm;
 use serde::Deserialize;
 use validator::Validate;
+
+use crate::core::forms::FormErrors;
 
 /// Struct for validating and saving new users
 #[derive(Debug, Validate)]
@@ -39,8 +41,7 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[derive_lahak_form]
-#[derive(Deserialize, Default, Validate, Debug, Clone)]
+#[derive(LahakForm, Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
     #[widget(input_type = "hidden")]
     pub authentication_token: String,
@@ -48,4 +49,7 @@ pub struct LoginForm {
     pub username: String,
     #[widget(input_type = "password")]
     pub password: String,
+    #[widget(skip)]
+    #[serde(skip)]
+    pub errors: Option<FormErrors>,
 }

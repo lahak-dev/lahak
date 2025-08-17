@@ -10,10 +10,15 @@ pub type FormErrors = HashMap<String, Vec<validator::ValidationError>>;
 pub trait LahakForm: Validate + Send {
     fn get_widgets(&self) -> Vec<Widget<'_>>;
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
-    fn get_errors(&self) -> &FormErrors;
+    fn get_errors(&self) -> Option<&FormErrors>;
+
+    /// Returns true if the form has any validation errors
+    fn has_errors(&self) -> bool {
+        self.get_errors().map_or(false, |errors| !errors.is_empty())
+    }
+
     fn is_valid(&mut self) -> bool {
-        let is_empty = self.get_errors().is_empty();
-        if is_empty {
+        if !self.has_errors() {
             // not validated yet, or all valid (in that case we shouldn't check again but leave it
             // for now)
             let validation_result = self.validate();
@@ -25,8 +30,7 @@ pub trait LahakForm: Validate + Send {
                 }
             }
         }
-        let errors = self.get_errors();
-        errors.is_empty()
+        !self.has_errors()
     }
 }
 

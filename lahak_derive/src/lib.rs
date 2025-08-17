@@ -33,10 +33,53 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
     from_row::from_row_impl(input)
 }
 
-/// Attribute macro for generating form-related functionality for a struct,
-/// including an errors field for form errors.
-#[proc_macro_attribute]
-pub fn derive_lahak_form(_args: TokenStream, input: TokenStream) -> TokenStream {
+/// Derive macro for implementing LahakForm trait.
+///
+/// This macro generates form functionality for structs, including widget generation,
+/// error handling, and validation integration. The struct must include an `errors`
+/// field of type `FormErrors`.
+///
+/// # Required Field
+///
+/// Your struct must include this field:
+/// ```ignore
+/// #[widget(skip)]
+/// #[serde(skip)]
+/// pub errors: Option<FormErrors>,
+/// ```
+///
+/// # Example
+///
+/// ```ignore
+/// use lahak_derive::LahakForm;
+/// use crate::core::forms::FormErrors;
+/// use validator::Validate;
+///
+/// #[derive(LahakForm, Default, Validate)]
+/// struct LoginForm {
+///     #[widget(label = "Username")]
+///     #[validate(length(min = 3))]
+///     username: String,
+///
+///     #[widget(input_type = "password", label = "Password")]
+///     #[validate(length(min = 4))]
+///     password: String,
+///
+///     #[widget(skip)]
+///     #[serde(skip)]
+///     pub errors: Option<FormErrors>,
+/// }
+/// ```
+///
+/// # Widget Attributes
+///
+/// - `#[widget]` - Include field as form widget (default: text input)
+/// - `#[widget(input_type = "password")]` - Set input type
+/// - `#[widget(label = "Custom Label")]` - Set custom label
+/// - `#[widget(required = true)]` - Mark field as required
+/// - `#[widget(skip)]` - Skip field in form generation
+#[proc_macro_derive(LahakForm, attributes(widget))]
+pub fn lahak_form_derive(input: TokenStream) -> TokenStream {
     lahak_form::lahak_form_impl(input)
 }
 
