@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use axum::extract::Request;
 use axum::routing::get;
@@ -50,7 +50,7 @@ pub trait AdminModule: Send + Sync {
 
     /// Get the routes for this admin module.
     /// Extend/modify in implementing structs if needed
-    fn get_routes(self: Arc<Self>) -> Router<AppState> {
+    fn get_routes(&self) -> Router<AppState> {
         Router::new()
             .route("/", get(admin_list))
             .route("/{id}", get(admin_item).post(admin_item_post))
