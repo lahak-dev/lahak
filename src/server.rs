@@ -4,6 +4,7 @@ use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
+use tower_livereload::LiveReloadLayer;
 use tower_sessions::cookie::time::Duration;
 use tower_sessions::SessionManagerLayer;
 use tower_sessions_core::Expiry;
@@ -55,7 +56,8 @@ pub async fn get_listener_and_application(
         )
         .layer(session_layer)
         .layer(auth_layer)
-        .layer(csrf_layer);
+        .layer(csrf_layer)
+        .layer(LiveReloadLayer::new());
 
     // tokio::spawn(async move {
     app_registry.ensure_permissions(db_pool).await;

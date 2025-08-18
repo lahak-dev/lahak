@@ -73,6 +73,7 @@ sqlx = { version = "0.8", features = [
   "time",
   "json",
 ] }
+tower-livereload = "0.9.6"
 
 [dev-dependencies]
 fake = "4.0.0"
