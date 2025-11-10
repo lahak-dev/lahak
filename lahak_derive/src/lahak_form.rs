@@ -38,7 +38,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     let errors_field = fields
         .named
         .iter()
-        .find(|f| f.ident.as_ref().map_or(false, |ident| ident == "errors"));
+        .find(|f| f.ident.as_ref().is_some_and(|ident| ident == "errors"));
 
     if errors_field.is_none() {
         return quote! {
@@ -121,7 +121,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                 return None;
             }
 
-            let attrs = WidgetAttr::from_field(f).unwrap_or_else(|_| WidgetAttr {
+            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
                 input_type: None,
                 label: None,
                 skip: Some(false),
