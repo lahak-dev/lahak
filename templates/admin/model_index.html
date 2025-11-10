@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {%- import "admin/_crumbs.html" as crumbs-%}
-{% block title %}{{ meta.fluent("admin")}}{% endblock %}
+{% block title %}{% call crumbs::render_title_from_crumbs(breadcrumbs) %}{% endblock %}
 
 {% block content %}
     {% call crumbs::render_crumbs(breadcrumbs) %}
