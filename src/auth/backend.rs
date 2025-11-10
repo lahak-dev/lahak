@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use async_trait::async_trait;
 use axum_login::{AuthnBackend, AuthzBackend, UserId};
 use djangohashers::check_password_tolerant;
 use sqlx::PgPool;
@@ -19,7 +18,6 @@ impl Backend {
     }
 }
 
-#[async_trait()]
 impl AuthnBackend for Backend {
     type User = User;
     type Credentials = LoginForm;
@@ -66,7 +64,6 @@ impl AuthnBackend for Backend {
     }
 }
 
-#[async_trait]
 impl AuthzBackend for Backend {
     type Permission = Permission;
 

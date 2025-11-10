@@ -1,5 +1,4 @@
 use askama::Template;
-use axum::http::Uri;
 use axum::response::{IntoResponse, Redirect};
 use axum::{http::StatusCode, Form};
 use axum_csrf::CsrfToken;
@@ -88,7 +87,7 @@ pub async fn do_login(
     if !hx_request {
         return Redirect::to("/").into_response();
     } else {
-        return (HxRedirect(Uri::from_static("/")), "").into_response();
+        return (HxRedirect("/".to_string()), "").into_response();
     }
 }
 
