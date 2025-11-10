@@ -2,13 +2,7 @@
 
 {% block content %}
 <div class="admin-form">
-    <h1>
-        {% if is_edit %}
-            Edit {{ admin_model.get_verbose_name() }}
-        {% else %}
-            Add {{ admin_model.get_verbose_name() }}
-        {% endif %}
-    </h1>
+    <h1>{{ action_desc }}</h1>
 
     {% if let Some(form) = form %}
         <form method="post">

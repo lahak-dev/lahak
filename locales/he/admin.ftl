@@ -4,3 +4,6 @@ Users = משתמשים
 Groups = קבוצות
 User = משתמש
 Group = קבוצה
+no-form-available = אין טופס זמין למודל זה
+add-model = הוספת {$model}
+edit-model = עריכת {$model}

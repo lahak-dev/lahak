@@ -73,14 +73,14 @@ pub async fn admin_index(
 #[template(path = "admin/model_index.html")]
 struct AdminModelIndexTemplate {
     meta: TemplateMeta,
-    admin_url: String,
     admin_model: Arc<dyn AdminModule>,
     rows: Vec<Value>,
+    breadcrumbs: Vec<(String, String)>,
 }
 
 /// Display the list of items for a specific admin module
 pub async fn admin_list(
-    AdminModuleExtractor(admin_model): AdminModuleExtractor,
+    AdminModuleExtractor(admin_module): AdminModuleExtractor,
     State(state): State<AppState>,
     meta: TemplateMeta,
     auth_session: AuthSession,
@@ -91,22 +91,31 @@ pub async fn admin_list(
         .is_valid_for(
             auth_session.user.as_ref(),
             &state.db_pool,
-            admin_model.get_model_name(),
+            admin_module.get_model_name(),
         )
         .await
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let rows = match admin_model.get_list(&state, &request).await {
+    let rows = match admin_module.get_list(&state, &request).await {
         Ok(rows) => rows,
         Err(e) => return e.into_response(),
     };
 
+    let admin_url = state.settings.application.admin_url;
+    let breadcrumbs = vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (
+            format!("{}/{}", admin_url, admin_module.get_model_name()),
+            meta.fluent(admin_module.get_verbose_name_plural()),
+        ),
+    ];
+
     AdminModelIndexTemplate {
         meta,
-        admin_url: state.settings.application.admin_url,
-        admin_model,
+        admin_model: admin_module,
         rows,
+        breadcrumbs,
     }
     .into_response()
 }
@@ -121,6 +130,8 @@ struct AdminModelFormTemplate {
     form: Option<Box<dyn LahakForm>>,
     is_edit: bool,
     item_id: Option<String>,
+    action_desc: String,
+    breadcrumbs: Vec<(String, String)>,
 }
 
 /// Display/edit a specific item or create new item
@@ -172,6 +183,22 @@ pub async fn admin_item(
         admin_module.create_form()
     };
 
+    let model_name = meta.fluent(admin_module.get_verbose_name());
+    let action_desc = if is_edit {
+        meta.fluent_with_args("edit-model", fluent_args!("model" => model_name))
+    } else {
+        meta.fluent_with_args("add-model", fluent_args!("model" => model_name))
+    };
+
+    let admin_url = &state.settings.application.admin_url;
+    let breadcrumbs = vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (
+            format!("{}/{}", admin_url, admin_module.get_model_name()),
+            meta.fluent(admin_module.get_verbose_name_plural()),
+        ),
+    ];
+
     AdminModelFormTemplate {
         meta,
         admin_url: state.settings.application.admin_url,
@@ -179,6 +206,8 @@ pub async fn admin_item(
         form,
         is_edit,
         item_id,
+        action_desc,
+        breadcrumbs,
     }
     .into_response()
 }
@@ -221,6 +250,25 @@ pub async fn admin_item_post(
 
     // Validate the form
     if !form.is_valid() {
+        let action_desc = if is_edit {
+            meta.fluent_with_args(
+                "edit-model",
+                fluent_args!("model_name" => admin_module.get_model_name() ),
+            )
+        } else {
+            meta.fluent_with_args(
+                "add-model",
+                fluent_args!("model_name" => admin_module.get_model_name() ),
+            )
+        };
+        let admin_url = &state.settings.application.admin_url;
+        let breadcrumbs = vec![
+            (admin_url.clone(), meta.fluent("admin")),
+            (
+                format!("{}/{}", admin_url, admin_module.get_model_name()),
+                meta.fluent(admin_module.get_verbose_name_plural()),
+            ),
+        ];
         // Form has errors, redisplay with errors
         return AdminModelFormTemplate {
             meta,
@@ -228,7 +276,9 @@ pub async fn admin_item_post(
             admin_model: admin_module,
             form: Some(form),
             is_edit,
-            item_id: item_id.map(String::from),
+            item_id,
+            action_desc,
+            breadcrumbs,
         }
         .into_response();
     }

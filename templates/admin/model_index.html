@@ -1,13 +1,9 @@
 {% extends "base.html" %}
-{% block title%}{{ meta.fluent("admin")}}{% endblock %}
+{%- import "admin/_crumbs.html" as crumbs-%}
+{% block title %}{{ meta.fluent("admin")}}{% endblock %}
 
 {% block content %}
-    <nav aria-label="breadcrumb">
-      <ul>
-        <li><a href="{{admin_url}}">{{ meta.fluent("admin") }}</a></li>
-        <li><a href="{{admin_url}}/{{admin_model.get_model_name()}}" aria-current="page">{{ meta.fluent(admin_model.get_verbose_name_plural()) }}</a></li>
-      </ul>
-    </nav>
+    {% call crumbs::render_crumbs(breadcrumbs) %}
 
     <table class="admin-listing">
       <thead>
