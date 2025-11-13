@@ -4,7 +4,8 @@
 {% block content %}
 <nav aria-label="Breadcrumb" class="breadcrumb">
   <ul>
-    <li><a href="{{admin_url}}/" aria-current="page">{{ meta.fluent("admin") }}</a></li>
+    <li><a href="{{admin_url}}" aria-current="page">{{ meta.fluent("admin") }}</a></li>
+  </ul>
 </nav>
 {% for (group_title, admin_models) in grouped_admins %}
 <details open>

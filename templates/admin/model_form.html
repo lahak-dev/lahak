@@ -1,6 +1,7 @@
-{% extends "base.html" %}
+{% extends "admin/admin_base.html" %}
 
 {% block content %}
+{% call super() %}
 <div class="admin-form">
     <h1>{{ action_desc }}</h1>
 

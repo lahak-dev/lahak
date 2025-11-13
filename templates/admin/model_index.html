@@ -1,10 +1,7 @@
-{% extends "base.html" %}
-{%- import "admin/_crumbs.html" as crumbs-%}
-{% block title %}{% call crumbs::render_title_from_crumbs(breadcrumbs) %}{% endblock %}
+{% extends "admin/admin_base.html" %}
 
 {% block content %}
-    {% call crumbs::render_crumbs(breadcrumbs) %}
-
+    {% call super() %}
     <table class="admin-listing">
       <thead>
         <tr>

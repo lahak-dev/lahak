@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}
+      {%- for crumb in breadcrumbs.iter().rev() -%}
+      {{crumb.1}}{% if !loop.last %} :: {% endif %}
+      {%- endfor -%}
+{% endblock %}
+
+{% block content %}
+    <nav aria-label="breadcrumb">
+      <ul>
+        {% for crumb in breadcrumbs -%}
+        <li><a href="{{crumb.0}}" {% if loop.last %} aria-current="page"{% endif %}>{{crumb.1}}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+{% endblock %}
+
