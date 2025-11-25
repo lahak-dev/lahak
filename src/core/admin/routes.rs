@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::{Form, Request, State};
+use axum::extract::{Form, Path, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
@@ -125,8 +125,6 @@ pub async fn admin_list(
 #[template(path = "admin/model_form.html")]
 struct AdminModelFormTemplate {
     meta: TemplateMeta,
-    admin_url: String,
-    admin_model: Arc<dyn AdminModule>,
     form: Option<Box<dyn LahakForm>>,
     is_edit: bool,
     item_id: Option<String>,
@@ -134,15 +132,14 @@ struct AdminModelFormTemplate {
     breadcrumbs: Vec<(String, String)>,
 }
 
-/// Display/edit a specific item or create new item
-pub async fn admin_item(
+/// Route to create a new item
+pub async fn admin_item_new(
     AdminModuleExtractor(admin_module): AdminModuleExtractor,
     State(state): State<AppState>,
     meta: TemplateMeta,
     auth_session: AuthSession,
-    request: Request,
 ) -> Response {
-    if !AdminAccessPerm::Any
+    if !AdminAccessPerm::Add
         .is_valid_for(
             auth_session.user.as_ref(),
             &state.db_pool,
@@ -153,59 +150,82 @@ pub async fn admin_item(
         return StatusCode::FORBIDDEN.into_response();
     }
 
-    let path = request.uri().path();
-    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
-
-    // Determine if this is create or edit
-    let (is_edit, item_id) = if let Some(last_segment) = segments.last() {
-        if *last_segment == "new" {
-            (false, None)
-        } else if *last_segment == admin_module.get_model_name() {
-            (false, None) // List view, but this shouldn't happen here
-        } else {
-            (true, Some(last_segment.to_string()))
-        }
-    } else {
-        (false, None)
-    };
-
     // Get the form
-    let form = if is_edit {
-        if let Some(ref id) = item_id {
-            match admin_module.populate_form(&state, id).await {
-                Ok(form) => form,
-                Err(e) => return e.into_response(),
-            }
-        } else {
-            admin_module.create_form()
-        }
-    } else {
-        admin_module.create_form()
-    };
+    let form = admin_module.create_form();
 
     let model_name = meta.fluent(admin_module.get_verbose_name());
-    let action_desc = if is_edit {
-        meta.fluent_with_args("edit-model", fluent_args!("model" => model_name))
-    } else {
-        meta.fluent_with_args("add-model", fluent_args!("model" => model_name))
-    };
+    let action_desc = meta.fluent_with_args("add-model", fluent_args!("model" => model_name));
 
     let admin_url = &state.settings.application.admin_url;
+    let model_name = admin_module.get_model_name();
+
     let breadcrumbs = vec![
         (admin_url.clone(), meta.fluent("admin")),
         (
-            format!("{}/{}", admin_url, admin_module.get_model_name()),
+            format!("{admin_url}/{model_name}/"),
             meta.fluent(admin_module.get_verbose_name_plural()),
+        ),
+        (format!("{admin_url}/{model_name}/new"), action_desc.clone()),
+    ];
+
+    AdminModelFormTemplate {
+        meta,
+        form,
+        is_edit: false,
+        item_id: None,
+        action_desc,
+        breadcrumbs,
+    }
+    .into_response()
+}
+
+/// Route to edit an existing item
+pub async fn admin_item_edit(
+    AdminModuleExtractor(admin_module): AdminModuleExtractor,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    auth_session: AuthSession,
+    Path(item_id): Path<String>,
+) -> Response {
+    if !AdminAccessPerm::Change
+        .is_valid_for(
+            auth_session.user.as_ref(),
+            &state.db_pool,
+            admin_module.get_model_name(),
+        )
+        .await
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    // Get the form
+    let form = match admin_module.populate_form(&state, &item_id).await {
+        Ok(form) => form,
+        Err(e) => return e.into_response(),
+    };
+
+    let model_name = meta.fluent(admin_module.get_verbose_name());
+    let action_desc = meta.fluent_with_args("edit-model", fluent_args!("model" => model_name));
+
+    let admin_url = &state.settings.application.admin_url;
+    let model_name = admin_module.get_model_name();
+    let breadcrumbs = vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (
+            format!("{admin_url}/{model_name}/"),
+            meta.fluent(admin_module.get_verbose_name_plural()),
+        ),
+        (
+            format!("{admin_url}/{model_name}/{item_id}",),
+            action_desc.clone(),
         ),
     ];
 
     AdminModelFormTemplate {
         meta,
-        admin_url: state.settings.application.admin_url,
-        admin_model: admin_module,
         form,
-        is_edit,
-        item_id,
+        is_edit: true,
+        item_id: Some(item_id),
         action_desc,
         breadcrumbs,
     }
@@ -272,8 +292,6 @@ pub async fn admin_item_post(
         // Form has errors, redisplay with errors
         return AdminModelFormTemplate {
             meta,
-            admin_url: state.settings.application.admin_url,
-            admin_model: admin_module,
             form: Some(form),
             is_edit,
             item_id,

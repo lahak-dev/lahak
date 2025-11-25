@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::core::{forms::LahakForm, state::AppState};
 
 use super::errors::AdminError;
-use super::routes::{admin_item, admin_item_post, admin_list};
+use super::routes::{admin_item_edit, admin_item_new, admin_item_post, admin_list};
 
 #[async_trait::async_trait]
 pub trait AdminModule: Send + Sync {
@@ -53,8 +53,8 @@ pub trait AdminModule: Send + Sync {
     fn get_routes(&self) -> Router<AppState> {
         Router::new()
             .route("/", get(admin_list))
-            .route("/{id}", get(admin_item).post(admin_item_post))
-            .route("/new", get(admin_item).post(admin_item_post))
+            .route("/{item_id}", get(admin_item_edit).post(admin_item_post))
+            .route("/new", get(admin_item_new).post(admin_item_post))
     }
 
     /// Get the list of items to display for this module
