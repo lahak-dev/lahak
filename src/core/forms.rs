@@ -14,7 +14,7 @@ pub trait LahakForm: Validate + Send {
 
     /// Returns true if the form has any validation errors
     fn has_errors(&self) -> bool {
-        self.get_errors().map_or(false, |errors| !errors.is_empty())
+        self.get_errors().is_some_and(|errors| !errors.is_empty())
     }
 
     fn is_valid(&mut self) -> bool {

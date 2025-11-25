@@ -102,7 +102,7 @@ impl User {
                 WHERE users.id = $1
                 "#,
         )
-        .bind(&self.id)
+        .bind(self.id)
         .fetch_all(pool)
         .await?
         .into_iter()
@@ -126,7 +126,7 @@ impl User {
                 WHERE users.id = $1
                 "#,
         )
-        .bind(&self.id)
+        .bind(self.id)
         .fetch_all(pool)
         .await?
         .into_iter()
@@ -152,7 +152,7 @@ impl User {
             ON CONFLICT (user_id, permission_id) DO NOTHING
             "#,
         )
-        .bind(&self.id)
+        .bind(self.id)
         .bind(&permissions_names)
         .execute(pool)
         .await
