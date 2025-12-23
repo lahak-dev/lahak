@@ -49,8 +49,8 @@ pub trait App: Send + Sync {
     }
 
     /// Get the admin sites for the app models
-    fn get_admin_modules(&self) -> Vec<Arc<dyn AdminModule>> {
-        vec![]
+    fn get_admin_modules(&self) -> Option<Vec<Arc<dyn AdminModule>>> {
+        None
     }
 }
 
@@ -68,14 +68,16 @@ pub struct AppRegistry {
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
         let mut apps = self.apps.lock().unwrap();
-        let app_admin_models = &app.get_admin_modules();
+        let app_admin_modules = &app.get_admin_modules();
         apps.push(AppEntry { url_root, app });
         let mut admin_models = self.admin_models.lock().unwrap();
-        for admin_model in app_admin_models {
-            admin_models.insert(
-                admin_model.get_model_name().to_string(),
-                admin_model.clone(),
-            );
+        if let Some(admin_modules) = app_admin_modules {
+            for admin_model in admin_modules {
+                admin_models.insert(
+                    admin_model.get_model_name().to_string(),
+                    admin_model.clone(),
+                );
+            }
         }
     }
 
@@ -100,12 +102,14 @@ impl AppRegistry {
         let mut router = Router::new().route("/", get(crate::core::admin::routes::admin_index));
 
         for app_entry in apps.iter() {
-            let admin_models = app_entry.app.get_admin_modules();
-            for admin_model in admin_models.into_iter() {
-                router = router.nest(
-                    &format!("/{}/", admin_model.get_model_name()),
-                    admin_model.get_routes(),
-                );
+            let app_admin_modules = app_entry.app.get_admin_modules();
+            if let Some(admin_modules) = app_admin_modules {
+                for admin_model in admin_modules.into_iter() {
+                    router = router.nest(
+                        &format!("/{}/", admin_model.get_model_name()),
+                        admin_model.get_routes(),
+                    );
+                }
             }
         }
 

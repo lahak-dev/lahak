@@ -25,10 +25,10 @@ impl App for AuthApp {
         Some(vec!["user".to_string(), "group".to_string()])
     }
 
-    fn get_admin_modules(&self) -> Vec<std::sync::Arc<dyn AdminModule>> {
-        vec![
+    fn get_admin_modules(&self) -> Option<Vec<std::sync::Arc<dyn AdminModule>>> {
+        Some(vec![
             std::sync::Arc::new(admin::UserAdmin {}),
             std::sync::Arc::new(admin::GroupAdmin {}),
-        ]
+        ])
     }
 }
