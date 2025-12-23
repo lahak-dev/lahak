@@ -49,7 +49,7 @@ pub trait App: Send + Sync {
     }
 
     /// Get the admin sites for the app models
-    fn get_admin_models(&self) -> Vec<Arc<dyn AdminModule>> {
+    fn get_admin_modules(&self) -> Vec<Arc<dyn AdminModule>> {
         vec![]
     }
 }
@@ -68,7 +68,7 @@ pub struct AppRegistry {
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
         let mut apps = self.apps.lock().unwrap();
-        let app_admin_models = &app.get_admin_models();
+        let app_admin_models = &app.get_admin_modules();
         apps.push(AppEntry { url_root, app });
         let mut admin_models = self.admin_models.lock().unwrap();
         for admin_model in app_admin_models {
@@ -100,7 +100,7 @@ impl AppRegistry {
         let mut router = Router::new().route("/", get(crate::core::admin::routes::admin_index));
 
         for app_entry in apps.iter() {
-            let admin_models = app_entry.app.get_admin_models();
+            let admin_models = app_entry.app.get_admin_modules();
             for admin_model in admin_models.into_iter() {
                 router = router.nest(
                     &format!("/{}/", admin_model.get_model_name()),
