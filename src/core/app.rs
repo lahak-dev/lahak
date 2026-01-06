@@ -8,7 +8,7 @@
 use std::{
     any::Any,
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, RwLock},
 };
 
 use axum::Router;
@@ -65,16 +65,16 @@ pub struct AppEntry {
 
 #[derive(Default, Clone)]
 pub struct AppRegistry {
-    pub(crate) apps: Arc<Mutex<Vec<AppEntry>>>,
-    pub(crate) admin_modules: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>,
+    pub(crate) apps: Arc<RwLock<Vec<AppEntry>>>,
+    pub(crate) admin_modules: Arc<RwLock<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
-        let mut apps = self.apps.lock().unwrap();
+        let mut apps = self.apps.write().unwrap();
         let app_admin_modules = &app.get_admin_modules();
         apps.push(AppEntry { url_root, app });
-        let mut admin_models = self.admin_modules.lock().unwrap();
+        let mut admin_models = self.admin_modules.write().unwrap();
         if let Some(admin_modules) = app_admin_modules {
             for admin_model in admin_modules {
                 admin_models.insert(
@@ -87,7 +87,7 @@ impl AppRegistry {
 
     /// Get the routes for all the registered apps, excluding the admin routes
     pub fn get_routes(&self) -> Router<AppState> {
-        let apps = self.apps.lock().unwrap();
+        let apps = self.apps.read().unwrap();
         let mut router = Router::new();
         for app_entry in apps.iter() {
             let app_routes = app_entry.app.get_routes();
@@ -105,7 +105,7 @@ impl AppRegistry {
     pub async fn ensure_permissions(&self, db_pool: PgPool) {
         let apps = self.apps.clone();
         let permissions: Vec<String> = apps
-            .lock()
+            .read()
             .unwrap()
             .iter()
             .filter_map(|app_entry| app_entry.app.get_permissions())

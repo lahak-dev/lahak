@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
 
 use axum::routing::get;
 use axum::Router;
@@ -18,18 +18,18 @@ pub mod routes;
 
 #[derive(Default)]
 pub struct AdminApp {
-    pub admin_modules: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>,
+    pub admin_modules: Arc<RwLock<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
 impl AdminApp {
-    pub fn new(admin_modules: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>) -> Self {
+    pub fn new(admin_modules: Arc<RwLock<HashMap<String, Arc<dyn AdminModule>>>>) -> Self {
         Self { admin_modules }
     }
 }
 
 impl App for AdminApp {
     fn get_routes(&self) -> axum::Router<AppState> {
-        let admin_models = self.admin_modules.lock().unwrap();
+        let admin_models = self.admin_modules.read().unwrap();
         let mut router = Router::new().route("/", get(crate::core::admin::routes::admin_index));
 
         for (_model_name, admin_model) in admin_models.iter() {

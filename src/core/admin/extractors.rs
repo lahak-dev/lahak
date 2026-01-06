@@ -34,7 +34,7 @@ where
         let module = app_state
             .registry
             .admin_modules
-            .lock()
+            .read()
             .unwrap()
             .get(module_name)
             .ok_or(axum::http::StatusCode::NOT_FOUND)?
