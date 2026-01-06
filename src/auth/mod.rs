@@ -1,5 +1,6 @@
 mod admin;
 pub mod backend;
+mod cli;
 pub mod errors;
 pub mod forms;
 pub mod models;
@@ -30,5 +31,13 @@ impl App for AuthApp {
             std::sync::Arc::new(admin::UserAdmin {}),
             std::sync::Arc::new(admin::GroupAdmin {}),
         ])
+    }
+
+    fn get_cli_commands(&self) -> Vec<clap::Command> {
+        cli::get_auth_commands()
+    }
+
+    fn get_cli_handler(&self) -> Option<Box<dyn crate::core::app::CliCommandHandler>> {
+        Some(Box::new(cli::AuthCliHandler))
     }
 }

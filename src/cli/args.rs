@@ -1,46 +1,76 @@
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Arg, ArgMatches, Command, ValueEnum};
 
-#[derive(Parser)]
-#[command(author, version, about, arg_required_else_help = true)]
+use crate::core::app::AppRegistry;
+
+#[derive(Debug, Clone)]
 pub struct Args {
-    #[arg(short, long, value_name = "FILE")]
     pub config: Option<PathBuf>,
-
-    #[command(subcommand)]
-    pub command: Option<Commands>,
+    pub command: Option<String>,
+    pub matches: ArgMatches,
 }
 
-#[derive(Subcommand)]
-pub enum Commands {
-    /// Run the http server
-    RunServer,
-    /// Dump configuration to stdout
-    DumpConfig {
-        /// The configuration format
-        #[arg(
-            short, long, value_name = "FORMAT", default_value_t = Format::Toml,
-        )]
-        format: Format,
-    },
-    /// Apply DB migrations
-    Migrate,
-    /// Show the migrations
-    ShowMigrations,
-    /// Create a new user
-    CreateUser {
-        #[arg(short, long)]
-        username: String,
-        #[arg(short, long)]
-        email: String,
-        /// User can access admin pages
-        #[arg(long)]
-        admin: bool,
-        /// User is granted all permissions
-        #[arg(long)]
-        superuser: bool,
-    },
+impl Args {
+    /// Build the CLI with core commands and app-provided commands
+    pub fn build_cli(registry: &AppRegistry) -> Command {
+        let mut cmd = clap::command!()
+            .arg_required_else_help(true)
+            .arg(
+                Arg::new("config")
+                    .short('c')
+                    .long("config")
+                    .value_name("FILE")
+                    .help("Path to configuration file"),
+            )
+            .subcommand(Command::new("run-server").about("Run the http server"))
+            .subcommand(
+                Command::new("dump-config")
+                    .about("Dump configuration to stdout")
+                    .arg(
+                        Arg::new("format")
+                            .short('f')
+                            .long("format")
+                            .value_name("FORMAT")
+                            .value_parser(clap::value_parser!(Format))
+                            .default_value("toml")
+                            .help("The configuration format"),
+                    ),
+            )
+            .subcommand(Command::new("migrate").about("Apply DB migrations"))
+            .subcommand(Command::new("show-migrations").about("Show the migrations"));
+
+        // Add commands from registered apps
+        for app_cmd in registry.get_cli_commands() {
+            cmd = cmd.subcommand(app_cmd);
+        }
+
+        cmd
+    }
+
+    /// Parse arguments from the command line using the provided registry
+    pub fn parse_with_registry(registry: &AppRegistry) -> Self {
+        let cli = Self::build_cli(registry);
+        let matches = cli.get_matches();
+
+        let config = matches.get_one::<PathBuf>("config").cloned();
+        let (command, subcommand_matches) = matches.subcommand().unwrap_or(("", &matches));
+
+        Args {
+            config,
+            command: if command.is_empty() {
+                None
+            } else {
+                Some(command.to_string())
+            },
+            matches: subcommand_matches.clone(),
+        }
+    }
+
+    /// Get the subcommand matches
+    pub fn get_subcommand_matches(&self) -> &ArgMatches {
+        &self.matches
+    }
 }
 
 #[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]

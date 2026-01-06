@@ -4,6 +4,7 @@
 //! * Getting routes
 //! * The permissions the app registers
 //! * AdminSites for the app models
+//! * CLI commands
 
 use std::{
     any::Any,
@@ -12,9 +13,11 @@ use std::{
 };
 
 use axum::Router;
+use clap::Command;
 use sqlx::PgPool;
 
 use super::admin::module::AdminModule;
+use super::configuration::settings::Settings;
 use super::state::AppState;
 
 pub trait App: Send + Sync {
@@ -56,11 +59,22 @@ pub trait App: Send + Sync {
     fn as_any(&self) -> Option<&dyn Any> {
         None
     }
+
+    /// Get CLI commands provided by this app
+    fn get_cli_commands(&self) -> Vec<Command> {
+        vec![]
+    }
+
+    /// Get a CLI command handler for this app
+    fn get_cli_handler(&self) -> Option<Box<dyn CliCommandHandler>> {
+        None
+    }
 }
 
 pub struct AppEntry {
     pub url_root: String,
     pub app: Box<dyn App>,
+    pub cli_handler: Option<Arc<dyn CliCommandHandler>>,
 }
 
 #[derive(Default, Clone)]
@@ -69,11 +83,28 @@ pub struct AppRegistry {
     pub(crate) admin_modules: Arc<RwLock<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
+/// Trait for handling CLI commands from an app
+#[async_trait::async_trait]
+pub trait CliCommandHandler: Send + Sync {
+    /// Handle a CLI command
+    async fn handle_command(
+        &self,
+        command_name: &str,
+        matches: &clap::ArgMatches,
+        settings: &Settings,
+    );
+}
+
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
         let mut apps = self.apps.write().unwrap();
         let app_admin_modules = &app.get_admin_modules();
-        apps.push(AppEntry { url_root, app });
+        let cli_handler = app.get_cli_handler().map(Arc::from);
+        apps.push(AppEntry {
+            url_root,
+            app,
+            cli_handler,
+        });
         let mut admin_models = self.admin_modules.write().unwrap();
         if let Some(admin_modules) = app_admin_modules {
             for admin_model in admin_modules {
@@ -126,5 +157,56 @@ impl AppRegistry {
         } else {
             tracing::error!("Failed to insert permissions: {:?}", result);
         }
+    }
+
+    /// Collect all CLI commands from registered apps
+    pub fn get_cli_commands(&self) -> Vec<Command> {
+        let apps = self.apps.read().unwrap();
+        apps.iter()
+            .flat_map(|app_entry| app_entry.app.get_cli_commands())
+            .collect()
+    }
+
+    /// Handle a CLI command by finding the appropriate app and executing it
+    pub async fn handle_cli_command(
+        &self,
+        command_name: &str,
+        matches: &clap::ArgMatches,
+        settings: &Settings,
+    ) -> bool {
+        // Find the handler and clone the Arc to use outside the lock
+        let handler_opt: Option<Arc<dyn CliCommandHandler>> = {
+            let apps = self.apps.read().unwrap();
+            let mut found_handler = None;
+
+            for app_entry in apps.iter() {
+                if let Some(handler) = &app_entry.cli_handler {
+                    // Check if this matches any of the app's commands
+                    let app_commands: Vec<String> = app_entry
+                        .app
+                        .get_cli_commands()
+                        .iter()
+                        .map(|cmd| cmd.get_name().to_string())
+                        .collect();
+
+                    if app_commands.contains(&command_name.to_string()) {
+                        found_handler = Some(Arc::clone(handler));
+                        break;
+                    }
+                }
+            }
+
+            found_handler
+        };
+
+        // Execute the handler outside the lock
+        if let Some(handler) = handler_opt {
+            handler
+                .handle_command(command_name, matches, settings)
+                .await;
+            return true;
+        }
+
+        false
     }
 }
