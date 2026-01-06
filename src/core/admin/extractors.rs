@@ -33,7 +33,7 @@ where
             .ok_or(axum::http::StatusCode::NOT_FOUND)?;
         let module = app_state
             .registry
-            .admin_models
+            .admin_modules
             .lock()
             .unwrap()
             .get(module_name)

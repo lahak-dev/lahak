@@ -102,6 +102,6 @@ pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> im
     }
 }
 
-pub fn create_redicrect_for_login() -> Redirect {
+pub fn create_redirect_for_login() -> Redirect {
     Redirect::temporary("/auth/login")
 }

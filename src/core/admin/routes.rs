@@ -35,7 +35,7 @@ pub async fn admin_index(
     auth_session: AuthSession,
 ) -> Response {
     let admins: Vec<_> = {
-        let admin_models = state.registry.admin_models.lock();
+        let admin_models = state.registry.admin_modules.lock();
         if admin_models.is_err() {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }

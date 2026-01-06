@@ -6,12 +6,12 @@
 //! * AdminSites for the app models
 
 use std::{
+    any::Any,
     collections::HashMap,
     sync::{Arc, Mutex},
 };
 
-use axum::{routing::get, Router};
-use axum_login::predicate_required;
+use axum::Router;
 use sqlx::PgPool;
 
 use super::admin::module::AdminModule;
@@ -52,9 +52,13 @@ pub trait App: Send + Sync {
     fn get_admin_modules(&self) -> Option<Vec<Arc<dyn AdminModule>>> {
         None
     }
+
+    fn as_any(&self) -> Option<&dyn Any> {
+        None
+    }
 }
 
-pub(crate) struct AppEntry {
+pub struct AppEntry {
     pub url_root: String,
     pub app: Box<dyn App>,
 }
@@ -62,7 +66,7 @@ pub(crate) struct AppEntry {
 #[derive(Default, Clone)]
 pub struct AppRegistry {
     pub(crate) apps: Arc<Mutex<Vec<AppEntry>>>,
-    pub(crate) admin_models: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>,
+    pub(crate) admin_modules: Arc<Mutex<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
 impl AppRegistry {
@@ -70,7 +74,7 @@ impl AppRegistry {
         let mut apps = self.apps.lock().unwrap();
         let app_admin_modules = &app.get_admin_modules();
         apps.push(AppEntry { url_root, app });
-        let mut admin_models = self.admin_models.lock().unwrap();
+        let mut admin_models = self.admin_modules.lock().unwrap();
         if let Some(admin_modules) = app_admin_modules {
             for admin_model in admin_modules {
                 admin_models.insert(
@@ -97,28 +101,7 @@ impl AppRegistry {
     }
 
     /// Get the admin routes for all the registered apps
-    pub fn get_admin_routes(&self) -> Router<AppState> {
-        let apps = self.apps.lock().unwrap();
-        let mut router = Router::new().route("/", get(crate::core::admin::routes::admin_index));
-
-        for app_entry in apps.iter() {
-            let app_admin_modules = app_entry.app.get_admin_modules();
-            if let Some(admin_modules) = app_admin_modules {
-                for admin_model in admin_modules.into_iter() {
-                    router = router.nest(
-                        &format!("/{}/", admin_model.get_model_name()),
-                        admin_model.get_routes(),
-                    );
-                }
-            }
-        }
-
-        router.layer(predicate_required!(
-            crate::core::admin::access::can_connect_to_admin,
-            crate::auth::routes::create_redicrect_for_login()
-        ))
-    }
-
+    // Removed get_admin_routes. Admin routes are now handled by AdminApp::get_routes.
     pub async fn ensure_permissions(&self, db_pool: PgPool) {
         let apps = self.apps.clone();
         let permissions: Vec<String> = apps

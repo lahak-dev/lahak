@@ -12,6 +12,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
 use crate::auth::backend::Backend;
+use crate::core::admin;
 use crate::core::app::AppRegistry;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
@@ -33,7 +34,7 @@ pub async fn get_listener_and_application(
     let static_assets = ServeEmbed::<Assets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
     let mut app_registry = AppRegistry::default();
-    regiser_apps(&mut app_registry);
+    regiser_apps(settings, &mut app_registry);
 
     let app_state = AppState {
         settings: settings.clone(),
@@ -43,10 +44,6 @@ pub async fn get_listener_and_application(
 
     let mut app = Router::new()
         .merge(app_registry.get_routes())
-        .nest(
-            &settings.application.admin_url,
-            app_registry.get_admin_routes(),
-        )
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(
@@ -75,10 +72,14 @@ pub async fn get_listener_and_application(
     (listener, app, session_store)
 }
 
-pub fn regiser_apps(registry: &mut AppRegistry) {
+pub fn regiser_apps(settings: &Settings, registry: &mut AppRegistry) {
     registry.register(
         "".to_string(),
         Box::new(homepage_and_health::HomeApp::default()),
     );
     registry.register("/auth".to_string(), Box::new(auth::AuthApp::default()));
+    registry.register(
+        settings.application.admin_url.clone(),
+        Box::new(admin::AdminApp::new(registry.admin_modules.clone())),
+    )
 }
