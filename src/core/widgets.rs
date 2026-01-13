@@ -79,6 +79,14 @@ impl Widget<'_> {
         self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty()
     }
 
+    pub fn get_errors(&self) -> Option<&Vec<ValidationError>> {
+        if self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty() {
+            self.errors
+        } else {
+            None
+        }
+    }
+
     pub fn render(&self, meta: &TemplateMeta) -> String {
         match self.input_type {
             InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
