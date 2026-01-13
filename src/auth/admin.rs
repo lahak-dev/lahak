@@ -1,7 +1,9 @@
 use axum::extract::Request;
 use serde_json::Value;
 
+use crate::auth::forms::AdminUserForm;
 use crate::core::admin::{errors::AdminError, module::AdminModule};
+use crate::core::forms::LahakForm;
 use crate::core::state::AppState;
 
 use super::models::{GroupInAdminList, UserInAdminList};
@@ -42,6 +44,10 @@ impl AdminModule for UserAdmin {
             .collect();
 
         Ok(rows)
+    }
+
+    fn create_form(&self) -> Option<Box<dyn LahakForm>> {
+        Some(Box::new(AdminUserForm::default()))
     }
 }
 

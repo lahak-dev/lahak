@@ -53,3 +53,21 @@ pub struct LoginForm {
     #[serde(skip)]
     pub errors: Option<FormErrors>,
 }
+
+/// Admin form for creating/editing a new user
+#[derive(LahakForm, Deserialize, Default, Debug, Validate)]
+pub struct AdminUserForm {
+    #[validate(length(min = 3, max = 250))]
+    pub username: String,
+    #[validate(email)]
+    pub email: String,
+    #[validate(length(min = 4))]
+    pub password: String,
+    #[validate(must_match(other = "password"), length(min = 4))]
+    pub password_again: String,
+    pub is_admin: bool,
+    pub is_superuser: bool,
+    #[widget(skip)]
+    #[serde(skip)]
+    pub errors: Option<FormErrors>,
+}
