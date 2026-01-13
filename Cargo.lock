@@ -2147,6 +2147,7 @@ name = "lahak_derive"
 version = "0.1.0"
 dependencies = [
  "darling",
+ "heck",
  "proc-macro2",
  "quote",
  "syn 2.0.106",

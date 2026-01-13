@@ -1,4 +1,5 @@
 use darling::FromField;
+use heck::ToKebabCase;
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, DeriveInput, Fields, FieldsNamed};
@@ -128,7 +129,7 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                 required: None,
             });
 
-            let label = attrs.label.clone().unwrap_or_else(|| field_name.clone());
+            let label = attrs.label.clone().unwrap_or_else(|| field_name.to_kebab_case());
             let input_type = attrs.input_type.unwrap_or_else(|| "text".to_string());
             let required = attrs.required.unwrap_or_default();
             let skip = attrs.skip.unwrap_or(false);
