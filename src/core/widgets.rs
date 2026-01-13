@@ -91,6 +91,7 @@ impl Widget<'_> {
         match self.input_type {
             InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
             InputType::Hidden => HiddenTemplate { widget: self }.render().unwrap(),
+            InputType::Checkbox => CheckboxTemplate { widget: self, meta }.render().unwrap(),
             _ => InputTemplate { widget: self, meta }.render().unwrap(),
         }
     }
@@ -112,6 +113,13 @@ struct HiddenTemplate<'a> {
 #[derive(Template)]
 #[template(path = "form/_input.html")]
 struct InputTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox.html")]
+struct CheckboxTemplate<'a> {
     widget: &'a Widget<'a>,
     meta: &'a TemplateMeta,
 }

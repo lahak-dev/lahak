@@ -130,7 +130,20 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
             });
 
             let label = attrs.label.clone().unwrap_or_else(|| field_name.to_kebab_case());
-            let input_type = attrs.input_type.unwrap_or_else(|| "text".to_string());
+
+            // Determine input type based on field type if not explicitly set
+            let input_type = attrs.input_type.unwrap_or_else(|| {
+                // Check if field type is bool
+                if let syn::Type::Path(type_path) = &f.ty {
+                    if let Some(segment) = type_path.path.segments.last() {
+                        if segment.ident == "bool" {
+                            return "checkbox".to_string();
+                        }
+                    }
+                }
+                "text".to_string()
+            });
+
             let required = attrs.required.unwrap_or_default();
             let skip = attrs.skip.unwrap_or(false);
 
