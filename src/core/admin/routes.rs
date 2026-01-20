@@ -154,7 +154,7 @@ pub async fn admin_item_new(
     let form = admin_module.create_form();
 
     let model_name = meta.fluent(admin_module.get_verbose_name());
-    let action_desc = meta.fluent_with_args("add-model", fluent_args!("model" => model_name));
+    let action_desc = meta.fluent_with_args("add-model", fluent_args!("model_name" => model_name));
 
     let admin_url = &state.settings.application.admin_url;
     let model_name = admin_module.get_model_name();
@@ -205,7 +205,7 @@ pub async fn admin_item_edit(
     };
 
     let model_name = meta.fluent(admin_module.get_verbose_name());
-    let action_desc = meta.fluent_with_args("edit-model", fluent_args!("model" => model_name));
+    let action_desc = meta.fluent_with_args("edit-model", fluent_args!("model_name" => model_name));
 
     let admin_url = &state.settings.application.admin_url;
     let model_name = admin_module.get_model_name();
@@ -273,12 +273,12 @@ pub async fn admin_item_post(
         let action_desc = if is_edit {
             meta.fluent_with_args(
                 "edit-model",
-                fluent_args!("model_name" => admin_module.get_model_name() ),
+                fluent_args!("model_name" => meta.fluent(admin_module.get_verbose_name()) ),
             )
         } else {
             meta.fluent_with_args(
                 "add-model",
-                fluent_args!("model_name" => admin_module.get_model_name() ),
+                fluent_args!("model_name" => meta.fluent(admin_module.get_verbose_name()) ),
             )
         };
         let admin_url = &state.settings.application.admin_url;

@@ -1,26 +1,18 @@
-{% extends "admin/admin_base.html" %}
-
-{% block content %}
-{% call super() %}
+{% extends "admin/admin_base.html" %} {% block content %} {% call super() %}
 <div class="admin-form">
     <h1>{{ action_desc }}</h1>
 
     {% if let Some(form) = form %}
-        <form method="post">
-            {% for widget in form.get_widgets() %}
-                {{ widget.render(&meta)|safe }}
-            {% endfor %}
+    <form method="post">
+        {% for widget in form.get_widgets() %} {{ widget.render(&meta)|safe }}
+        {% endfor %}
 
-            <button type="submit">
-                {% if is_edit %}
-                    {{ meta.fluent("save-changes") }}
-                {% else %}
-                    {{ meta.fluent("create") }}
-                {% endif %}
-            </button>
-        </form>
+        <button type="submit">
+            {{ action_desc }}
+        </button>
+    </form>
     {% else %}
-        <p>{{ meta.fluent("no-form-available") }}</p>
+    <p>{{ meta.fluent("no-form-available") }}</p>
     {% endif %}
 </div>
 {% endblock %}
