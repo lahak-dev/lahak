@@ -2,7 +2,7 @@ use darling::FromField;
 use heck::ToKebabCase;
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput, Fields, FieldsNamed};
+use syn::{parse_macro_input, DeriveInput, Field, Fields};
 
 #[derive(Debug, FromField)]
 #[darling(attributes(widget))]
@@ -65,8 +65,29 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         .into();
     }
 
-    let widgets = map_fields_to_widgets(fields);
-    let field_setters = generate_field_setters(fields);
+    let fields_and_attrs_without_skipped: Vec<(&Field, WidgetAttr)> = fields
+        .named
+        .iter()
+        .filter_map(|f| {
+            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
+                input_type: None,
+                label: None,
+                skip: Some(false),
+                required: None,
+            });
+
+            let skip = attrs.skip.unwrap_or(false);
+
+            if skip {
+                return None;
+            }
+
+            Some((f, attrs))
+        })
+        .collect();
+
+    let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped);
+    let field_setters = generate_field_setters(&fields_and_attrs_without_skipped);
 
     let expanded = quote! {
         impl crate::core::forms::LahakForm for #struct_name {
@@ -135,26 +156,15 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     TokenStream::from(expanded)
 }
 
-/// Helper function to map struct fields to widgets
-fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> {
-    fields
-        .named
+/// Helper function to map struct fields to widgets, should get fields and their attr without skipped
+fn map_fields_to_widgets(
+    fields_and_attrs: &[(&Field, WidgetAttr)],
+) -> Vec<proc_macro2::TokenStream> {
+    fields_and_attrs
         .iter()
-        .filter_map(|f| {
+        .map(|(f, attrs)| {
             let ident = f.ident.as_ref().unwrap();
             let field_name = ident.to_string();
-
-            // Skip the errors field - it's not a form input
-            if field_name == "errors" {
-                return None;
-            }
-
-            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
-                input_type: None,
-                label: None,
-                skip: Some(false),
-                required: None,
-            });
 
             let label = attrs
                 .label
@@ -162,26 +172,20 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                 .unwrap_or_else(|| field_name.to_kebab_case());
 
             // Determine input type based on field type if not explicitly set
-            let input_type = attrs.input_type.unwrap_or_else(|| {
+            let input_type = attrs.input_type.as_deref().unwrap_or_else(|| {
                 // Check if field type is bool
                 if let syn::Type::Path(type_path) = &f.ty {
                     if let Some(segment) = type_path.path.segments.last() {
                         if segment.ident == "bool" {
-                            return "checkbox".to_string();
+                            return "checkbox";
                         }
                     }
                 }
-                "text".to_string()
+                "text"
             });
 
             let required = attrs.required.unwrap_or_default();
-            let skip = attrs.skip.unwrap_or(false);
-
-            if skip {
-                return None;
-            }
-
-            Some(quote! {
+            quote! {
                 crate::core::widgets::Widget {
                     id: format!("id_{}", #field_name),
                     name: #field_name.to_string(),
@@ -192,36 +196,26 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                     errors: self.errors.as_ref().and_then(|e| e.get(#field_name)),
                     ..crate::core::widgets::Widget::default()
                 },
-            })
+            }
         })
         .collect()
 }
 
 /// Helper function to generate field setters for form deserialization
-fn generate_field_setters(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> {
-    fields
-        .named
+fn generate_field_setters(
+    fields_and_attrs: &[(&Field, WidgetAttr)],
+) -> Vec<proc_macro2::TokenStream> {
+    fields_and_attrs
         .iter()
-        .filter_map(|f| {
+        .map(|(f, _)| {
             let ident = f.ident.as_ref().unwrap();
             let field_name = ident.to_string();
             let ty = &f.ty;
 
-            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
-                input_type: None,
-                label: None,
-                skip: Some(false),
-                required: None,
-            });
-
-            let skip = attrs.skip.unwrap_or(false);
-            if skip {
-                return None;
-            }
-
             // Generate code to parse and set the field
             // Handle special types differently
-            let parse_logic = if is_bool_type(ty) {
+
+            if is_bool_type(ty) {
                 // For bool fields, presence means true (checkbox behavior)
                 quote! {
                     if let Some(value) = parsed.get(#field_name) {
@@ -246,9 +240,7 @@ fn generate_field_setters(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream>
                         })?;
                     }
                 }
-            };
-
-            Some(parse_logic)
+            }
         })
         .collect()
 }
