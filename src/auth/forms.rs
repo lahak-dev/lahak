@@ -61,8 +61,10 @@ pub struct AdminUserForm {
     pub username: String,
     #[validate(email)]
     pub email: String,
+    #[widget(input_type = "password")]
     #[validate(length(min = 4))]
     pub password: String,
+    #[widget(input_type = "password")]
     #[validate(must_match(other = "password"), length(min = 4))]
     pub password_again: String,
     pub is_admin: bool,
