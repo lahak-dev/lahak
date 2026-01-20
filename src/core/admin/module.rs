@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use axum::extract::Request;
 use axum::routing::get;
 use axum::Router;
@@ -84,7 +82,7 @@ pub trait AdminModule: Send + Sync {
     /// Override this to handle your specific form deserialization
     async fn process_form_data(
         &self,
-        _form_data: HashMap<String, String>,
+        _form_data: &[u8],
     ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
         Ok(self.create_form())
     }

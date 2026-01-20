@@ -5,6 +5,8 @@ use axum::response::IntoResponse;
 pub enum AdminError {
     #[error("Failed fetching records")]
     DBError(#[from] sqlx::Error),
+    #[error("Form error: {0}")]
+    FormError(String),
 }
 
 impl IntoResponse for AdminError {

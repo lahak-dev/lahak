@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use askama::Template;
-use axum::extract::{Form, Path, Request, State};
+use axum::body::Bytes;
+use axum::extract::{Path, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
@@ -238,7 +239,7 @@ pub async fn admin_item_post(
     State(state): State<AppState>,
     meta: TemplateMeta,
     auth_session: AuthSession,
-    Form(form_data): Form<HashMap<String, String>>,
+    form_bytes: Bytes,
 ) -> Response {
     if !AdminAccessPerm::Any
         .is_valid_for(
@@ -251,16 +252,21 @@ pub async fn admin_item_post(
         return StatusCode::FORBIDDEN.into_response();
     }
 
-    // For now, assume new item creation since we can't easily determine from form data
-    // In a real implementation, you might include an hidden field with the ID
-    let (is_edit, item_id) = if form_data.contains_key("id") && !form_data["id"].is_empty() {
-        (true, Some(form_data["id"].clone()))
-    } else {
-        (false, None)
-    };
+    // Parse minimal form data to check for ID field
+    let (is_edit, item_id) =
+        match serde_urlencoded::from_bytes::<HashMap<String, String>>(&form_bytes) {
+            Ok(data) => {
+                if data.contains_key("id") && !data["id"].is_empty() {
+                    (true, Some(data["id"].clone()))
+                } else {
+                    (false, None)
+                }
+            }
+            Err(_) => (false, None),
+        };
 
     // Process the form data
-    let mut form = match admin_module.process_form_data(form_data).await {
+    let mut form = match admin_module.process_form_data(&form_bytes).await {
         Ok(Some(form)) => form,
         Ok(None) => {
             return (StatusCode::BAD_REQUEST, "No form handler for this module").into_response();

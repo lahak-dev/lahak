@@ -49,6 +49,15 @@ impl AdminModule for UserAdmin {
     fn create_form(&self) -> Option<Box<dyn LahakForm>> {
         Some(Box::new(AdminUserForm::default()))
     }
+
+    async fn process_form_data(
+        &self,
+        form_data: &[u8],
+    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        let form = AdminUserForm::from_form_bytes(form_data)
+            .map_err(|e| AdminError::FormError(e.to_string()))?;
+        Ok(Some(Box::new(form)))
+    }
 }
 
 pub(crate) struct GroupAdmin {}

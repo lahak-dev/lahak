@@ -12,6 +12,16 @@ pub trait LahakForm: Validate + Send {
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
     fn get_errors(&self) -> Option<&FormErrors>;
 
+    /// Deserialize form data from URL-encoded string
+    fn from_form_data(data: &str) -> Result<Self, Box<dyn std::error::Error>>
+    where
+        Self: Sized;
+
+    /// Deserialize form data from URL-encoded bytes
+    fn from_form_bytes(data: &[u8]) -> Result<Self, Box<dyn std::error::Error>>
+    where
+        Self: Sized;
+
     /// Returns true if the form has any validation errors
     fn has_errors(&self) -> bool {
         self.get_errors().is_some_and(|errors| !errors.is_empty())

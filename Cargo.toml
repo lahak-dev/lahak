@@ -74,6 +74,7 @@ sqlx = { version = "0.8", features = [
     "json",
 ] }
 tower-livereload = "0.9.6"
+serde_urlencoded = "0.7.1"
 
 [dev-dependencies]
 fake = "4.4.0"

@@ -66,6 +66,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     }
 
     let widgets = map_fields_to_widgets(fields);
+    let field_setters = generate_field_setters(fields);
 
     let expanded = quote! {
         impl crate::core::forms::LahakForm for #struct_name {
@@ -102,6 +103,32 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
             fn get_errors(&self) -> Option<&crate::core::forms::FormErrors> {
                 self.errors.as_ref()
             }
+
+            fn from_form_data(data: &str) -> Result<Self, Box<dyn std::error::Error>>
+            where
+                Self: Sized,
+            {
+                Self::from_form_bytes(data.as_bytes())
+            }
+
+            fn from_form_bytes(data: &[u8]) -> Result<Self, Box<dyn std::error::Error>>
+            where
+                Self: Sized,
+            {
+                use std::str::FromStr;
+
+                // Parse the URL-encoded data into a HashMap
+                let parsed: std::collections::HashMap<String, String> =
+                    serde_urlencoded::from_bytes(data)?;
+
+                // Create a new instance with default values
+                let mut instance = Self::default();
+
+                // Set each field from the parsed data
+                #(#field_setters)*
+
+                Ok(instance)
+            }
         }
     };
 
@@ -129,7 +156,10 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
                 required: None,
             });
 
-            let label = attrs.label.clone().unwrap_or_else(|| field_name.to_kebab_case());
+            let label = attrs
+                .label
+                .clone()
+                .unwrap_or_else(|| field_name.to_kebab_case());
 
             // Determine input type based on field type if not explicitly set
             let input_type = attrs.input_type.unwrap_or_else(|| {
@@ -165,4 +195,80 @@ fn map_fields_to_widgets(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> 
             })
         })
         .collect()
+}
+
+/// Helper function to generate field setters for form deserialization
+fn generate_field_setters(fields: &FieldsNamed) -> Vec<proc_macro2::TokenStream> {
+    fields
+        .named
+        .iter()
+        .filter_map(|f| {
+            let ident = f.ident.as_ref().unwrap();
+            let field_name = ident.to_string();
+            let ty = &f.ty;
+
+            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
+                input_type: None,
+                label: None,
+                skip: Some(false),
+                required: None,
+            });
+
+            let skip = attrs.skip.unwrap_or(false);
+            if skip {
+                return None;
+            }
+
+            // Generate code to parse and set the field
+            // Handle special types differently
+            let parse_logic = if is_bool_type(ty) {
+                // For bool fields, presence means true (checkbox behavior)
+                quote! {
+                    if let Some(value) = parsed.get(#field_name) {
+                        instance.#ident = value == "on" || value == "true" || value == "1";
+                    }
+                }
+            } else if is_option_type(ty) {
+                // For Option types, use FromStr on the inner type
+                quote! {
+                    if let Some(value) = parsed.get(#field_name) {
+                        if !value.is_empty() {
+                            instance.#ident = Some(value.parse()?);
+                        }
+                    }
+                }
+            } else {
+                // For other types, use FromStr
+                quote! {
+                    if let Some(value) = parsed.get(#field_name) {
+                        instance.#ident = value.parse().map_err(|e| {
+                            format!("Failed to parse field '{}': {}", #field_name, e)
+                        })?;
+                    }
+                }
+            };
+
+            Some(parse_logic)
+        })
+        .collect()
+}
+
+/// Check if a type is bool
+fn is_bool_type(ty: &syn::Type) -> bool {
+    if let syn::Type::Path(type_path) = ty {
+        if let Some(segment) = type_path.path.segments.last() {
+            return segment.ident == "bool";
+        }
+    }
+    false
+}
+
+/// Check if a type is Option<T>
+fn is_option_type(ty: &syn::Type) -> bool {
+    if let syn::Type::Path(type_path) = ty {
+        if let Some(segment) = type_path.path.segments.last() {
+            return segment.ident == "Option";
+        }
+    }
+    false
 }
