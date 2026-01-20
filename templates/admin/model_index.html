@@ -5,7 +5,7 @@
     <table class="admin-listing">
       <thead>
         <tr>
-        {% for col in admin_model.get_columns() -%}
+        {% for col in admin_model.get_list_columns() -%}
           <th>{{ col }}</th>
         {% endfor -%}
         </tr>
@@ -13,7 +13,7 @@
       <tbody>
     {% for row in rows %}
         <tr>
-        {%- for col in admin_model.get_columns() %}
+        {%- for col in admin_model.get_list_columns() %}
           <td>
           {%- let is_link_col = admin_model.get_link_column_indexes().contains(loop.index0) -%}
           {%- if is_link_col %}<a href="{{admin_model.get_link_value(row)}}">{% endif -%}

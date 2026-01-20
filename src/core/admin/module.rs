@@ -30,11 +30,11 @@ pub trait AdminModule: Send + Sync {
     }
 
     /// The columns to display in the admin list view.
-    fn get_columns(&self) -> &'static [&'static str];
+    fn get_list_columns(&self) -> &'static [&'static str];
 
     /// Index of the columns displaying link to the item
-    fn get_link_column_indexes(&self) -> Vec<usize> {
-        vec![0]
+    fn get_link_column_indexes(&self) -> &'static [usize] {
+        &[0]
     }
 
     /// Get the link value for displaing a link to the admin item.

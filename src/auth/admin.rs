@@ -25,7 +25,7 @@ impl AdminModule for UserAdmin {
         "user"
     }
 
-    fn get_columns(&self) -> &'static [&'static str] {
+    fn get_list_columns(&self) -> &'static [&'static str] {
         &["username", "email", "is_admin", "is_superuser", "is_active"]
     }
 
@@ -78,7 +78,7 @@ impl AdminModule for GroupAdmin {
         "group"
     }
 
-    fn get_columns(&self) -> &'static [&'static str] {
+    fn get_list_columns(&self) -> &'static [&'static str] {
         &["name"]
     }
 
