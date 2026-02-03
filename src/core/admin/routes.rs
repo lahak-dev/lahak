@@ -11,6 +11,7 @@ use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
 use crate::auth::backend::AuthSession;
+use crate::core::admin::module::FormSource;
 use crate::core::state::AppState;
 use crate::core::{extractors::TemplateMeta, forms::LahakForm};
 use crate::fluent_args;
@@ -77,6 +78,7 @@ struct AdminModelIndexTemplate {
     admin_model: Arc<dyn AdminModule>,
     rows: Vec<Value>,
     breadcrumbs: Vec<(String, String)>,
+    can_add: bool,
 }
 
 /// Display the list of items for a specific admin module
@@ -98,6 +100,15 @@ pub async fn admin_list(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+
+    let can_add = AdminAccessPerm::Add
+        .is_valid_for(
+            auth_session.user.as_ref(),
+            &state.db_pool,
+            admin_module.get_model_name(),
+        )
+        .await;
+
     let rows = match admin_module.get_list(&state, &request).await {
         Ok(rows) => rows,
         Err(e) => return e.into_response(),
@@ -117,6 +128,7 @@ pub async fn admin_list(
         admin_model: admin_module,
         rows,
         breadcrumbs,
+        can_add,
     }
     .into_response()
 }
@@ -152,7 +164,10 @@ pub async fn admin_item_new(
     }
 
     // Get the form
-    let form = admin_module.create_form();
+    let form = match admin_module.get_add_form(FormSource::Empty).await {
+        Ok(form_opt) => form_opt,
+        Err(e) => return e.into_response(),
+    };
 
     let model_name = meta.fluent(admin_module.get_verbose_name());
     let action_desc = meta.fluent_with_args("add-model", fluent_args!("model_name" => model_name));
@@ -200,7 +215,13 @@ pub async fn admin_item_edit(
     }
 
     // Get the form
-    let form = match admin_module.populate_form(&state, &item_id).await {
+    let form = match admin_module
+        .get_form(FormSource::FromInstance {
+            id: &item_id,
+            state: &state,
+        })
+        .await
+    {
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
@@ -266,7 +287,10 @@ pub async fn admin_item_post(
         };
 
     // Process the form data
-    let mut form = match admin_module.process_form_data(&form_bytes).await {
+    let mut form = match admin_module
+        .get_form(FormSource::FromRequest(&form_bytes))
+        .await
+    {
         Ok(Some(form)) => form,
         Ok(None) => {
             return (StatusCode::BAD_REQUEST, "No form handler for this module").into_response();

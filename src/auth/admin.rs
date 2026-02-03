@@ -1,7 +1,10 @@
+use std::str::FromStr;
+
 use axum::extract::Request;
 use serde_json::Value;
 
-use crate::auth::forms::AdminUserForm;
+use crate::auth::forms::{AdminUserFormEdit, AdminUserFormNew};
+use crate::core::admin::module::FormSource;
 use crate::core::admin::{errors::AdminError, module::AdminModule};
 use crate::core::forms::LahakForm;
 use crate::core::state::AppState;
@@ -46,17 +49,47 @@ impl AdminModule for UserAdmin {
         Ok(rows)
     }
 
-    fn create_form(&self) -> Option<Box<dyn LahakForm>> {
-        Some(Box::new(AdminUserForm::default()))
+    async fn get_add_form(
+        &self,
+        source: FormSource<'_>,
+    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        let form: Option<Box<dyn LahakForm>> = match source {
+            FormSource::Empty => Some(Box::new(AdminUserFormNew::default())),
+            FormSource::FromRequest(form_data) => {
+                let form: AdminUserFormNew = serde_urlencoded::from_bytes(form_data)
+                    .map_err(|e| AdminError::FormError(e.to_string()))?;
+                Some(Box::new(form))
+            }
+            _ => return Err(AdminError::FormError("Should not get here".into())),
+        };
+
+        Ok(form)
     }
 
-    async fn process_form_data(
+    async fn get_form(
         &self,
-        form_data: &[u8],
+        source: FormSource<'_>,
     ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
-        let form = AdminUserForm::from_form_bytes(form_data)
-            .map_err(|e| AdminError::FormError(e.to_string()))?;
-        Ok(Some(Box::new(form)))
+        let form: Option<Box<dyn LahakForm>> = match source {
+            FormSource::Empty => return Err(AdminError::FormError("Should not get here".into())),
+            FormSource::FromRequest(form_data) => {
+                let form: AdminUserFormEdit = serde_urlencoded::from_bytes(form_data)
+                    .map_err(|e| AdminError::FormError(e.to_string()))?;
+                Some(Box::new(form))
+            }
+            FormSource::FromInstance { id, state } => {
+                let user: UserInAdminList = sqlx::query_as::<_, UserInAdminList>(
+                        "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
+                    )
+                    .bind(uuid::Uuid::from_str(id)?)
+                    .fetch_one(&state.db_pool)
+                    .await?;
+                let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
+                Some(Box::new(form))
+            }
+        };
+
+        Ok(form)
     }
 }
 

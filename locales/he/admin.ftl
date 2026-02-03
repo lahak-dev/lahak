@@ -9,3 +9,4 @@ add-model = הוספת {$model_name}
 edit-model = עריכת {$model_name}
 is-admin = יכול להשתמש בממשק הניהול
 is-superuser = משתמש על עם כל ההרשאות
+is-active = פעיל

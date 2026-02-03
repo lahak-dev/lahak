@@ -8,6 +8,15 @@ use crate::core::{forms::LahakForm, state::AppState};
 use super::errors::AdminError;
 use super::routes::{admin_item_edit, admin_item_new, admin_item_post, admin_list};
 
+pub enum FormSource<'form_origin> {
+    Empty,
+    FromRequest(&'form_origin [u8]),
+    FromInstance {
+        id: &'form_origin str,
+        state: &'form_origin AppState,
+    },
+}
+
 #[async_trait::async_trait]
 pub trait AdminModule: Send + Sync {
     /// The title to display in the admin site. Will be translated with fluent
@@ -62,29 +71,32 @@ pub trait AdminModule: Send + Sync {
     async fn get_list(&self, state: &AppState, request: &Request)
         -> Result<Vec<Value>, AdminError>;
 
-    /// Create a new empty form instance for this module
-    /// Returns None if this module doesn't support forms
-    fn create_form(&self) -> Option<Box<dyn LahakForm>> {
-        None
+    /// Create a form instance for this module from the specified source.
+    ///
+    /// # Parameters
+    /// - `source`: The source from which to create the form:
+    ///   - `FormSource::Empty` - Create a new empty form with default values
+    ///   - `FormSource::FromRequest` - Create a form from submitted form data (for validation/processing)
+    ///   - `FormSource::FromInstance` - Create a form populated with data from an existing database record
+    ///
+    /// # Returns
+    /// - `Ok(Some(form))` - A boxed form instance if this module supports forms
+    /// - `Ok(None)` - If this module doesn't support forms or the source type is not handled
+    /// - `Err(AdminError)` - If an error occurred while creating the form
+    async fn get_form(
+        &self,
+        _source: FormSource<'_>,
+    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        Ok(None)
     }
 
-    /// Populate a form with data from an existing record
-    /// Default implementation just returns an empty form
-    async fn populate_form(
+    /// Optionally use a different form for adding an entry. By default uses the same
+    /// form as editing [AdminModule::get_form].
+    async fn get_add_form(
         &self,
-        _state: &AppState,
-        _id: &str,
+        source: FormSource<'_>,
     ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
-        Ok(self.create_form())
-    }
-
-    /// Process raw form data into a form instance
-    /// Override this to handle your specific form deserialization
-    async fn process_form_data(
-        &self,
-        _form_data: &[u8],
-    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
-        Ok(self.create_form())
+        self.get_form(source).await
     }
 
     /// Handle form submission (create/update)

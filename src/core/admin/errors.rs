@@ -7,6 +7,10 @@ pub enum AdminError {
     DBError(#[from] sqlx::Error),
     #[error("Form error: {0}")]
     FormError(String),
+    #[error("Uuid error: {0}")]
+    UUIDError(#[from] uuid::Error),
+    #[error("Serde error: {0}")]
+    JSONError(#[from] serde_json::Error),
 }
 
 impl IntoResponse for AdminError {

@@ -1,5 +1,14 @@
 {% extends "admin/admin_base.html" %}
 
+{% block toolbox %}
+    {% if can_add %}
+    {% let verbos_name = meta.fluent(admin_model.get_verbose_name()) %}
+    <ul>
+        <li><a href="new" role="button">{{meta.fluent_with_args("add-model", fluent_args!("model_name" => verbos_name))}}</a></li>
+    </ul>
+    {% endif %}
+{% endblock %}
+
 {% block content %}
     {% call super() %}
     <table class="admin-listing">

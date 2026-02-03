@@ -9,3 +9,4 @@ add-model = Add {$model_name}
 edit-model = Edit {$model_name}
 is-admin = Can use admin
 is-superuser = Super user with all permissions
+is-active = Active

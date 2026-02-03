@@ -2,6 +2,7 @@ use lahak_derive::LahakForm;
 use serde::Deserialize;
 use validator::Validate;
 
+use crate::auth::models::UserInAdminList;
 use crate::core::forms::FormErrors;
 
 /// Struct for validating and saving new users
@@ -54,9 +55,10 @@ pub struct LoginForm {
     pub errors: Option<FormErrors>,
 }
 
-/// Admin form for creating/editing a new user
+/// Admin form for creating a new user
 #[derive(LahakForm, Deserialize, Default, Debug, Validate)]
-pub struct AdminUserForm {
+#[serde(default)]
+pub struct AdminUserFormNew {
     #[validate(length(min = 3, max = 250))]
     pub username: String,
     #[validate(email)]
@@ -69,6 +71,22 @@ pub struct AdminUserForm {
     pub password_again: String,
     pub is_admin: bool,
     pub is_superuser: bool,
+    #[widget(skip)]
+    #[serde(skip)]
+    pub errors: Option<FormErrors>,
+}
+
+/// Admin form for editding an existing user
+#[derive(LahakForm, Deserialize, Default, Debug, Validate)]
+#[serde(default)]
+pub struct AdminUserFormEdit {
+    #[validate(length(min = 3, max = 250))]
+    pub username: String,
+    #[validate(email)]
+    pub email: String,
+    pub is_admin: bool,
+    pub is_superuser: bool,
+    pub is_active: bool,
     #[widget(skip)]
     #[serde(skip)]
     pub errors: Option<FormErrors>,
