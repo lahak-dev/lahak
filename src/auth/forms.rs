@@ -2,7 +2,6 @@ use lahak_derive::LahakForm;
 use serde::Deserialize;
 use validator::Validate;
 
-use crate::auth::models::UserInAdminList;
 use crate::core::forms::FormErrors;
 
 /// Struct for validating and saving new users

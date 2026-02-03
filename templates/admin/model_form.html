@@ -7,9 +7,13 @@
         {% for widget in form.get_widgets() %} {{ widget.render(&meta)|safe }}
         {% endfor %}
 
-        <button type="submit">
-            {{ action_desc }}
-        </button>
+        <div class="grid">
+            <button type="submit">
+                {% if is_edit %}{{meta.fluent("save")}}{% else %}{{ action_desc }}{% endif %}
+            </button>
+            <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ meta.fluent("cancel") }}</a></p>
+            {% block extra_actions %}{% endblock %}
+        </div>
     </form>
     {% else %}
     <p>{{ meta.fluent("no-form-available") }}</p>

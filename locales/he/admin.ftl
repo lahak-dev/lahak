@@ -10,3 +10,7 @@ edit-model = עריכת {$model_name}
 is-admin = יכול להשתמש בממשק הניהול
 is-superuser = משתמש על עם כל ההרשאות
 is-active = פעיל
+save = שמירה
+cancel = ביטול
+model-created = {$model_name} "{$item}" נוצר בהצלחה.
+model-updated = {$model_name} "{$item}" עודכן בהצלחה.

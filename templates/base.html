@@ -31,6 +31,15 @@
 {%- endblock user_panel %}
       </nav>
     </header>
+    {% if let Some(messages) = meta.messages %}
+    <div class="container messages">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.level }}">
+        {{message.text}}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <main class="container">
       {% block content %}Content goes here{% endblock %}
     </main>

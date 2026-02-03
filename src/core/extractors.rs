@@ -1,18 +1,18 @@
 use std::collections::HashMap;
 
 use crate::auth::{backend::AuthSession, models::User};
+use crate::core::messages::{get_messages, Message};
 
 use super::i18n::LOCALES;
 use super::state::AppState;
 
-use axum::{
-    extract::{FromRef, FromRequestParts},
-    http::{request::Parts, StatusCode},
-    Extension, RequestPartsExt,
-};
+use axum::extract::{FromRef, FromRequestParts};
+use axum::http::{request::Parts, StatusCode};
+use axum::{Extension, RequestPartsExt};
 use fluent::FluentValue;
 use fluent_templates::Loader;
 use serde_json::Value as JsonValue;
+use tower_sessions::Session;
 use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
 
 /// Metadata for template rendering, including localization and user information.
@@ -33,6 +33,10 @@ pub struct TemplateMeta {
     parsed_lang: Result<LanguageIdentifier, LanguageIdentifierError>,
     /// The authenticated user, if any
     pub user: Option<User>,
+    /// The session
+    pub session: Session,
+    /// messages from the session for the current request, added here to be available in templates
+    pub messages: Option<Vec<Message>>,
 }
 
 impl TemplateMeta {
@@ -163,7 +167,9 @@ impl TemplateMeta {
                             FluentValue::String(std::borrow::Cow::Owned(n.to_string()))
                         }
                     }
-                    JsonValue::Bool(b) => FluentValue::String(std::borrow::Cow::Owned(b.to_string())),
+                    JsonValue::Bool(b) => {
+                        FluentValue::String(std::borrow::Cow::Owned(b.to_string()))
+                    }
                     _ => FluentValue::String(std::borrow::Cow::Owned(v.to_string())),
                 };
                 (key, value)
@@ -184,10 +190,16 @@ where
         // TODO: choose the language based on some cookie or ACCEPT-LANGUAGE header
         let lang = app_state.settings.application.language;
         let parsed_lang = lang.parse::<LanguageIdentifier>();
-        let Extension(session) = parts
+        let Extension(auth_session) = parts
             .extract::<Extension<AuthSession>>()
             .await
             .map_err(|_| (StatusCode::BAD_REQUEST, "Error extracting session"))?;
+        let Extension(session) = parts
+            .extract::<Extension<Session>>()
+            .await
+            .map_err(|_| (StatusCode::BAD_REQUEST, "Error extracting session"))?;
+
+        let messages = get_messages(&session).await;
 
         Ok(Self {
             language: lang,
@@ -195,7 +207,9 @@ where
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
             parsed_lang,
-            user: session.user,
+            user: auth_session.user,
+            session,
+            messages,
         })
     }
 }

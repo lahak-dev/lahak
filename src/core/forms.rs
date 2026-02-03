@@ -1,4 +1,5 @@
 use heck::ToKebabCase;
+use std::any::Any;
 use std::collections::HashMap;
 use validator::{Validate, ValidationError};
 
@@ -7,7 +8,7 @@ use super::widgets::Widget;
 // Type for the form errors
 pub type FormErrors = HashMap<String, Vec<validator::ValidationError>>;
 
-pub trait LahakForm: Validate + Send {
+pub trait LahakForm: Validate + Send + Any {
     fn get_widgets(&self) -> Vec<Widget<'_>>;
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
     fn get_errors(&self) -> Option<&FormErrors>;

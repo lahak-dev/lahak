@@ -109,7 +109,7 @@ impl AppRegistry {
         if let Some(admin_modules) = app_admin_modules {
             for admin_model in admin_modules {
                 admin_models.insert(
-                    admin_model.get_model_name().to_string(),
+                    admin_model.meta().model_name.to_string(),
                     admin_model.clone(),
                 );
             }

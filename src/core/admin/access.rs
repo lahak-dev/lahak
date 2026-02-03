@@ -1,4 +1,5 @@
 //! Admin app access helpers
+use axum::http::StatusCode;
 use sqlx::PgPool;
 
 use crate::auth::backend::AuthSession;
@@ -61,5 +62,18 @@ impl AdminAccessPerm {
             }
         };
         perm_check_result.unwrap_or(false)
+    }
+
+    pub async fn require_for(
+        &self,
+        user: Option<&User>,
+        pool: &PgPool,
+        model_name: &str,
+    ) -> Result<(), StatusCode> {
+        if self.is_valid_for(user, pool, model_name).await {
+            Ok(())
+        } else {
+            Err(StatusCode::FORBIDDEN)
+        }
     }
 }

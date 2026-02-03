@@ -53,6 +53,11 @@ impl User {
         .await
     }
 
+    const fn fields_to_select() -> &'static str {
+        "id, email, username, full_name, password_hash, is_admin, is_superuser,
+         is_active, is_email_confirmed, properties, created_at, updated_at"
+    }
+
     pub async fn create(
         pool: &PgPool,
         username: &str,
@@ -62,28 +67,71 @@ impl User {
         is_superuser: bool,
         is_active: bool,
     ) -> Result<Self, CreateUserError> {
-        let user = sqlx::query_as(
+        let query = format!(
             r#"
             INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
             VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING id, email, username, full_name, password_hash, is_admin, is_superuser,
-                      is_active, is_email_confirmed, properties, created_at, updated_at
+            RETURNING {}
             "#,
-        )
-        .bind(username)
-        .bind(email)
-        .bind(make_password(password))
-        .bind(is_admin)
-        .bind(is_superuser)
-        .bind(is_active)
-        .fetch_one(pool)
-        .await
-        .map_err(|e| match e {
-            sqlx::Error::Database(e) if e.kind() == sqlx::error::ErrorKind::UniqueViolation => {
-                CreateUserError::AlreadyExists
-            }
-            _ => e.into(),
-        })?;
+            User::fields_to_select(),
+        );
+        let user = sqlx::query_as(&query)
+            .bind(username)
+            .bind(email)
+            .bind(make_password(password))
+            .bind(is_admin)
+            .bind(is_superuser)
+            .bind(is_active)
+            .fetch_one(pool)
+            .await
+            .map_err(|e| match e {
+                sqlx::Error::Database(e) if e.kind() == sqlx::error::ErrorKind::UniqueViolation => {
+                    CreateUserError::AlreadyExists
+                }
+                _ => e.into(),
+            })?;
+
+        Ok(user)
+    }
+
+    pub async fn update(
+        pool: &PgPool,
+        user_id: Uuid,
+        username: &str,
+        email: &str,
+        is_admin: bool,
+        is_superuser: bool,
+        is_active: bool,
+    ) -> Result<Self, CreateUserError> {
+        let query = format!(
+            r#"
+            UPDATE users 
+            SET
+                username = $1, 
+                email = $2,
+                is_admin = $3,
+                is_superuser = $4,
+                is_active = $5
+            WHERE id = $6
+            RETURNING {}
+            "#,
+            User::fields_to_select(),
+        );
+        let user = sqlx::query_as(&query)
+            .bind(username)
+            .bind(email)
+            .bind(is_admin)
+            .bind(is_superuser)
+            .bind(is_active)
+            .bind(user_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|e| match e {
+                sqlx::Error::Database(e) if e.kind() == sqlx::error::ErrorKind::UniqueViolation => {
+                    CreateUserError::AlreadyExists
+                }
+                _ => e.into(),
+            })?;
 
         Ok(user)
     }

@@ -61,3 +61,8 @@ table.admin-listing th {
     p {
     color: inherit;
 }
+
+/* correctly handle link buttons in grid */
+.grid p [role="button"] {
+    display: block;
+}

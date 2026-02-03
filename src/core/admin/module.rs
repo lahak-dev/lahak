@@ -1,111 +1,158 @@
+use std::sync::Arc;
+
+use askama::DynTemplate;
+use axum::body::Bytes;
 use axum::extract::Request;
 use axum::routing::get;
 use axum::Router;
 use serde_json::Value;
 
-use crate::core::{forms::LahakForm, state::AppState};
+use crate::core::{extractors::TemplateMeta, forms::LahakForm, state::AppState};
 
 use super::errors::AdminError;
-use super::routes::{admin_item_edit, admin_item_new, admin_item_post, admin_list};
+use super::routes::{
+    admin_item_add_post, admin_item_edit, admin_item_edit_post, admin_item_new, admin_list,
+};
 
-pub enum FormSource<'form_origin> {
+/// Static metadata for an admin module (URLs, labels, list columns).
+pub struct AdminMeta {
+    pub model_name: &'static str,
+    pub verbose_name: &'static str,
+    pub verbose_name_plural: &'static str,
+    pub group_title: &'static str,
+    pub list_columns: &'static [&'static str],
+    pub id_column_name: &'static str,
+    pub link_column_indexes: &'static [usize],
+}
+
+impl AdminMeta {
+    pub const fn new(
+        model_name: &'static str,
+        verbose_name: &'static str,
+        verbose_name_plural: &'static str,
+        group_title: &'static str,
+        list_columns: &'static [&'static str],
+    ) -> Self {
+        Self {
+            model_name,
+            verbose_name,
+            verbose_name_plural,
+            group_title,
+            list_columns,
+            id_column_name: "id",
+            link_column_indexes: &[0],
+        }
+    }
+
+    pub fn link_value<'a>(&self, row: &'a Value) -> &'a str {
+        row.get(self.id_column_name).unwrap().as_str().unwrap()
+    }
+}
+
+pub enum FormSource {
     Empty,
-    FromRequest(&'form_origin [u8]),
-    FromInstance {
-        id: &'form_origin str,
-        state: &'form_origin AppState,
-    },
+    FromRequest(Bytes),
+    FromInstance(String),
+}
+
+/// Data passed to [AdminModule::get_index_template] for rendering the list page.
+pub struct AdminListContext {
+    pub meta: TemplateMeta,
+    pub admin_module: Arc<dyn AdminModule>,
+    pub rows: Vec<Value>,
+    pub breadcrumbs: Vec<(String, String)>,
+    pub can_add: bool,
+}
+
+/// Data passed to form template methods for rendering add/edit pages.
+pub struct AdminFormContext {
+    pub meta: TemplateMeta,
+    pub form: Option<Box<dyn LahakForm>>,
+    pub is_edit: bool,
+    pub item_id: Option<String>,
+    pub action_desc: String,
+    pub breadcrumbs: Vec<(String, String)>,
+}
+
+/// Admin form that knows how to persist itself.
+#[async_trait::async_trait]
+pub trait AdminForm: LahakForm {
+    async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
 }
 
 #[async_trait::async_trait]
 pub trait AdminModule: Send + Sync {
-    /// The title to display in the admin site. Will be translated with fluent
-    fn get_verbose_name_plural(&self) -> &'static str;
-
-    /// The title to display in the admin site. Will be translated with fluent
-    fn get_verbose_name(&self) -> &'static str;
-
-    /// The model name (will be used in URLs, created permission, etc)
-    fn get_model_name(&self) -> &'static str;
-
-    /// The group title to display in the admin site.
-    /// Models with the same group title will be grouped together.
-    /// The group title will be translated with fluent.
-    fn get_group_title(&self) -> &'static str;
-
-    /// The column name of the id field for a record.
-    fn get_id_column_name(&self) -> &'static str {
-        "id"
-    }
-
-    /// The columns to display in the admin list view.
-    fn get_list_columns(&self) -> &'static [&'static str];
-
-    /// Index of the columns displaying link to the item
-    fn get_link_column_indexes(&self) -> &'static [usize] {
-        &[0]
-    }
-
-    /// Get the link value for displaing a link to the admin item.
-    /// Returns the value of the id column by default.
-    fn get_link_value<'a>(&self, row: &'a Value) -> &'a str {
-        row.get(self.get_id_column_name())
-            .unwrap()
-            .as_str()
-            .unwrap()
-    }
+    fn meta(&self) -> &AdminMeta;
 
     /// Get the routes for this admin module.
-    /// Extend/modify in implementing structs if needed
     fn get_routes(&self) -> Router<AppState> {
         Router::new()
             .route("/", get(admin_list))
-            .route("/{item_id}", get(admin_item_edit).post(admin_item_post))
-            .route("/new", get(admin_item_new).post(admin_item_post))
+            .route(
+                "/{item_id}",
+                get(admin_item_edit).post(admin_item_edit_post),
+            )
+            .route(
+                "/{item_id}/delete",
+                get(admin_item_edit).post(admin_item_edit_post),
+            )
+            .route("/new", get(admin_item_new).post(admin_item_add_post))
     }
 
-    /// Get the list of items to display for this module
-    ///
-    /// Should return a vector of rows, where each row is a json object mapping column names to
-    /// Json [Value].
     async fn get_list(&self, state: &AppState, request: &Request)
         -> Result<Vec<Value>, AdminError>;
 
-    /// Create a form instance for this module from the specified source.
-    ///
-    /// # Parameters
-    /// - `source`: The source from which to create the form:
-    ///   - `FormSource::Empty` - Create a new empty form with default values
-    ///   - `FormSource::FromRequest` - Create a form from submitted form data (for validation/processing)
-    ///   - `FormSource::FromInstance` - Create a form populated with data from an existing database record
-    ///
-    /// # Returns
-    /// - `Ok(Some(form))` - A boxed form instance if this module supports forms
-    /// - `Ok(None)` - If this module doesn't support forms or the source type is not handled
-    /// - `Err(AdminError)` - If an error occurred while creating the form
     async fn get_form(
         &self,
-        _source: FormSource<'_>,
-    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
+        _state: &AppState,
+        _source: FormSource,
+    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
         Ok(None)
     }
 
-    /// Optionally use a different form for adding an entry. By default uses the same
-    /// form as editing [AdminModule::get_form].
     async fn get_add_form(
         &self,
-        source: FormSource<'_>,
-    ) -> Result<Option<Box<dyn LahakForm>>, AdminError> {
-        self.get_form(source).await
+        state: &AppState,
+        source: FormSource,
+    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
+        self.get_form(state, source).await
     }
 
-    /// Handle form submission (create/update)
-    async fn handle_form_submission(
+    async fn get_index_template(
         &self,
-        _state: &AppState,
-        _id: Option<&str>,
-        _form: Box<dyn LahakForm>,
-    ) -> Result<(), AdminError> {
-        Ok(())
+        ctx: AdminListContext,
+    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
+        use super::templates::AdminModelIndexTemplate;
+
+        Ok(Box::new(AdminModelIndexTemplate {
+            meta: ctx.meta,
+            admin_model: ctx.admin_module,
+            rows: ctx.rows,
+            breadcrumbs: ctx.breadcrumbs,
+            can_add: ctx.can_add,
+        }))
+    }
+
+    async fn get_add_form_template(
+        &self,
+        ctx: AdminFormContext,
+    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
+        use super::templates::AdminModelFormTemplate;
+
+        Ok(Box::new(AdminModelFormTemplate {
+            meta: ctx.meta,
+            form: ctx.form,
+            is_edit: ctx.is_edit,
+            item_id: ctx.item_id,
+            action_desc: ctx.action_desc,
+            breadcrumbs: ctx.breadcrumbs,
+        }))
+    }
+
+    async fn get_edit_form_template(
+        &self,
+        ctx: AdminFormContext,
+    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
+        self.get_add_form_template(ctx).await
     }
 }

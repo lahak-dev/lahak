@@ -15,6 +15,7 @@ pub mod extractors;
 
 pub mod module;
 pub mod routes;
+pub mod templates;
 
 #[derive(Default)]
 pub struct AdminApp {
@@ -34,7 +35,7 @@ impl App for AdminApp {
 
         for (_model_name, admin_model) in admin_models.iter() {
             router = router.nest(
-                &format!("/{}/", admin_model.get_model_name()),
+                &format!("/{}/", admin_model.meta().model_name),
                 admin_model.get_routes(),
             );
         }

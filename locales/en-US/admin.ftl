@@ -10,3 +10,7 @@ edit-model = Edit {$model_name}
 is-admin = Can use admin
 is-superuser = Super user with all permissions
 is-active = Active
+save = Save
+cancel = Cancel
+model-created = {$model_name} "{$item}" created successfully.
+model-updated = {$model_name} "{$item}" updated successfully.
