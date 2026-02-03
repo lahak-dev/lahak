@@ -87,7 +87,6 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         .collect();
 
     let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped);
-    let field_setters = generate_field_setters(&fields_and_attrs_without_skipped);
 
     let expanded = quote! {
         impl crate::core::forms::LahakForm for #struct_name {
@@ -145,9 +144,6 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 // Create a new instance with default values
                 let mut instance = Self::default();
 
-                // Set each field from the parsed data
-                #(#field_setters)*
-
                 Ok(instance)
             }
         }
@@ -199,68 +195,4 @@ fn map_fields_to_widgets(
             }
         })
         .collect()
-}
-
-/// Helper function to generate field setters for form deserialization
-fn generate_field_setters(
-    fields_and_attrs: &[(&Field, WidgetAttr)],
-) -> Vec<proc_macro2::TokenStream> {
-    fields_and_attrs
-        .iter()
-        .map(|(f, _)| {
-            let ident = f.ident.as_ref().unwrap();
-            let field_name = ident.to_string();
-            let ty = &f.ty;
-
-            // Generate code to parse and set the field
-            // Handle special types differently
-
-            if is_bool_type(ty) {
-                // For bool fields, presence means true (checkbox behavior)
-                quote! {
-                    if let Some(value) = parsed.get(#field_name) {
-                        instance.#ident = value == "on" || value == "true" || value == "1";
-                    }
-                }
-            } else if is_option_type(ty) {
-                // For Option types, use FromStr on the inner type
-                quote! {
-                    if let Some(value) = parsed.get(#field_name) {
-                        if !value.is_empty() {
-                            instance.#ident = Some(value.parse()?);
-                        }
-                    }
-                }
-            } else {
-                // For other types, use FromStr
-                quote! {
-                    if let Some(value) = parsed.get(#field_name) {
-                        instance.#ident = value.parse().map_err(|e| {
-                            format!("Failed to parse field '{}': {}", #field_name, e)
-                        })?;
-                    }
-                }
-            }
-        })
-        .collect()
-}
-
-/// Check if a type is bool
-fn is_bool_type(ty: &syn::Type) -> bool {
-    if let syn::Type::Path(type_path) = ty {
-        if let Some(segment) = type_path.path.segments.last() {
-            return segment.ident == "bool";
-        }
-    }
-    false
-}
-
-/// Check if a type is Option<T>
-fn is_option_type(ty: &syn::Type) -> bool {
-    if let syn::Type::Path(type_path) = ty {
-        if let Some(segment) = type_path.path.segments.last() {
-            return segment.ident == "Option";
-        }
-    }
-    false
 }
