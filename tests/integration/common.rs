@@ -11,6 +11,7 @@ use scraper::{Html, Selector};
 use sqlx::PgPool;
 use std::sync::Once;
 use test_context::AsyncTestContext;
+use tokio::task::JoinHandle;
 use tower_sessions_sqlx_store::PostgresStore;
 use uuid::Uuid;
 
@@ -32,6 +33,7 @@ pub struct TestContext {
     pub url: String,
     pub settings: Settings,
     pub db_pool: PgPool,
+    server_handle: JoinHandle<()>,
 }
 
 impl TestContext {
@@ -45,37 +47,18 @@ impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();
         let db_pool = configure_database(&settings.database).await;
-        let url = spawn_test_app(&settings).await;
+        let (url, server_handle) = spawn_test_app(&settings).await;
         TestContext {
             url,
             settings,
             db_pool,
+            server_handle,
         }
     }
 
     /// Tears down the tests by closing connections to the db and dropping it
     async fn teardown(self) {
-        let config = &self.settings.database;
-        let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
-        sqlx::query(
-            r#"
-                SELECT pg_terminate_backend(pg_stat_activity.pid)
-                FROM pg_stat_activity
-                WHERE pg_stat_activity.datname = $1
-                  AND pid <> pg_backend_pid();
-            "#,
-        )
-        .bind(&config.database_name)
-        .execute(&db_conn)
-        .await
-        .expect("Failed to close database connections");
-
-        let sql = format!(r#"DROP DATABASE "{}""#, config.database_name);
-        sqlx::query(&sql)
-            .bind(&config.database_name)
-            .execute(&db_conn)
-            .await
-            .expect("Failed to drop database");
+        drop_test_database(&self.settings.database, self.db_pool, self.server_handle).await;
     }
 }
 
@@ -90,18 +73,53 @@ pub fn get_tests_configuration() -> Settings {
 }
 
 /// Spawn the axum app with the desired configuration, returns the
-/// URL for the launched host
-pub async fn spawn_test_app(configuration: &Settings) -> String {
+/// URL for the launched host and a handle to the server task
+pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>) {
     let (listener, app, _) = get_listener_and_application(configuration).await;
     let port = listener.local_addr().unwrap().port();
 
-    tokio::spawn(async move {
+    let server_handle = tokio::spawn(async move {
         axum::serve(listener, app.into_make_service())
             .await
             .unwrap();
     });
 
-    format!("http://127.0.0.1:{port}")
+    (
+        format!("http://127.0.0.1:{port}"),
+        server_handle,
+    )
+}
+
+/// Close test connections and drop the per-test database.
+pub async fn drop_test_database(
+    config: &DatabaseSettings,
+    db_pool: PgPool,
+    server_handle: JoinHandle<()>,
+) {
+    db_pool.close().await;
+    server_handle.abort();
+    let _ = server_handle.await;
+
+    let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
+    sqlx::query(
+        r#"
+            SELECT pg_terminate_backend(pg_stat_activity.pid)
+            FROM pg_stat_activity
+            WHERE pg_stat_activity.datname = $1
+              AND pid <> pg_backend_pid();
+        "#,
+    )
+    .bind(&config.database_name)
+    .execute(&db_conn)
+    .await
+    .expect("Failed to close database connections");
+
+    let sql = format!(r#"DROP DATABASE "{}""#, config.database_name);
+    sqlx::query(&sql)
+        .execute(&db_conn)
+        .await
+        .expect("Failed to drop database");
+    db_conn.close().await;
 }
 
 /// Configures and sets up a new db for the test
@@ -110,7 +128,6 @@ pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
 
     let sql = format!(r#"CREATE DATABASE "{}""#, config.database_name);
     sqlx::query(&sql)
-        .bind(&config.database_name)
         .execute(&db_conn)
         .await
         .expect("Failed to create database");

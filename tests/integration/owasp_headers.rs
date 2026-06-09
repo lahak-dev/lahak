@@ -1,4 +1,4 @@
-use crate::common::{configure_database, get_tests_configuration, spawn_test_app};
+use crate::common::{configure_database, drop_test_database, get_tests_configuration, spawn_test_app};
 use lahak::core::http::owasp_headers;
 
 #[tokio::test]
@@ -7,8 +7,8 @@ async fn security_headers_added_in_production() {
     let mut settings = get_tests_configuration();
     settings.application.production = true;
 
-    configure_database(&settings.database).await;
-    let url = spawn_test_app(&settings).await;
+    let db_pool = configure_database(&settings.database).await;
+    let (url, server_handle) = spawn_test_app(&settings).await;
     let resp = reqwest::get(format!("{url}/")).await.unwrap();
 
     let headers = owasp_headers::headers();
@@ -21,4 +21,6 @@ async fn security_headers_added_in_production() {
             value.to_str().unwrap()
         );
     }
+
+    drop_test_database(&settings.database, db_pool, server_handle).await;
 }

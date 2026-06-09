@@ -1,4 +1,6 @@
-use crate::common::{configure_database, get_tests_configuration, spawn_test_app, TestContext};
+use crate::common::{
+    configure_database, drop_test_database, get_tests_configuration, spawn_test_app, TestContext,
+};
 use test_context::test_context;
 
 use scraper::{ElementRef, Html, Selector};
@@ -49,8 +51,8 @@ async fn template_meta_extractor_custom_settings_works() {
     settings.application.direction = direction.to_string();
     settings.application.site_name = site_name.to_string();
 
-    configure_database(&settings.database).await;
-    let url = spawn_test_app(&settings).await;
+    let db_pool = configure_database(&settings.database).await;
+    let (url, server_handle) = spawn_test_app(&settings).await;
     let resp = reqwest::get(format!("{url}/")).await.unwrap();
 
     let body = resp.text().await.unwrap();
@@ -64,4 +66,6 @@ async fn template_meta_extractor_custom_settings_works() {
     assert_eq!(Some(direction), html_tag.value().attr("dir"));
 
     assert!(title.contains(site_name));
+
+    drop_test_database(&settings.database, db_pool, server_handle).await;
 }
