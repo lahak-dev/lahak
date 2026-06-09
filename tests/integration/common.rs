@@ -84,10 +84,7 @@ pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>
             .unwrap();
     });
 
-    (
-        format!("http://127.0.0.1:{port}"),
-        server_handle,
-    )
+    (format!("http://127.0.0.1:{port}"), server_handle)
 }
 
 /// Close test connections and drop the per-test database.
