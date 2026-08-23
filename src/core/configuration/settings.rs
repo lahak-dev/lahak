@@ -2,12 +2,14 @@ use super::defaults;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Default)]
+#[serde(default)]
 pub struct Settings {
     pub application: ApplicationSettings,
     pub database: DatabaseSettings,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
+#[serde(default)]
 pub struct ApplicationSettings {
     pub port: u16,
     pub host: String,
@@ -37,6 +39,7 @@ impl Default for ApplicationSettings {
 }
 
 #[derive(Deserialize, Serialize, Clone)]
+#[serde(default)]
 pub struct DatabaseSettings {
     pub username: String,
     pub password: String,

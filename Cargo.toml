@@ -25,8 +25,8 @@ axum-embed = "0.1.0"
 axum-login = "0.18.0"
 axum_csrf = { version = "0.11.0", features = ["layer"] }
 clap = { version = "4.5.51", features = ["derive", "cargo"] }
+config = { version = "0.15", default-features = false, features = ["toml", "yaml"] }
 djangohashers = "1.8.3"
-figment = { version = "0.10.19", features = ["env", "yaml", "toml"] }
 fluent = "0.17.0"
 fluent-templates = "0.13.2"
 heck = "0.5.0"
