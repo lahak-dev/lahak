@@ -1,6 +1,7 @@
 mod admin;
 mod auth;
 mod common;
+mod csrf;
 mod health_check;
 mod index;
 mod meta_extractor;
