@@ -9,27 +9,15 @@ pub mod routes;
 use axum::{routing::get, Router};
 use routes::{do_login, login, logout};
 
-use crate::core::app::App;
+use crate::core::app::AppRegistration;
 
-#[derive(Default)]
-pub struct AuthApp {}
-
-impl App for AuthApp {
-    fn get_routes(&self) -> axum::Router<crate::core::state::AppState> {
+pub fn register() -> AppRegistration {
+    AppRegistration::new(
+        "/auth",
         Router::new()
             .route("/login", get(login).post(do_login))
-            .route("/logout", get(logout))
-    }
-
-    fn get_models_names(&self) -> Option<Vec<String>> {
-        Some(vec!["user".to_string(), "group".to_string()])
-    }
-
-    fn get_cli_commands(&self) -> Vec<clap::Command> {
-        cli::get_auth_commands()
-    }
-
-    fn get_cli_handler(&self) -> Option<Box<dyn crate::core::app::CliCommandHandler>> {
-        Some(Box::new(cli::AuthCliHandler))
-    }
+            .route("/logout", get(logout)),
+    )
+    .with_model_permissions(["user", "group"])
+    .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)
 }

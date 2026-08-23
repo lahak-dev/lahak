@@ -4,21 +4,21 @@ This document explains how the app-based CLI command system works in Lahak.
 
 ## Overview
 
-The CLI command system allows each registered app to provide its own commands, which are automatically integrated into the main CLI. This follows the same pattern as apps providing routes, permissions, and admin modules.
+The CLI command system allows each app to provide its own commands, which are integrated into the main CLI during startup. Each app owns its routes, permissions, and CLI registration.
 
 ## How It Works
 
-### 1. App Trait Extension
+### 1. App Registration
 
-The `App` trait in `src/core/app.rs` has been extended with two new methods:
+Each app exposes a `register` function returning an `AppRegistration` from `src/core/app.rs`:
 
 ```rust
-fn get_cli_commands(&self) -> Vec<Command> {
-    vec![]
-}
-
-fn get_cli_handler(&self) -> Option<Box<dyn CliCommandHandler>> {
-    None
+pub fn register() -> AppRegistration {
+    AppRegistration::new("/auth", routes)
+        .with_model_permissions(["user"])
+        .with_additional_permissions(["user.export"])
+        .without_permissions(["user.delete"])
+        .with_cli(get_auth_commands(), AuthCliHandler)
 }
 ```
 
@@ -40,11 +40,11 @@ pub trait CliCommandHandler: Send + Sync {
 
 ### 3. Command Registration Flow
 
-1. **App Registration**: In `main.rs`, all apps are registered with the `AppRegistry` before CLI parsing
-2. **Command Collection**: The registry collects all commands from registered apps via `get_cli_commands()`
-3. **Dynamic CLI Building**: The CLI is built dynamically using `Args::build_cli(registry)` which includes both core commands and app commands
+1. **App Registration**: `server::register_apps` calls each app's `register` function
+2. **Command Collection**: Startup collects commands from the returned `AppRegistration` values
+3. **CLI Building**: The CLI is built using `Args::build_cli(registrations)`, including core and app commands
 4. **Command Parsing**: Arguments are parsed against the complete command set
-5. **Command Routing**: When a command is executed, the registry routes it to the appropriate app's CLI handler
+5. **Command Routing**: When a command is executed, the matching app handler is called
 
 ## Creating a CLI Command for Your App
 
@@ -97,27 +97,16 @@ pub fn get_auth_commands() -> Vec<Command> {
 }
 ```
 
-### Step 2: Expose the CLI Module
+### Step 2: Register the CLI From the App
 
 In your app's `mod.rs`, add the CLI module:
 
 ```rust
 mod cli;
 
-use crate::core::app::App;
-
-pub struct AuthApp {}
-
-impl App for AuthApp {
-    // ... other methods ...
-
-    fn get_cli_commands(&self) -> Vec<clap::Command> {
-        cli::get_auth_commands()
-    }
-
-    fn get_cli_handler(&self) -> Option<Box<dyn crate::core::app::CliCommandHandler>> {
-        Some(Box::new(cli::AuthCliHandler))
-    }
+pub fn register() -> AppRegistration {
+    AppRegistration::new("/auth", routes)
+        .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)
 }
 ```
 
@@ -151,7 +140,7 @@ These are system-level commands that don't belong to any specific app.
 ### App Commands
 
 App commands are provided by individual apps and typically relate to that app's domain:
-- `create-user` (from AuthApp): User management
+- `create-user` (from the auth app): User management
 - Future examples: `send-email` (from EmailApp), `generate-report` (from ReportsApp), etc.
 
 ## Benefits
@@ -166,10 +155,10 @@ App commands are provided by individual apps and typically relate to that app's 
 
 ```
 main.rs
-  ├─→ Register apps (AppRegistry)
-  │     ├─→ AuthApp → provides create-user command
-  │     ├─→ HomeApp → no commands
-  │     └─→ AdminApp → no commands
+  ├─→ Call each app's register function
+  │     ├─→ auth::register → provides create-user command
+  │     ├─→ homepage_and_health::register → no commands
+  │     └─→ admin::register → no commands
   │
   ├─→ Build CLI dynamically
   │     ├─→ Core commands (run-server, migrate, etc.)

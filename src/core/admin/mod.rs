@@ -4,7 +4,7 @@ use axum::Router;
 use axum_login::predicate_required;
 
 use crate::core::admin::module::{AdminMeta, AdminModule};
-use crate::core::app::App;
+use crate::core::app::AppRegistration;
 use crate::core::state::AppState;
 
 pub mod access;
@@ -52,15 +52,16 @@ impl AdminApp {
     }
 }
 
-impl App for AdminApp {
-    fn get_routes(&self) -> Router<AppState> {
-        self.routes.clone().layer(predicate_required!(
+pub fn register(settings: &crate::core::configuration::Settings) -> AppRegistration {
+    let site = AdminSite::new()
+        .register::<crate::auth::admin::UserAdmin>()
+        .register::<crate::auth::admin::GroupAdmin>();
+    let admin = AdminApp::new(site);
+    AppRegistration::new(
+        settings.application.admin_url.clone(),
+        admin.routes.layer(predicate_required!(
             crate::core::admin::access::can_connect_to_admin,
             crate::auth::routes::create_redirect_for_login()
-        ))
-    }
-
-    fn as_any(&self) -> Option<&dyn std::any::Any> {
-        Some(self)
-    }
+        )),
+    )
 }

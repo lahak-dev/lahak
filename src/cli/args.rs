@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Arg, ArgMatches, Command, ValueEnum};
 
-use crate::core::app::AppRegistry;
+use crate::core::app::AppRegistration;
 
 #[derive(Debug, Clone)]
 pub struct Args {
@@ -13,7 +13,7 @@ pub struct Args {
 
 impl Args {
     /// Build the CLI with core commands and app-provided commands
-    pub fn build_cli(registry: &AppRegistry) -> Command {
+    pub fn build_cli(registrations: &[AppRegistration]) -> Command {
         let mut cmd = clap::command!()
             .arg_required_else_help(true)
             .arg(
@@ -41,16 +41,16 @@ impl Args {
             .subcommand(Command::new("show-migrations").about("Show the migrations"));
 
         // Add commands from registered apps
-        for app_cmd in registry.get_cli_commands() {
+        for app_cmd in crate::core::app::get_cli_commands(registrations) {
             cmd = cmd.subcommand(app_cmd);
         }
 
         cmd
     }
 
-    /// Parse arguments from the command line using the provided registry
-    pub fn parse_with_registry(registry: &AppRegistry) -> Self {
-        let cli = Self::build_cli(registry);
+    /// Parse arguments from the command line using the registered apps
+    pub fn parse(registrations: &[AppRegistration]) -> Self {
+        let cli = Self::build_cli(registrations);
         let matches = cli.get_matches();
 
         let config = matches.get_one::<PathBuf>("config").cloned();

@@ -13,7 +13,7 @@ use tracing::Level;
 
 use crate::auth::backend::Backend;
 use crate::core::admin;
-use crate::core::app::AppRegistry;
+use crate::core::app::AppRegistration;
 use crate::core::configuration::Settings;
 use crate::core::db::{get_db_conn, ConnOpts};
 use crate::core::http::middleware::add_owasp_headers;
@@ -33,17 +33,15 @@ pub async fn get_listener_and_application(
 
     let static_assets = ServeEmbed::<Assets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
-    let mut app_registry = AppRegistry::default();
-    regiser_apps(settings, &mut app_registry);
+    let registrations = register_apps(settings);
 
     let app_state = AppState {
         settings: settings.clone(),
         db_pool: db_pool.clone(),
-        registry: app_registry.clone(),
     };
 
     let mut app = Router::new()
-        .merge(app_registry.get_routes())
+        .merge(crate::core::app::get_routes(&registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(
@@ -57,7 +55,7 @@ pub async fn get_listener_and_application(
         .layer(LiveReloadLayer::new());
 
     // tokio::spawn(async move {
-    app_registry.ensure_permissions(db_pool).await;
+    crate::core::app::ensure_permissions(db_pool, &registrations).await;
     // });
 
     if settings.application.production {
@@ -72,17 +70,10 @@ pub async fn get_listener_and_application(
     (listener, app, session_store)
 }
 
-pub fn regiser_apps(settings: &Settings, registry: &mut AppRegistry) {
-    registry.register(
-        "".to_string(),
-        Box::new(homepage_and_health::HomeApp::default()),
-    );
-    registry.register("/auth".to_string(), Box::new(auth::AuthApp::default()));
-    let admin_site = admin::AdminSite::new()
-        .register::<auth::admin::UserAdmin>()
-        .register::<auth::admin::GroupAdmin>();
-    registry.register(
-        settings.application.admin_url.clone(),
-        Box::new(admin::AdminApp::new(admin_site)),
-    );
+pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
+    vec![
+        homepage_and_health::register(),
+        auth::register(),
+        admin::register(settings),
+    ]
 }

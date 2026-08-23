@@ -2,15 +2,13 @@ mod routes;
 
 use axum::{http::StatusCode, routing::get, Router};
 
-use crate::core::{app::App, state::AppState};
+use crate::core::app::AppRegistration;
 
-#[derive(Default)]
-pub struct HomeApp {}
-
-impl App for HomeApp {
-    fn get_routes(&self) -> axum::Router<AppState> {
+pub fn register() -> AppRegistration {
+    AppRegistration::new(
+        "",
         Router::new()
             .route("/", get(routes::index))
-            .route("/health-check", get(StatusCode::OK))
-    }
+            .route("/health-check", get(StatusCode::OK)),
+    )
 }

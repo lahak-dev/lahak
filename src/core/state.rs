@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 
-use super::{app::AppRegistry, configuration::Settings};
+use super::configuration::Settings;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use sqlx::PgPool;
@@ -9,7 +9,6 @@ use sqlx::PgPool;
 pub struct AppState {
     pub settings: Settings,
     pub db_pool: PgPool,
-    pub registry: AppRegistry,
 }
 
 impl<S> FromRequestParts<S> for AppState
