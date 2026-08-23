@@ -61,7 +61,7 @@ uuid = { version = "1.18.1", features = [
     "macro-diagnostics",
     "serde",
 ] }
-validator = { version = "0.20.0", features = ["derive"] }
+validator = { version = "0.21.0", features = ["derive"] }
 lahak_derive = { path = "./lahak_derive/" }
 educe = "0.6.0"
 axum-htmx = "0.8.1"
