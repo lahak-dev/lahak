@@ -14,3 +14,5 @@ save = Save
 cancel = Cancel
 model-created = {$model_name} "{$item}" created successfully.
 model-updated = {$model_name} "{$item}" updated successfully.
+change-password = Change password
+password-changed = Password changed successfully.

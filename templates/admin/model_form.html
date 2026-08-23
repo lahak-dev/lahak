@@ -14,7 +14,9 @@
                 {% if is_edit %}{{meta.fluent("save")}}{% else %}{{ action_desc }}{% endif %}
             </button>
             <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ meta.fluent("cancel") }}</a></p>
-            {% block extra_actions %}{% endblock %}
+            {% for action in actions %}
+            <p><a role="button" class="secondary" href="{{action.url}}">{{ meta.fluent(action.label) }}</a></p>
+            {% endfor %}
         </div>
     </form>
     {% else %}

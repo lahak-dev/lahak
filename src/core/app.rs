@@ -50,10 +50,10 @@ impl AppRegistration {
             .flat_map(|model_name| {
                 let model_name = model_name.as_ref();
                 [
-                    format!("{model_name}.add"),
-                    format!("{model_name}.change"),
-                    format!("{model_name}.delete"),
-                    format!("{model_name}.view"),
+                    format!("{model_name}_add"),
+                    format!("{model_name}_change"),
+                    format!("{model_name}_delete"),
+                    format!("{model_name}_view"),
                 ]
             })
             .collect();
@@ -180,11 +180,11 @@ mod tests {
         let registration = AppRegistration::new("", Router::new())
             .with_model_permissions(["user"])
             .with_additional_permissions(["user.export"])
-            .without_permissions(["user.delete"]);
+            .without_permissions(["user_delete"]);
 
         assert_eq!(
             registration.permissions,
-            ["user.add", "user.change", "user.view", "user.export"]
+            ["user_add", "user_change", "user_view", "user.export"]
         );
     }
 }

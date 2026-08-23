@@ -1,14 +1,30 @@
 use std::str::FromStr;
 
+use askama::Template;
 use axum::extract::Request;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    routing::get,
+    Form,
+};
+use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
 use crate::auth::forms::{AdminUserFormEdit, AdminUserFormNew};
 use crate::auth::models::User;
 use crate::core::admin::errors::AdminError;
-use crate::core::admin::module::{AdminForm, AdminMeta, AdminModule, NoAdminForm};
+use crate::core::admin::extractors::AdminChangeAccess;
+use crate::core::admin::module::{AdminForm, AdminFormAction, AdminMeta, AdminModule, NoAdminForm};
+use crate::core::extractors::TemplateMeta;
+use crate::core::forms::LahakForm;
+use crate::core::messages::{add_message, MessageLevel};
 use crate::core::state::AppState;
+use crate::fluent_args;
+use tower_sessions::Session;
 
+use super::forms::AdminUserPasswordForm;
 use super::models::{GroupInAdminList, UserInAdminList};
 
 pub(crate) struct UserAdmin {}
@@ -26,6 +42,24 @@ impl AdminModule for UserAdmin {
     const META: &'static AdminMeta = &USER_META;
     type AddForm = AdminUserFormNew;
     type EditForm = AdminUserFormEdit;
+
+    fn get_extra_routes() -> axum::Router<AppState> {
+        axum::Router::new().route(
+            "/{item_id}/change-password",
+            get(change_password).post(do_change_password),
+        )
+    }
+
+    fn get_form_actions(item_id: Option<&str>) -> Vec<AdminFormAction> {
+        item_id
+            .map(|id| {
+                vec![AdminFormAction::new(
+                    "change-password",
+                    format!("{id}/change-password"),
+                )]
+            })
+            .unwrap_or_default()
+    }
 
     async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
         let rows: Vec<Value> = sqlx::query_as::<_, UserInAdminList>(
@@ -57,6 +91,111 @@ impl AdminModule for UserAdmin {
         let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
         Ok(Some(form))
     }
+}
+
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/change_password.html")]
+struct ChangePasswordTemplate {
+    meta: TemplateMeta,
+    form: AdminUserPasswordForm,
+    user: UserInAdminList,
+    breadcrumbs: Vec<(String, String)>,
+}
+
+fn password_breadcrumbs(
+    meta: &TemplateMeta,
+    state: &AppState,
+    item_id: &str,
+) -> Vec<(String, String)> {
+    let admin_url = &state.settings.application.admin_url;
+    vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (format!("{admin_url}/user/"), meta.fluent("Users")),
+        (
+            format!("{admin_url}/user/{item_id}/change-password"),
+            meta.fluent("change-password"),
+        ),
+    ]
+}
+
+async fn get_user_for_password(
+    state: &AppState,
+    item_id: &str,
+) -> Result<UserInAdminList, Response> {
+    let user_id =
+        uuid::Uuid::from_str(item_id).map_err(|_| StatusCode::NOT_FOUND.into_response())?;
+    sqlx::query_as(
+        "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
+    )
+    .bind(user_id)
+    .fetch_one(&state.db_pool)
+    .await
+    .map_err(|_| StatusCode::NOT_FOUND.into_response())
+}
+
+async fn change_password(
+    _access: AdminChangeAccess<UserAdmin>,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    Path(item_id): Path<String>,
+) -> Response {
+    let user = match get_user_for_password(&state, &item_id).await {
+        Ok(user) => user,
+        Err(response) => return response,
+    };
+    let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
+    ChangePasswordTemplate {
+        meta,
+        form: AdminUserPasswordForm::default(),
+        user,
+        breadcrumbs,
+    }
+    .into_response()
+}
+
+async fn do_change_password(
+    _access: AdminChangeAccess<UserAdmin>,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    session: Session,
+    Path(item_id): Path<String>,
+    Form(mut form): Form<AdminUserPasswordForm>,
+) -> Response {
+    let user = match get_user_for_password(&state, &item_id).await {
+        Ok(user) => user,
+        Err(response) => return response,
+    };
+    if !form.is_valid() {
+        return ChangePasswordTemplate {
+            breadcrumbs: password_breadcrumbs(&meta, &state, &item_id),
+            meta,
+            form,
+            user,
+        }
+        .into_response();
+    }
+
+    let user_id = match uuid::Uuid::from_str(&item_id) {
+        Ok(id) => id,
+        Err(_) => return StatusCode::NOT_FOUND.into_response(),
+    };
+    if User::set_password(&state.db_pool, user_id, &form.password)
+        .await
+        .is_err()
+    {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    add_message(
+        &session,
+        meta.fluent("password-changed"),
+        MessageLevel::Success,
+    )
+    .await;
+    Redirect::to(&format!(
+        "{}/user/{item_id}",
+        state.settings.application.admin_url
+    ))
+    .into_response()
 }
 
 pub(crate) struct GroupAdmin {}

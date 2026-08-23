@@ -14,3 +14,5 @@ save = שמירה
 cancel = ביטול
 model-created = {$model_name} "{$item}" נוצר בהצלחה.
 model-updated = {$model_name} "{$item}" עודכן בהצלחה.
+change-password = שינוי סיסמה
+password-changed = הסיסמה שונתה בהצלחה.

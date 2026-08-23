@@ -7,7 +7,10 @@ use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
-use crate::core::{admin::module::AdminMeta, extractors::TemplateMeta};
+use crate::core::{
+    admin::module::{AdminFormAction, AdminMeta},
+    extractors::TemplateMeta,
+};
 
 pub struct DynTemplatePage(pub Box<dyn DynTemplate + Send>);
 
@@ -54,4 +57,5 @@ pub struct AdminModelFormTemplate {
     pub item_id: Option<String>,
     pub action_desc: String,
     pub breadcrumbs: Vec<(String, String)>,
+    pub actions: Vec<AdminFormAction>,
 }

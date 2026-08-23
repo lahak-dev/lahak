@@ -52,7 +52,7 @@ async fn test_admin_index_page_non_admin_user(ctx: &mut TestContext) {
     // Non admin user should not be able to access the admin page
     // even if having model permissions
     let client = get_client(true, Some(Policy::none()));
-    let permissions = [Permission::from("user.view")];
+    let permissions = [Permission::from("user_view")];
     let user = create_fake_user(ctx, false, false, Some(&permissions)).await;
     let resp = get_login_response(&client, ctx, &user).await;
     assert!(resp.status().is_redirection()); // means successfull login
@@ -66,7 +66,7 @@ async fn test_admin_index_page_non_admin_user(ctx: &mut TestContext) {
 async fn test_admin_user_perms(ctx: &mut TestContext) {
     // Admin user should to see just the models he has permissions for
     let client = get_client(true, Some(Policy::none()));
-    let permissions = [Permission::from("user.view")];
+    let permissions = [Permission::from("user_view")];
     let user = create_fake_user(ctx, true, false, Some(&permissions)).await;
     let resp = get_login_response(&client, ctx, &user).await;
     assert!(resp.status().is_redirection()); // means successfull login
@@ -85,5 +85,71 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
 
     // should not be able to access the group model
     let resp = get_admin_page(&client, ctx, Some("group")).await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_change_password_action_requires_change_permission(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let target_id: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!(
+        "{}/user/{}",
+        ctx.settings.application.admin_url, target_id.0
+    );
+    let resp = client.get(ctx.url(&edit_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    assert!(resp.text().await.unwrap().contains("change-password"));
+
+    let password_url = format!("{edit_url}/change-password");
+    let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("name=\"password\""));
+    assert!(body.contains("name=\"password_again\""));
+    assert!(body.contains(&target.username));
+    assert!(body.contains(&target.email));
+    assert!(body.contains(&format!("href=\"{password_url}\"")));
+
+    let mut password_form = std::collections::HashMap::new();
+    password_form.insert("password", "new-password");
+    password_form.insert("password_again", "new-password");
+    let resp = client
+        .post(ctx.url(&password_url))
+        .form(&password_form)
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
+        .bind(target_id.0)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(djangohashers::check_password_tolerant(
+        "new-password",
+        &password_hash
+    ));
+
+    let no_permission = get_client(true, Some(Policy::none()));
+    let viewer = create_fake_user(ctx, true, false, Some(&[Permission::from("user_view")])).await;
+    let resp = get_login_response(&no_permission, ctx, &viewer).await;
+    assert!(resp.status().is_redirection());
+    let resp = no_permission
+        .get(ctx.url(&password_url))
+        .send()
+        .await
+        .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 }

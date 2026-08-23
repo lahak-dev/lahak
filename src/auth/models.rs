@@ -136,6 +136,19 @@ impl User {
         Ok(user)
     }
 
+    pub async fn set_password(
+        pool: &PgPool,
+        user_id: Uuid,
+        password: &str,
+    ) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+            .bind(make_password(password))
+            .bind(user_id)
+            .execute(pool)
+            .await
+            .map(|_| ())
+    }
+
     /// Get the permissions directly assigned to the user
     pub async fn get_user_permissions(
         &self,

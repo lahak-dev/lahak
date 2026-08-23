@@ -65,6 +65,21 @@ pub struct AdminFormContext<F: LahakForm> {
     pub breadcrumbs: Vec<(String, String)>,
 }
 
+/// A link displayed alongside the standard admin form buttons.
+pub struct AdminFormAction {
+    pub label: &'static str,
+    pub url: String,
+}
+
+impl AdminFormAction {
+    pub fn new(label: &'static str, url: impl Into<String>) -> Self {
+        Self {
+            label,
+            url: url.into(),
+        }
+    }
+}
+
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
 pub trait AdminForm: LahakForm {
@@ -129,6 +144,17 @@ pub trait AdminModule: Send + Sync + 'static {
                 "/new",
                 get(admin_item_new::<Self>).post(admin_item_add_post::<Self>),
             )
+            .merge(Self::get_extra_routes())
+    }
+
+    /// Add module-specific routes beneath this module's admin URL.
+    fn get_extra_routes() -> Router<AppState> {
+        Router::new()
+    }
+
+    /// Return links to actions available on an edit form.
+    fn get_form_actions(_item_id: Option<&str>) -> Vec<AdminFormAction> {
+        vec![]
     }
 
     async fn get_list(state: &AppState, request: &Request) -> Result<Vec<Value>, AdminError>;

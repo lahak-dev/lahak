@@ -91,9 +91,25 @@ pub struct AdminUserFormEdit {
     pub errors: Option<FormErrors>,
 }
 
+/// Admin form for changing an existing user's password.
+#[derive(LahakForm, Deserialize, Default, Debug, Validate)]
+#[serde(default)]
+pub struct AdminUserPasswordForm {
+    #[widget(input_type = "password")]
+    #[validate(length(min = 4))]
+    pub password: String,
+    #[widget(input_type = "password")]
+    #[validate(must_match(other = "password"), length(min = 4))]
+    pub password_again: String,
+    #[widget(skip)]
+    #[serde(skip)]
+    pub errors: Option<FormErrors>,
+}
+
 #[cfg(test)]
 mod tests {
-    use super::AdminUserFormEdit;
+    use super::{AdminUserFormEdit, AdminUserPasswordForm};
+    use crate::core::forms::LahakForm;
 
     #[test]
     fn admin_edit_form_decodes_submitted_values() {
@@ -107,5 +123,14 @@ mod tests {
         assert!(form.is_admin);
         assert!(form.is_active);
         assert!(!form.is_superuser);
+    }
+
+    #[test]
+    fn password_form_requires_matching_passwords() {
+        let mut form: AdminUserPasswordForm =
+            serde_urlencoded::from_str("password=secret&password_again=different").unwrap();
+
+        assert!(!form.is_valid());
+        assert!(form.has_errors());
     }
 }

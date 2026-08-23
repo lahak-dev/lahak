@@ -136,9 +136,10 @@ fn render_form<M: AdminModule, F: AdminForm>(
         meta,
         form: form.map(|form| Box::new(form) as Box<dyn LahakForm>),
         is_edit,
-        item_id,
+        item_id: item_id.clone(),
         action_desc,
         breadcrumbs,
+        actions: M::get_form_actions(item_id.as_deref()),
     }
 }
 
