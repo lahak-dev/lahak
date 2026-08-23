@@ -124,28 +124,6 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 self.errors.as_ref()
             }
 
-            fn from_form_data(data: &str) -> Result<Self, Box<dyn std::error::Error>>
-            where
-                Self: Sized,
-            {
-                Self::from_form_bytes(data.as_bytes())
-            }
-
-            fn from_form_bytes(data: &[u8]) -> Result<Self, Box<dyn std::error::Error>>
-            where
-                Self: Sized,
-            {
-                use std::str::FromStr;
-
-                // Parse the URL-encoded data into a HashMap
-                let parsed: std::collections::HashMap<String, String> =
-                    serde_urlencoded::from_bytes(data)?;
-
-                // Create a new instance with default values
-                let mut instance = Self::default();
-
-                Ok(instance)
-            }
         }
     };
 

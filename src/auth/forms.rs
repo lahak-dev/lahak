@@ -90,3 +90,22 @@ pub struct AdminUserFormEdit {
     #[serde(skip)]
     pub errors: Option<FormErrors>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AdminUserFormEdit;
+
+    #[test]
+    fn admin_edit_form_decodes_submitted_values() {
+        let form: AdminUserFormEdit = serde_urlencoded::from_str(
+            "username=alice&email=alice%40example.com&is_admin=true&is_active=true",
+        )
+        .unwrap();
+
+        assert_eq!(form.username, "alice");
+        assert_eq!(form.email, "alice@example.com");
+        assert!(form.is_admin);
+        assert!(form.is_active);
+        assert!(!form.is_superuser);
+    }
+}

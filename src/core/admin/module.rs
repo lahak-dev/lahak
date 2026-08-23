@@ -1,13 +1,10 @@
-use std::sync::Arc;
-
-use askama::DynTemplate;
-use axum::body::Bytes;
 use axum::extract::Request;
 use axum::routing::get;
 use axum::Router;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::core::{extractors::TemplateMeta, forms::LahakForm, state::AppState};
+use crate::core::{extractors::TemplateMeta, forms::LahakForm, state::AppState, widgets::Widget};
 
 use super::errors::AdminError;
 use super::routes::{
@@ -49,25 +46,19 @@ impl AdminMeta {
     }
 }
 
-pub enum FormSource {
-    Empty,
-    FromRequest(Bytes),
-    FromInstance(String),
-}
-
 /// Data passed to [AdminModule::get_index_template] for rendering the list page.
 pub struct AdminListContext {
     pub meta: TemplateMeta,
-    pub admin_module: Arc<dyn AdminModule>,
+    pub admin_meta: &'static AdminMeta,
     pub rows: Vec<Value>,
     pub breadcrumbs: Vec<(String, String)>,
     pub can_add: bool,
 }
 
 /// Data passed to form template methods for rendering add/edit pages.
-pub struct AdminFormContext {
+pub struct AdminFormContext<F: LahakForm> {
     pub meta: TemplateMeta,
-    pub form: Option<Box<dyn LahakForm>>,
+    pub form: Option<F>,
     pub is_edit: bool,
     pub item_id: Option<String>,
     pub action_desc: String,
@@ -80,79 +71,76 @@ pub trait AdminForm: LahakForm {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
 }
 
+#[derive(Default, serde::Deserialize, validator::Validate)]
+pub struct NoAdminForm {
+    #[serde(skip)]
+    _private: (),
+}
+
+impl LahakForm for NoAdminForm {
+    fn get_widgets(&self) -> Vec<Widget<'_>> {
+        vec![]
+    }
+
+    fn add_error_to_field(
+        &mut self,
+        _field: &str,
+        _error: &validator::ValidationError,
+    ) -> Result<(), String> {
+        Err("NoAdminForm has no fields".into())
+    }
+
+    fn get_errors(&self) -> Option<&crate::core::forms::FormErrors> {
+        None
+    }
+}
+
 #[async_trait::async_trait]
-pub trait AdminModule: Send + Sync {
-    fn meta(&self) -> &AdminMeta;
+impl AdminForm for NoAdminForm {
+    async fn submit(&self, _state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
+        Err(AdminError::Message(
+            "No form handler for this module".into(),
+        ))
+    }
+}
+
+#[async_trait::async_trait]
+pub trait AdminModule: Send + Sync + 'static {
+    const META: &'static AdminMeta;
+    type AddForm: AdminForm + DeserializeOwned;
+    type EditForm: AdminForm + DeserializeOwned;
 
     /// Get the routes for this admin module.
-    fn get_routes(&self) -> Router<AppState> {
+    fn get_routes() -> Router<AppState>
+    where
+        Self: Sized,
+    {
         Router::new()
-            .route("/", get(admin_list))
+            .route("/", get(admin_list::<Self>))
             .route(
                 "/{item_id}",
-                get(admin_item_edit).post(admin_item_edit_post),
+                get(admin_item_edit::<Self>).post(admin_item_edit_post::<Self>),
             )
             .route(
                 "/{item_id}/delete",
-                get(admin_item_edit).post(admin_item_edit_post),
+                get(admin_item_edit::<Self>).post(admin_item_edit_post::<Self>),
             )
-            .route("/new", get(admin_item_new).post(admin_item_add_post))
+            .route(
+                "/new",
+                get(admin_item_new::<Self>).post(admin_item_add_post::<Self>),
+            )
     }
 
-    async fn get_list(&self, state: &AppState, request: &Request)
-        -> Result<Vec<Value>, AdminError>;
+    async fn get_list(state: &AppState, request: &Request) -> Result<Vec<Value>, AdminError>;
 
-    async fn get_form(
-        &self,
-        _state: &AppState,
-        _source: FormSource,
-    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
         Ok(None)
     }
 
-    async fn get_add_form(
-        &self,
-        state: &AppState,
-        source: FormSource,
-    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
-        self.get_form(state, source).await
-    }
-
-    async fn get_index_template(
-        &self,
-        ctx: AdminListContext,
-    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
-        use super::templates::AdminModelIndexTemplate;
-
-        Ok(Box::new(AdminModelIndexTemplate {
-            meta: ctx.meta,
-            admin_model: ctx.admin_module,
-            rows: ctx.rows,
-            breadcrumbs: ctx.breadcrumbs,
-            can_add: ctx.can_add,
-        }))
-    }
-
-    async fn get_add_form_template(
-        &self,
-        ctx: AdminFormContext,
-    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
-        use super::templates::AdminModelFormTemplate;
-
-        Ok(Box::new(AdminModelFormTemplate {
-            meta: ctx.meta,
-            form: ctx.form,
-            is_edit: ctx.is_edit,
-            item_id: ctx.item_id,
-            action_desc: ctx.action_desc,
-            breadcrumbs: ctx.breadcrumbs,
-        }))
-    }
-
-    async fn get_edit_form_template(
-        &self,
-        ctx: AdminFormContext,
-    ) -> Result<Box<dyn DynTemplate + Send>, AdminError> {
-        self.get_add_form_template(ctx).await
+    async fn get_edit_form(
+        _state: &AppState,
+        _id: &str,
+    ) -> Result<Option<Self::EditForm>, AdminError> {
+        Ok(None)
     }
 }

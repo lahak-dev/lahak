@@ -2,7 +2,7 @@
 
 {% block toolbox %}
     {% if can_add %}
-    {% let verbos_name = meta.fluent(admin_model.meta().verbose_name) %}
+    {% let verbos_name = meta.fluent(admin_meta.verbose_name) %}
     <ul>
         <li><a href="new" role="button">{{meta.fluent_with_args("add-model", fluent_args!("model_name" => verbos_name))}}</a></li>
     </ul>
@@ -14,7 +14,7 @@
     <table class="admin-listing">
       <thead>
         <tr>
-        {% for col in admin_model.meta().list_columns -%}
+        {% for col in admin_meta.list_columns -%}
           <th>{{ col }}</th>
         {% endfor -%}
         </tr>
@@ -22,10 +22,10 @@
       <tbody>
     {% for row in rows %}
         <tr>
-        {%- for col in admin_model.meta().list_columns %}
+        {%- for col in admin_meta.list_columns %}
           <td>
-          {%- let is_link_col = admin_model.meta().link_column_indexes.contains(loop.index0) -%}
-          {%- if is_link_col %}<a href="{{admin_model.meta().link_value(row)}}">{% endif -%}
+          {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
+          {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}">{% endif -%}
           {%- let json_value = row.get(col).unwrap() -%}
           {%- match json_value -%}
             {%- when serde_json::Value::String with (value) -%}

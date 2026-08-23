@@ -11,7 +11,7 @@
 <details open>
   <summary role="button">{{ meta.fluent(group_title) }}</summary>
   {% for admin_model in admin_models %}
-  <p><a href="{{admin_url}}/{{admin_model.meta().model_name}}/">{{ meta.fluent(admin_model.meta().verbose_name_plural) }}</a></p>
+  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ meta.fluent(admin_model.verbose_name_plural) }}</a></p>
   {% endfor %}
 </details>
 {% endfor %}

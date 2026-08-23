@@ -1,5 +1,5 @@
-use crate::{core::forms::LahakForm, fluent_args};
-use std::{collections::HashMap, sync::Arc};
+use crate::fluent_args;
+use std::collections::HashMap;
 
 use askama::{DynTemplate, Template};
 use axum::http::{header, StatusCode};
@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
-use crate::core::{admin::module::AdminModule, extractors::TemplateMeta};
+use crate::core::{admin::module::AdminMeta, extractors::TemplateMeta};
 
 pub struct DynTemplatePage(pub Box<dyn DynTemplate + Send>);
 
@@ -29,7 +29,7 @@ impl IntoResponse for DynTemplatePage {
 #[template(path = "admin/index.html")]
 pub struct AdminIndexTemplate {
     pub meta: TemplateMeta,
-    pub grouped_admins: HashMap<&'static str, Vec<Arc<dyn AdminModule>>>,
+    pub grouped_admins: HashMap<&'static str, Vec<&'static AdminMeta>>,
     pub admin_url: String,
 }
 
@@ -38,7 +38,7 @@ pub struct AdminIndexTemplate {
 #[template(path = "admin/model_index.html")]
 pub struct AdminModelIndexTemplate {
     pub meta: TemplateMeta,
-    pub admin_model: Arc<dyn AdminModule>,
+    pub admin_meta: &'static AdminMeta,
     pub rows: Vec<Value>,
     pub breadcrumbs: Vec<(String, String)>,
     pub can_add: bool,
@@ -49,7 +49,7 @@ pub struct AdminModelIndexTemplate {
 #[template(path = "admin/model_form.html")]
 pub struct AdminModelFormTemplate {
     pub meta: TemplateMeta,
-    pub form: Option<Box<dyn LahakForm>>,
+    pub form: Option<Box<dyn crate::core::forms::LahakForm>>,
     pub is_edit: bool,
     pub item_id: Option<String>,
     pub action_desc: String,

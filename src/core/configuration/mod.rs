@@ -36,4 +36,3 @@ pub fn get_configuration(config_file: &Option<PathBuf>) -> Result<Settings, Conf
 
     builder.build()?.try_deserialize()
 }
-

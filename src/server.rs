@@ -78,8 +78,11 @@ pub fn regiser_apps(settings: &Settings, registry: &mut AppRegistry) {
         Box::new(homepage_and_health::HomeApp::default()),
     );
     registry.register("/auth".to_string(), Box::new(auth::AuthApp::default()));
+    let admin_site = admin::AdminSite::new()
+        .register::<auth::admin::UserAdmin>()
+        .register::<auth::admin::GroupAdmin>();
     registry.register(
         settings.application.admin_url.clone(),
-        Box::new(admin::AdminApp::new(registry.admin_modules.clone())),
-    )
+        Box::new(admin::AdminApp::new(admin_site)),
+    );
 }

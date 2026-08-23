@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::auth::forms::{AdminUserFormEdit, AdminUserFormNew};
 use crate::auth::models::User;
 use crate::core::admin::errors::AdminError;
-use crate::core::admin::module::{AdminForm, AdminMeta, AdminModule, FormSource};
+use crate::core::admin::module::{AdminForm, AdminMeta, AdminModule, NoAdminForm};
 use crate::core::state::AppState;
 
 use super::models::{GroupInAdminList, UserInAdminList};
@@ -23,15 +23,11 @@ const USER_META: AdminMeta = AdminMeta::new(
 
 #[async_trait::async_trait]
 impl AdminModule for UserAdmin {
-    fn meta(&self) -> &AdminMeta {
-        &USER_META
-    }
+    const META: &'static AdminMeta = &USER_META;
+    type AddForm = AdminUserFormNew;
+    type EditForm = AdminUserFormEdit;
 
-    async fn get_list(
-        &self,
-        state: &AppState,
-        _request: &Request,
-    ) -> Result<Vec<Value>, AdminError> {
+    async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
         let rows: Vec<Value> = sqlx::query_as::<_, UserInAdminList>(
             "SELECT id, username, email, is_admin, is_superuser, is_active FROM users ORDER BY username",
         )
@@ -44,49 +40,22 @@ impl AdminModule for UserAdmin {
         Ok(rows)
     }
 
-    async fn get_add_form(
-        &self,
-        _state: &AppState,
-        source: FormSource,
-    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
-        let form: Option<Box<dyn AdminForm>> = match source {
-            FormSource::Empty => Some(Box::new(AdminUserFormNew::default())),
-            FormSource::FromRequest(form_data) => {
-                let form: AdminUserFormNew = serde_urlencoded::from_bytes(&form_data)
-                    .map_err(|e| AdminError::FormError(e.to_string()))?;
-                Some(Box::new(form))
-            }
-            FormSource::FromInstance(_) => None,
-        };
-
-        Ok(form)
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(Some(AdminUserFormNew::default()))
     }
 
-    async fn get_form(
-        &self,
+    async fn get_edit_form(
         state: &AppState,
-        source: FormSource,
-    ) -> Result<Option<Box<dyn AdminForm>>, AdminError> {
-        let form: Option<Box<dyn AdminForm>> = match source {
-            FormSource::Empty => None,
-            FormSource::FromRequest(form_data) => {
-                let form: AdminUserFormEdit = serde_urlencoded::from_bytes(&form_data)
-                    .map_err(|e| AdminError::FormError(e.to_string()))?;
-                Some(Box::new(form))
-            }
-            FormSource::FromInstance(id) => {
-                let user: UserInAdminList = sqlx::query_as(
-                    "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
-                )
-                .bind(uuid::Uuid::from_str(&id)?)
-                .fetch_one(&state.db_pool)
-                .await?;
-                let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
-                Some(Box::new(form))
-            }
-        };
-
-        Ok(form)
+        id: &str,
+    ) -> Result<Option<Self::EditForm>, AdminError> {
+        let user: UserInAdminList = sqlx::query_as(
+            "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
+        )
+        .bind(uuid::Uuid::from_str(id)?)
+        .fetch_one(&state.db_pool)
+        .await?;
+        let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
+        Ok(Some(form))
     }
 }
 
@@ -102,15 +71,11 @@ const GROUP_META: AdminMeta = AdminMeta::new(
 
 #[async_trait::async_trait]
 impl AdminModule for GroupAdmin {
-    fn meta(&self) -> &AdminMeta {
-        &GROUP_META
-    }
+    const META: &'static AdminMeta = &GROUP_META;
+    type AddForm = NoAdminForm;
+    type EditForm = NoAdminForm;
 
-    async fn get_list(
-        &self,
-        state: &AppState,
-        _request: &Request,
-    ) -> Result<Vec<Value>, AdminError> {
+    async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
         let rows: Vec<Value> =
             sqlx::query_as::<_, GroupInAdminList>("SELECT id, name FROM groups ORDER BY name")
                 .fetch_all(&state.db_pool)

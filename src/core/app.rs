@@ -8,7 +8,6 @@
 
 use std::{
     any::Any,
-    collections::HashMap,
     sync::{Arc, RwLock},
 };
 
@@ -16,7 +15,6 @@ use axum::Router;
 use clap::Command;
 use sqlx::PgPool;
 
-use super::admin::module::AdminModule;
 use super::configuration::settings::Settings;
 use super::state::AppState;
 
@@ -51,11 +49,6 @@ pub trait App: Send + Sync {
         self.get_defult_permissions()
     }
 
-    /// Get the admin sites for the app models
-    fn get_admin_modules(&self) -> Option<Vec<Arc<dyn AdminModule>>> {
-        None
-    }
-
     fn as_any(&self) -> Option<&dyn Any> {
         None
     }
@@ -80,7 +73,6 @@ pub struct AppEntry {
 #[derive(Default, Clone)]
 pub struct AppRegistry {
     pub(crate) apps: Arc<RwLock<Vec<AppEntry>>>,
-    pub(crate) admin_modules: Arc<RwLock<HashMap<String, Arc<dyn AdminModule>>>>,
 }
 
 /// Trait for handling CLI commands from an app
@@ -98,22 +90,12 @@ pub trait CliCommandHandler: Send + Sync {
 impl AppRegistry {
     pub fn register(&mut self, url_root: String, app: Box<dyn App>) {
         let mut apps = self.apps.write().unwrap();
-        let app_admin_modules = &app.get_admin_modules();
         let cli_handler = app.get_cli_handler().map(Arc::from);
         apps.push(AppEntry {
             url_root,
             app,
             cli_handler,
         });
-        let mut admin_models = self.admin_modules.write().unwrap();
-        if let Some(admin_modules) = app_admin_modules {
-            for admin_model in admin_modules {
-                admin_models.insert(
-                    admin_model.meta().model_name.to_string(),
-                    admin_model.clone(),
-                );
-            }
-        }
     }
 
     /// Get the routes for all the registered apps, excluding the admin routes
