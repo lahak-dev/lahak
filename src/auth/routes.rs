@@ -23,6 +23,7 @@ struct LoginTemplate {
 /// Partial template for the login form, included by LoginTemplate
 #[derive(Template, TemplateResponse)]
 #[template(path = "auth/login.html", block = "login_form")]
+#[allow(dead_code)]
 struct LoginFormTemplate {
     meta: TemplateMeta,
     form: LoginForm,
