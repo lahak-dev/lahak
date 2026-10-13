@@ -1,0 +1,97 @@
+# Widgets
+
+`Widget` is Lahak's data model for one rendered form control. It contains the
+control's name, label, current value, state, choices, and field errors. A form
+returns `Vec<Widget<'_>>` from `get_widgets`; templates render each item with
+`widget.render(&meta)`.
+
+## Widget fields
+
+| Field | Purpose |
+| --- | --- |
+| `id` | HTML `id` used by select controls and custom templates. Derived widgets use `id_<field>`. |
+| `name` | Submitted form field name. |
+| `label` | Fluent message identifier for the label. |
+| `input_type` | The control selected by `InputType`. |
+| `value` | Current scalar value; also controls derived checkbox state. |
+| `checked` | Explicit checkbox state. |
+| `required` | Adds the HTML `required` attribute to supported built-in controls. |
+| `disabled`, `readonly` | Available to custom templates; built-in partials do not currently emit them. |
+| `errors` | Validation errors associated with this field. |
+| `options` | `(value, label)` pairs for multiple-choice controls. |
+| `selected_values` | Values selected in multiple-choice controls. |
+
+## Built-in input types
+
+`InputType` supports `text`, `password`, `checkbox`, `radio`, `submit`,
+`reset`, `button`, `hidden`, `image`, `file`, `select-multiple`,
+`checkbox-multiple`, and `global`.
+
+The renderer has specialized behavior for:
+
+- **Hidden**: emits only a hidden input.
+- **Checkbox**: emits a boolean input with value `true`.
+- **SelectMultiple**: emits a `<select multiple>` from `options` and marks
+  values in `selected_values` as selected.
+- **CheckboxMultiple**: emits one checkbox for every option.
+- **Global**: emits an alert containing errors under `__global__`.
+- **Other types**: use the standard input partial.
+
+Input types can be selected in a derived form:
+
+```rust,ignore
+#[widget(input_type = "password")]
+pub password: String,
+```
+
+For derived forms, fields of type `bool` automatically become checkboxes.
+Other fields default to text inputs. The derive macro does not infer
+`required` from validation attributes; set it explicitly when browser-side
+required behavior is wanted.
+
+## Labels and translations
+
+The default label is the field name converted to kebab case. For example,
+`password_again` becomes `password-again`. Labels are passed to `i18n::t`, so
+either add that identifier to the locale files or provide an explicit message
+identifier:
+
+```rust,ignore
+#[widget(label = "account-email")]
+pub email: String,
+```
+
+Choice labels in `options` are rendered by the multiple-choice partial. Treat
+them as display text and populate them from trusted application data.
+
+## Multiple values
+
+For a multiple select or checkbox group, populate both the choices and current
+selection in a manual widget implementation:
+
+```rust,ignore
+Widget {
+    id: "id_groups".into(),
+    name: "groups".into(),
+    label: "groups".into(),
+    input_type: InputType::CheckboxMultiple,
+    options: vec![
+        ("editors".into(), "Editors".into()),
+        ("reviewers".into(), "Reviewers".into()),
+    ],
+    selected_values: self.groups.clone(),
+    errors: self.errors.as_ref().and_then(|e| e.get("groups")),
+    ..Widget::default()
+}
+```
+
+The form decoder must also preserve repeated keys. Lahak's admin forms decode
+`groups=a&groups=b` into `Vec<String>` for this reason.
+
+## Error display and accessibility
+
+Widgets expose `has_errors()` and `get_errors()`. The built-in templates mark
+invalid controls with `aria-invalid="true"` and render each translated error
+below the control. Global errors use `role="alert"`. Custom templates should
+preserve these relationships and keep errors visible without relying only on
+color.
