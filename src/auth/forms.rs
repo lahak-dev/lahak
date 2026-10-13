@@ -106,6 +106,17 @@ pub struct AdminUserPasswordForm {
     pub errors: Option<FormErrors>,
 }
 
+/// Admin form for creating and editing a group.
+#[derive(LahakForm, Deserialize, Default, Debug, Validate)]
+#[serde(default)]
+pub struct AdminGroupForm {
+    #[validate(length(min = 1, max = 250))]
+    pub name: String,
+    #[widget(skip)]
+    #[serde(skip)]
+    pub errors: Option<FormErrors>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::{AdminUserFormEdit, AdminUserPasswordForm};

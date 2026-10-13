@@ -16,7 +16,7 @@ use crate::auth::forms::{AdminUserFormEdit, AdminUserFormNew};
 use crate::auth::models::User;
 use crate::core::admin::errors::AdminError;
 use crate::core::admin::extractors::AdminChangeAccess;
-use crate::core::admin::module::{AdminForm, AdminFormAction, AdminMeta, AdminModule, NoAdminForm};
+use crate::core::admin::module::{AdminForm, AdminFormAction, AdminMeta, AdminModule};
 use crate::core::extractors::TemplateMeta;
 use crate::core::forms::LahakForm;
 use crate::core::messages::{add_message, MessageLevel};
@@ -24,7 +24,7 @@ use crate::core::state::AppState;
 use crate::i18n_args;
 use tower_sessions::Session;
 
-use super::forms::AdminUserPasswordForm;
+use super::forms::{AdminGroupForm, AdminUserPasswordForm};
 use super::models::{GroupInAdminList, UserInAdminList};
 
 pub(crate) struct UserAdmin {}
@@ -233,16 +233,8 @@ const GROUP_META: AdminMeta = AdminMeta::new(
 #[async_trait::async_trait]
 impl AdminModule for GroupAdmin {
     const META: &'static AdminMeta = &GROUP_META;
-    type AddForm = NoAdminForm;
-    type EditForm = NoAdminForm;
-
-    fn supports_change() -> bool {
-        false
-    }
-
-    fn supports_delete() -> bool {
-        false
-    }
+    type AddForm = AdminGroupForm;
+    type EditForm = AdminGroupForm;
 
     async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
         let rows: Vec<Value> =
@@ -254,6 +246,41 @@ impl AdminModule for GroupAdmin {
                 .collect();
 
         Ok(rows)
+    }
+
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(Some(AdminGroupForm::default()))
+    }
+
+    async fn get_edit_form(
+        state: &AppState,
+        id: &str,
+    ) -> Result<Option<Self::EditForm>, AdminError> {
+        let group_id = uuid::Uuid::from_str(id)?;
+        let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
+            .bind(group_id)
+            .fetch_one(&state.db_pool)
+            .await?;
+        Ok(Some(AdminGroupForm { name, errors: None }))
+    }
+
+    async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
+        let group_id = uuid::Uuid::from_str(id)?;
+        let mut tx = state.db_pool.begin().await?;
+        let name: String = sqlx::query_scalar("DELETE FROM groups WHERE id = $1 RETURNING name")
+            .bind(group_id)
+            .fetch_one(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(name)
+    }
+
+    async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
+        let group_id = uuid::Uuid::from_str(id)?;
+        Ok(sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
+            .bind(group_id)
+            .fetch_one(&state.db_pool)
+            .await?)
     }
 }
 
@@ -292,5 +319,29 @@ impl AdminForm for AdminUserFormEdit {
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
         Ok(user.username)
+    }
+}
+
+#[async_trait::async_trait]
+impl AdminForm for AdminGroupForm {
+    async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
+        let name = self.name.trim();
+        if let Some(id) = id {
+            let group_id = uuid::Uuid::from_str(id)?;
+            Ok(
+                sqlx::query_scalar("UPDATE groups SET name = $1 WHERE id = $2 RETURNING name")
+                    .bind(name)
+                    .bind(group_id)
+                    .fetch_one(&state.db_pool)
+                    .await?,
+            )
+        } else {
+            Ok(
+                sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING name")
+                    .bind(name)
+                    .fetch_one(&state.db_pool)
+                    .await?,
+            )
+        }
     }
 }

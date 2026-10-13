@@ -243,3 +243,103 @@ async fn test_admin_user_delete_requires_delete_permission(ctx: &mut TestContext
         .unwrap();
     assert!(still_exists.is_some());
 }
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(
+        ctx,
+        true,
+        false,
+        Some(&[
+            Permission::from("group_add"),
+            Permission::from("group_change"),
+            Permission::from("group_delete"),
+        ]),
+    )
+    .await;
+    let member = create_fake_user(ctx, false, false, None).await;
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let new_url = format!("{}/group/new", ctx.settings.application.admin_url);
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[("name", "Editors")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM groups WHERE name = $1")
+        .bind("Editors")
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let member_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&member.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let permission_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM permissions WHERE name = $1")
+            .bind("group_view")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+        .bind(member_id)
+        .bind(group_id)
+        .execute(&ctx.db_pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO groups_permissions (group_id, permission_id) VALUES ($1, $2)")
+        .bind(group_id)
+        .bind(permission_id)
+        .execute(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let edit_url = format!("{}/group/{group_id}", ctx.settings.application.admin_url);
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[("name", "Content Editors")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
+        .bind(group_id)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "Content Editors");
+
+    let delete_url = format!("{edit_url}/delete");
+    let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
+    assert!(resp.status().is_redirection());
+
+    let group_exists: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM groups WHERE id = $1")
+            .bind(group_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert!(group_exists.is_none());
+    let user_group_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM users_groups WHERE group_id = $1")
+            .bind(group_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let group_permission_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = $1")
+            .bind(group_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert_eq!(user_group_count, 0);
+    assert_eq!(group_permission_count, 0);
+}
