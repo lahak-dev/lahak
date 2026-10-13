@@ -217,7 +217,9 @@ impl TemplateMeta {
         // TODO: handle cases where language could not be parsed
         let lang = self.parsed_lang.as_ref().unwrap();
 
-        LOCALES.lookup(lang, text_id)
+        LOCALES
+            .try_lookup(lang, text_id)
+            .unwrap_or_else(|| text_id.to_owned())
     }
 
     /// Looks up a localized string by its text ID with interpolation arguments.
@@ -230,7 +232,7 @@ impl TemplateMeta {
     /// # Returns
     ///
     /// The localized and interpolated string for the current language, or the `text_id` itself
-    /// if the language could not be parsed.
+    /// if the language could not be parsed or the translation is not found.
     ///
     /// # Example
     ///
@@ -253,7 +255,9 @@ impl TemplateMeta {
         }
         let lang = self.parsed_lang.as_ref().unwrap();
 
-        LOCALES.lookup_with_args(lang, text_id, &args)
+        LOCALES
+            .try_lookup_with_args(lang, text_id, &args)
+            .unwrap_or_else(|| text_id.to_owned())
     }
 
     /// Returns whether a user is currently authenticated.
