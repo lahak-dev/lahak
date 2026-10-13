@@ -18,6 +18,9 @@
             {% for action in actions %}
             <p><a role="button" class="secondary" href="{{action.url}}">{{ i18n::t(action.label) }}</a></p>
             {% endfor %}
+            {% if can_delete %}
+            <p><a role="button" class="contrast" href="{{ breadcrumbs[2].0 }}/delete">{{ i18n::t("delete") }}</a></p>
+            {% endif %}
         </div>
     </form>
     {% else %}

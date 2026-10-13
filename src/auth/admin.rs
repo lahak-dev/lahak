@@ -91,6 +91,28 @@ impl AdminModule for UserAdmin {
         let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
         Ok(Some(form))
     }
+
+    async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
+        let user_id = uuid::Uuid::from_str(id)?;
+        let mut tx = state.db_pool.begin().await?;
+        let username: String =
+            sqlx::query_scalar("DELETE FROM users WHERE id = $1 RETURNING username")
+                .bind(user_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        tx.commit().await?;
+        Ok(username)
+    }
+
+    async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
+        let user_id = uuid::Uuid::from_str(id)?;
+        Ok(
+            sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
+                .bind(user_id)
+                .fetch_one(&state.db_pool)
+                .await?,
+        )
+    }
 }
 
 #[derive(Template, TemplateResponse)]
@@ -213,6 +235,14 @@ impl AdminModule for GroupAdmin {
     const META: &'static AdminMeta = &GROUP_META;
     type AddForm = NoAdminForm;
     type EditForm = NoAdminForm;
+
+    fn supports_change() -> bool {
+        false
+    }
+
+    fn supports_delete() -> bool {
+        false
+    }
 
     async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
         let rows: Vec<Value> =

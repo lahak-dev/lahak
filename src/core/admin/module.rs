@@ -8,7 +8,8 @@ use crate::core::{extractors::TemplateMeta, forms::LahakForm, state::AppState, w
 
 use super::errors::AdminError;
 use super::routes::{
-    admin_item_add_post, admin_item_edit, admin_item_edit_post, admin_item_new, admin_list,
+    admin_item_add_post, admin_item_delete, admin_item_delete_confirm, admin_item_edit,
+    admin_item_edit_post, admin_item_new, admin_list,
 };
 
 /// Static metadata for an admin module (URLs, labels, list columns).
@@ -63,6 +64,7 @@ pub struct AdminFormContext<F: LahakForm> {
     pub item_id: Option<String>,
     pub action_desc: String,
     pub breadcrumbs: Vec<(String, String)>,
+    pub can_delete: bool,
 }
 
 /// A link displayed alongside the standard admin form buttons.
@@ -125,6 +127,28 @@ pub trait AdminModule: Send + Sync + 'static {
     type AddForm: AdminForm + DeserializeOwned;
     type EditForm: AdminForm + DeserializeOwned;
 
+    /// Whether this module supports changing existing items.
+    fn supports_change() -> bool {
+        true
+    }
+
+    /// Whether this module implements deletion for existing items.
+    fn supports_delete() -> bool {
+        true
+    }
+
+    /// Delete an item and return its display name.
+    async fn delete(_state: &AppState, _id: &str) -> Result<String, AdminError> {
+        Err(AdminError::Message(
+            "No delete handler for this module".into(),
+        ))
+    }
+
+    /// Return the display name used on the delete confirmation page.
+    async fn get_delete_item(_state: &AppState, id: &str) -> Result<String, AdminError> {
+        Ok(id.to_owned())
+    }
+
     /// Get the routes for this admin module.
     fn get_routes() -> Router<AppState>
     where
@@ -138,7 +162,8 @@ pub trait AdminModule: Send + Sync + 'static {
             )
             .route(
                 "/{item_id}/delete",
-                get(admin_item_edit::<Self>).post(admin_item_edit_post::<Self>),
+                axum::routing::get(admin_item_delete_confirm::<Self>)
+                    .post(admin_item_delete::<Self>),
             )
             .route(
                 "/new",

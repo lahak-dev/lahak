@@ -153,3 +153,93 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 }
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_delete(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let operator = create_fake_user(
+        ctx,
+        true,
+        false,
+        Some(&[
+            Permission::from("user_change"),
+            Permission::from("user_delete"),
+        ]),
+    )
+    .await;
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!("{}/user/{target_id}", ctx.settings.application.admin_url);
+    let edit_body = client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(edit_body.contains(&format!("href=\"{edit_url}/delete\"")));
+
+    let delete_url = format!("{edit_url}/delete");
+    let resp = client.get(ctx.url(&delete_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let confirmation_body = resp.text().await.unwrap();
+    assert!(confirmation_body.contains(&target.username));
+    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
+        .bind(target_id)
+        .fetch_optional(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(still_exists.is_some());
+
+    let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
+    assert!(resp.status().is_redirection());
+    let deleted: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
+        .bind(target_id)
+        .fetch_optional(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(deleted.is_none());
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_delete_requires_delete_permission(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let viewer = create_fake_user(ctx, true, false, Some(&[Permission::from("user_view")])).await;
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let resp = get_login_response(&client, ctx, &viewer).await;
+    assert!(resp.status().is_redirection());
+
+    let delete_url = format!(
+        "{}/user/{target_id}/delete",
+        ctx.settings.application.admin_url
+    );
+    let resp = client.get(ctx.url(&delete_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
+        .bind(target_id)
+        .fetch_optional(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(still_exists.is_some());
+}

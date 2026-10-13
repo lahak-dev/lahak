@@ -20,6 +20,9 @@ where
     S: Send + Sync,
     M: AdminModule,
 {
+    if matches!(perm, AdminAccessPerm::Change) && !M::supports_change() {
+        return Err(StatusCode::FORBIDDEN);
+    }
     let auth_session = AuthSession::from_request_parts(parts, state)
         .await
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
@@ -101,6 +104,23 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         require_perm::<S, M>(parts, state, AdminAccessPerm::Change)
+            .await
+            .map(|_| Self(PhantomData))
+    }
+}
+
+pub struct AdminDeleteAccess<M: AdminModule>(PhantomData<M>);
+
+impl<S, M> FromRequestParts<S> for AdminDeleteAccess<M>
+where
+    AppState: FromRef<S>,
+    S: Send + Sync,
+    M: AdminModule,
+{
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        require_perm::<S, M>(parts, state, AdminAccessPerm::Delete)
             .await
             .map(|_| Self(PhantomData))
     }

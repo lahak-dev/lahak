@@ -3,13 +3,15 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Extension, Form, Path, Request, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use tower_sessions::Session;
 
 use crate::auth::backend::AuthSession;
 use crate::core::admin::module::{AdminForm, AdminMeta, AdminModule};
 use crate::core::admin::templates::{
-    AdminIndexTemplate, AdminModelFormTemplate, AdminModelIndexTemplate,
+    AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
+    AdminModelIndexTemplate,
 };
 use crate::core::extractors::TemplateMeta;
 use crate::core::forms::LahakForm;
@@ -18,7 +20,7 @@ use crate::core::state::AppState;
 use crate::i18n_args;
 
 use super::access::AdminAccessPerm;
-use super::extractors::{AdminAddAccess, AdminChangeAccess, AdminListAccess};
+use super::extractors::{AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminListAccess};
 
 pub async fn admin_index(
     State(state): State<AppState>,
@@ -87,20 +89,30 @@ pub async fn admin_item_new<M: AdminModule>(
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
-    render_form::<M, M::AddForm>(&state, meta, form, false, None).into_response()
+    render_form::<M, M::AddForm>(&state, meta, form, false, None, false).into_response()
 }
 
 pub async fn admin_item_edit<M: AdminModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    auth_session: AuthSession,
     Path(item_id): Path<String>,
 ) -> Response {
     let form = match M::get_edit_form(&state, &item_id).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
-    render_form::<M, M::EditForm>(&state, meta, form, true, Some(item_id)).into_response()
+    let can_delete = M::supports_delete()
+        && AdminAccessPerm::Delete
+            .is_valid_for(
+                auth_session.user.as_ref(),
+                &state.db_pool,
+                M::META.model_name,
+            )
+            .await;
+    render_form::<M, M::EditForm>(&state, meta, form, true, Some(item_id), can_delete)
+        .into_response()
 }
 
 fn render_form<M: AdminModule, F: AdminForm>(
@@ -109,6 +121,7 @@ fn render_form<M: AdminModule, F: AdminForm>(
     form: Option<F>,
     is_edit: bool,
     item_id: Option<String>,
+    can_delete: bool,
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
@@ -140,7 +153,39 @@ fn render_form<M: AdminModule, F: AdminForm>(
         action_desc,
         breadcrumbs,
         actions: M::get_form_actions(item_id.as_deref()),
+        can_delete,
     }
+}
+
+pub async fn admin_item_delete_confirm<M: AdminModule>(
+    _access: AdminDeleteAccess<M>,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    Path(item_id): Path<String>,
+) -> Response {
+    let item = match M::get_delete_item(&state, &item_id).await {
+        Ok(item) => item,
+        Err(e) => return e.into_response(),
+    };
+    let admin_url = state.settings.application.admin_url;
+    let item_url = format!("{admin_url}/{}/{}", M::META.model_name, item_id);
+    let delete_url = format!("{item_url}/delete");
+    let breadcrumbs = vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (
+            format!("{admin_url}/{}/", M::META.model_name),
+            meta.fluent(M::META.verbose_name_plural),
+        ),
+        (item_url, item.clone()),
+        (delete_url, meta.fluent("delete")),
+    ];
+    AdminDeleteConfirmationTemplate {
+        model_name: meta.fluent(M::META.verbose_name),
+        meta,
+        item_name: item,
+        breadcrumbs,
+    }
+    .into_response()
 }
 
 async fn submit_admin_form<M: AdminModule, F: AdminForm>(
@@ -153,8 +198,15 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     if !form.is_valid() {
-        return render_form::<M, F>(state, meta, Some(form), is_edit, item_id.map(str::to_owned))
-            .into_response();
+        return render_form::<M, F>(
+            state,
+            meta,
+            Some(form),
+            is_edit,
+            item_id.map(str::to_owned),
+            false,
+        )
+        .into_response();
     }
     match form.submit(state, item_id).await {
         Ok(desc) => {
@@ -171,6 +223,38 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
                 M::META.model_name
             );
             axum::response::Redirect::to(&redirect_url).into_response()
+        }
+        Err(e) => e.into_response(),
+    }
+}
+
+pub async fn admin_item_delete<M: AdminModule>(
+    _access: AdminDeleteAccess<M>,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    session: Session,
+    Path(item_id): Path<String>,
+) -> Response {
+    if !M::supports_delete() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match M::delete(&state, &item_id).await {
+        Ok(item) => {
+            add_message(
+                &session,
+                meta.fluent_with_args(
+                    "model-deleted",
+                    i18n_args!("model_name" => meta.fluent(M::META.verbose_name), "item" => item),
+                ),
+                MessageLevel::Success,
+            )
+            .await;
+            axum::response::Redirect::to(&format!(
+                "{}/{}/",
+                state.settings.application.admin_url,
+                M::META.model_name
+            ))
+            .into_response()
         }
         Err(e) => e.into_response(),
     }

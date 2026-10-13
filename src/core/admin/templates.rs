@@ -58,4 +58,15 @@ pub struct AdminModelFormTemplate {
     pub action_desc: String,
     pub breadcrumbs: Vec<(String, String)>,
     pub actions: Vec<AdminFormAction>,
+    pub can_delete: bool,
+}
+
+/// Confirmation page shown before an admin item is deleted.
+#[derive(Template, TemplateResponse)]
+#[template(path = "admin/delete_confirmation.html")]
+pub struct AdminDeleteConfirmationTemplate {
+    pub meta: TemplateMeta,
+    pub model_name: String,
+    pub item_name: String,
+    pub breadcrumbs: Vec<(String, String)>,
 }
