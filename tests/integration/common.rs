@@ -202,7 +202,11 @@ pub(crate) async fn get_authentication_token(
 ) -> String {
     let get_resp = client.get(ctx.url(url)).send().await.unwrap();
     let body = get_resp.text().await.unwrap();
-    let document = Html::parse_document(&body);
+    authentication_token_from_body(&body)
+}
+
+pub(crate) fn authentication_token_from_body(body: &str) -> String {
+    let document = Html::parse_document(body);
     let selector = Selector::parse(r#"input[name="authentication_token"]"#).unwrap();
     let input = document.select(&selector).next().unwrap();
     input.value().attr("value").unwrap().to_owned()

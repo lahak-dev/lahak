@@ -138,6 +138,7 @@ struct ChangePasswordTemplate {
     form: AdminUserPasswordForm,
     user: UserInAdminList,
     breadcrumbs: Vec<(String, String)>,
+    authentication_token: String,
 }
 
 fn password_breadcrumbs(
@@ -176,19 +177,21 @@ async fn change_password(
     State(state): State<AppState>,
     meta: TemplateMeta,
     Path(item_id): Path<String>,
+    token: axum_csrf::CsrfToken,
 ) -> Response {
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
         Err(response) => return response,
     };
     let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
-    ChangePasswordTemplate {
+    let template = ChangePasswordTemplate {
         meta,
         form: AdminUserPasswordForm::default(),
         user,
         breadcrumbs,
-    }
-    .into_response()
+        authentication_token: token.authenticity_token().unwrap(),
+    };
+    (token, template).into_response()
 }
 
 async fn do_change_password(
@@ -197,20 +200,25 @@ async fn do_change_password(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
+    token: axum_csrf::CsrfToken,
     Form(mut form): Form<AdminUserPasswordForm>,
 ) -> Response {
+    if token.verify(&form.authentication_token).is_err() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
         Err(response) => return response,
     };
     if !form.is_valid() {
-        return ChangePasswordTemplate {
+        let template = ChangePasswordTemplate {
             breadcrumbs: password_breadcrumbs(&meta, &state, &item_id),
             meta,
             form,
             user,
-        }
-        .into_response();
+            authentication_token: token.authenticity_token().unwrap(),
+        };
+        return (token, template).into_response();
     }
 
     let user_id = match uuid::Uuid::from_str(&item_id) {
@@ -277,7 +285,10 @@ impl AdminModule for GroupAdmin {
             .bind(group_id)
             .fetch_one(&state.db_pool)
             .await?;
-        Ok(Some(AdminGroupForm { name, errors: None }))
+        Ok(Some(AdminGroupForm {
+            name,
+            ..AdminGroupForm::default()
+        }))
     }
 
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
@@ -302,6 +313,9 @@ impl AdminModule for GroupAdmin {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormNew {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
     async fn submit(&self, state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
         let user = User::create(
             &state.db_pool,
@@ -326,6 +340,9 @@ impl AdminForm for AdminUserFormNew {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormEdit {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let id = id.ok_or_else(|| AdminError::FormError("Missing id for edit".into()))?;
         let user_id = uuid::Uuid::from_str(id)?;
@@ -351,11 +368,11 @@ impl AdminForm for AdminUserFormEdit {
 }
 
 async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
-    Ok(sqlx::query_as::<_, (String, String)>(
-        "SELECT id::text, name FROM groups ORDER BY name",
+    Ok(
+        sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM groups ORDER BY name")
+            .fetch_all(&state.db_pool)
+            .await?,
     )
-    .fetch_all(&state.db_pool)
-    .await?)
 }
 
 async fn set_user_groups(
@@ -385,6 +402,9 @@ async fn set_user_groups(
 
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let name = self.name.trim();
         if let Some(id) = id {

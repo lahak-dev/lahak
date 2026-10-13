@@ -1,4 +1,7 @@
-use crate::common::{create_fake_user, get_client, get_login_response, TestContext};
+use crate::common::{
+    authentication_token_from_body, create_fake_user, get_authentication_token, get_client,
+    get_login_response, TestContext,
+};
 use lahak::auth::models::Permission;
 use reqwest::{redirect::Policy, StatusCode};
 use test_context::test_context;
@@ -116,6 +119,7 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
     assert!(resp.status().is_success());
     let body = resp.text().await.unwrap();
+    let authentication_token = authentication_token_from_body(&body);
     assert!(body.contains("name=\"password\""));
     assert!(body.contains("name=\"password_again\""));
     assert!(body.contains(&target.username));
@@ -125,6 +129,7 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     let mut password_form = std::collections::HashMap::new();
     password_form.insert("password", "new-password");
     password_form.insert("password_again", "new-password");
+    password_form.insert("authentication_token", &authentication_token);
     let resp = client
         .post(ctx.url(&password_url))
         .form(&password_form)
@@ -193,6 +198,7 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
     let resp = client.get(ctx.url(&delete_url)).send().await.unwrap();
     assert!(resp.status().is_success());
     let confirmation_body = resp.text().await.unwrap();
+    let authentication_token = authentication_token_from_body(&confirmation_body);
     assert!(confirmation_body.contains(&target.username));
     let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
         .bind(target_id)
@@ -201,7 +207,27 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
         .unwrap();
     assert!(still_exists.is_some());
 
-    let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
+    let resp = client
+        .post(ctx.url(&delete_url))
+        .form(&[("authentication_token", "invalid")])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
+        .bind(target_id)
+        .fetch_optional(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(still_exists.is_some());
+
+    let resp = client
+        .post(ctx.url(&delete_url))
+        .form(&[("authentication_token", authentication_token.as_str())])
+        .send()
+        .await
+        .unwrap();
     assert!(resp.status().is_redirection());
     let deleted: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
         .bind(target_id)
@@ -265,9 +291,13 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
     assert!(resp.status().is_redirection());
 
     let new_url = format!("{}/group/new", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &new_url).await;
     let resp = client
         .post(ctx.url(&new_url))
-        .form(&[("name", "Editors")])
+        .form(&[
+            ("name", "Editors"),
+            ("authentication_token", &authentication_token),
+        ])
         .send()
         .await
         .unwrap();
@@ -303,9 +333,13 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .unwrap();
 
     let edit_url = format!("{}/group/{group_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
     let resp = client
         .post(ctx.url(&edit_url))
-        .form(&[("name", "Content Editors")])
+        .form(&[
+            ("name", "Content Editors"),
+            ("authentication_token", &authentication_token),
+        ])
         .send()
         .await
         .unwrap();
@@ -318,7 +352,21 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
     assert_eq!(name, "Content Editors");
 
     let delete_url = format!("{edit_url}/delete");
-    let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
+    let confirmation_body = client
+        .get(ctx.url(&delete_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let authentication_token = authentication_token_from_body(&confirmation_body);
+    let resp = client
+        .post(ctx.url(&delete_url))
+        .form(&[("authentication_token", authentication_token.as_str())])
+        .send()
+        .await
+        .unwrap();
     assert!(resp.status().is_redirection());
 
     let group_exists: Option<uuid::Uuid> =

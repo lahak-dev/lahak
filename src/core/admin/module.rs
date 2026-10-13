@@ -85,9 +85,13 @@ impl AdminFormAction {
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
 pub trait AdminForm: LahakForm {
+    fn authentication_token(&self) -> &str;
+
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
 
-    async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> { Ok(()) }
+    async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> {
+        Ok(())
+    }
 }
 
 #[derive(Default, serde::Deserialize, validator::Validate)]
@@ -116,6 +120,10 @@ impl LahakForm for NoAdminForm {
 
 #[async_trait::async_trait]
 impl AdminForm for NoAdminForm {
+    fn authentication_token(&self) -> &str {
+        ""
+    }
+
     async fn submit(&self, _state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
         Err(AdminError::Message(
             "No form handler for this module".into(),

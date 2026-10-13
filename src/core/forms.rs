@@ -1,4 +1,5 @@
 use heck::ToKebabCase;
+use serde::Deserialize;
 use std::any::Any;
 use std::collections::HashMap;
 use validator::{Validate, ValidationError};
@@ -7,6 +8,11 @@ use super::widgets::Widget;
 
 // Type for the form errors
 pub type FormErrors = HashMap<String, Vec<validator::ValidationError>>;
+
+#[derive(Deserialize)]
+pub struct CsrfForm {
+    pub authentication_token: String,
+}
 
 pub trait LahakForm: Validate + Send + Any {
     fn get_widgets(&self) -> Vec<Widget<'_>>;

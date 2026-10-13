@@ -59,6 +59,7 @@ pub struct AdminModelFormTemplate {
     pub breadcrumbs: Vec<(String, String)>,
     pub actions: Vec<AdminFormAction>,
     pub can_delete: bool,
+    pub authentication_token: String,
 }
 
 /// Confirmation page shown before an admin item is deleted.
@@ -69,4 +70,5 @@ pub struct AdminDeleteConfirmationTemplate {
     pub model_name: String,
     pub item_name: String,
     pub breadcrumbs: Vec<(String, String)>,
+    pub authentication_token: String,
 }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::extract::{Extension, Form, Path, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use axum_csrf::CsrfToken;
 use tower_sessions::Session;
 
 use crate::auth::backend::AuthSession;
@@ -84,12 +85,22 @@ pub async fn admin_item_new<M: AdminModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    token: CsrfToken,
 ) -> Response {
     let form = match M::get_add_form(&state).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
-    render_form::<M, M::AddForm>(&state, meta, form, false, None, false).into_response()
+    let template = render_form::<M, M::AddForm>(
+        &state,
+        meta,
+        form,
+        false,
+        None,
+        false,
+        token.authenticity_token().unwrap(),
+    );
+    (token, template).into_response()
 }
 
 pub async fn admin_item_edit<M: AdminModule>(
@@ -98,6 +109,7 @@ pub async fn admin_item_edit<M: AdminModule>(
     meta: TemplateMeta,
     auth_session: AuthSession,
     Path(item_id): Path<String>,
+    token: CsrfToken,
 ) -> Response {
     let form = match M::get_edit_form(&state, &item_id).await {
         Ok(form) => form,
@@ -111,8 +123,16 @@ pub async fn admin_item_edit<M: AdminModule>(
                 M::META.model_name,
             )
             .await;
-    render_form::<M, M::EditForm>(&state, meta, form, true, Some(item_id), can_delete)
-        .into_response()
+    let template = render_form::<M, M::EditForm>(
+        &state,
+        meta,
+        form,
+        true,
+        Some(item_id),
+        can_delete,
+        token.authenticity_token().unwrap(),
+    );
+    (token, template).into_response()
 }
 
 fn render_form<M: AdminModule, F: AdminForm>(
@@ -122,6 +142,7 @@ fn render_form<M: AdminModule, F: AdminForm>(
     is_edit: bool,
     item_id: Option<String>,
     can_delete: bool,
+    authentication_token: String,
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
@@ -154,6 +175,7 @@ fn render_form<M: AdminModule, F: AdminForm>(
         breadcrumbs,
         actions: M::get_form_actions(item_id.as_deref()),
         can_delete,
+        authentication_token,
     }
 }
 
@@ -162,6 +184,7 @@ pub async fn admin_item_delete_confirm<M: AdminModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     Path(item_id): Path<String>,
+    token: CsrfToken,
 ) -> Response {
     let item = match M::get_delete_item(&state, &item_id).await {
         Ok(item) => item,
@@ -179,13 +202,14 @@ pub async fn admin_item_delete_confirm<M: AdminModule>(
         (item_url, item.clone()),
         (delete_url, meta.fluent("delete")),
     ];
-    AdminDeleteConfirmationTemplate {
+    let template = AdminDeleteConfirmationTemplate {
         model_name: meta.fluent(M::META.verbose_name),
         meta,
         item_name: item,
         breadcrumbs,
-    }
-    .into_response()
+        authentication_token: token.authenticity_token().unwrap(),
+    };
+    (token, template).into_response()
 }
 
 async fn submit_admin_form<M: AdminModule, F: AdminForm>(
@@ -195,11 +219,14 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
     item_id: Option<&str>,
     is_edit: bool,
     mut form: F,
+    token: &CsrfToken,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     if !form.is_valid() {
         let mut form = form;
-        if let Err(e) = form.prepare(state).await { return e.into_response(); }
+        if let Err(e) = form.prepare(state).await {
+            return e.into_response();
+        }
         return render_form::<M, F>(
             state,
             meta,
@@ -207,6 +234,7 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
             is_edit,
             item_id.map(str::to_owned),
             false,
+            token.authenticity_token().unwrap(),
         )
         .into_response();
     }
@@ -236,7 +264,12 @@ pub async fn admin_item_delete<M: AdminModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
+    token: CsrfToken,
+    Form(form): Form<crate::core::forms::CsrfForm>,
 ) -> Response {
+    if token.verify(&form.authentication_token).is_err() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if !M::supports_delete() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -267,9 +300,13 @@ pub async fn admin_item_add_post<M: AdminModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    token: CsrfToken,
     Form(form): Form<M::AddForm>,
 ) -> Response {
-    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form).await
+    if token.verify(form.authentication_token()).is_err() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form, &token).await
 }
 
 pub async fn admin_item_edit_post<M: AdminModule>(
@@ -278,7 +315,12 @@ pub async fn admin_item_edit_post<M: AdminModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
+    token: CsrfToken,
     Form(form): Form<M::EditForm>,
 ) -> Response {
-    submit_admin_form::<M, M::EditForm>(&state, meta, &session, Some(&item_id), true, form).await
+    if token.verify(form.authentication_token()).is_err() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    submit_admin_form::<M, M::EditForm>(&state, meta, &session, Some(&item_id), true, form, &token)
+        .await
 }
