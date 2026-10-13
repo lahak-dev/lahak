@@ -38,6 +38,7 @@ pub async fn get_listener_and_application(
     let app_state = AppState {
         settings: settings.clone(),
         db_pool: db_pool.clone(),
+        supported_languages: AppState::supported_languages(settings),
     };
 
     let mut app = Router::new()

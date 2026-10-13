@@ -15,6 +15,7 @@ pub struct ApplicationSettings {
     pub host: String,
     pub base_url: String,
     pub language: String,
+    pub supported_languages: Vec<String>,
     pub direction: String,
     pub site_name: String,
     pub debug: bool,
@@ -29,6 +30,10 @@ impl Default for ApplicationSettings {
             host: defaults::DEFAULT_HOST.to_string(),
             base_url: defaults::DEFAULT_BASE_URL.to_string(),
             language: defaults::DEFAULT_LANGUAGE.to_string(),
+            supported_languages: defaults::DEFAULT_SUPPORTED_LANGUAGES
+                .iter()
+                .map(|language| (*language).to_string())
+                .collect(),
             direction: defaults::DEFAULT_DIRECTION.to_string(),
             site_name: defaults::DEFAULT_SITE_NAME.to_string(),
             debug: defaults::DEFAULT_DEBUG,

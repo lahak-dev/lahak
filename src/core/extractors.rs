@@ -7,7 +7,7 @@ use super::i18n::LOCALES;
 use super::state::AppState;
 
 use axum::extract::{FromRef, FromRequestParts};
-use axum::http::{request::Parts, StatusCode};
+use axum::http::{header, request::Parts, HeaderMap, StatusCode};
 use axum::{Extension, RequestPartsExt};
 use fluent::FluentValue;
 use fluent_templates::Loader;
@@ -37,6 +37,159 @@ pub struct TemplateMeta {
     pub session: Session,
     /// messages from the session for the current request, added here to be available in templates
     pub messages: Option<Vec<Message>>,
+}
+
+const LANGUAGE_COOKIE_NAME: &str = "lahak_language";
+
+fn language_from_request(
+    headers: &HeaderMap,
+    default_language: &str,
+    supported_languages: &[(String, LanguageIdentifier)],
+) -> String {
+    let find_supported = |requested: &str| {
+        let requested = requested.parse::<LanguageIdentifier>().ok()?;
+        supported_languages
+            .iter()
+            .find(|(_, language)| *language == requested)
+            .or_else(|| {
+                supported_languages
+                    .iter()
+                    .find(|(_, language)| language.language == requested.language)
+            })
+            .map(|(language, _)| language.clone())
+    };
+
+    if let Some(language) =
+        cookie_value(headers, LANGUAGE_COOKIE_NAME).and_then(|language| find_supported(&language))
+    {
+        return language;
+    }
+
+    if let Some(accept_language) = headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|value| value.to_str().ok())
+    {
+        let mut choices = accept_language
+            .split(',')
+            .filter_map(|part| {
+                let mut pieces = part.split(';');
+                let language = pieces.next()?.trim();
+                if language.is_empty() || language == "*" {
+                    return None;
+                }
+                let quality = pieces
+                    .find_map(|piece| piece.trim().strip_prefix("q="))
+                    .map(str::parse::<f32>)
+                    .transpose()
+                    .ok()?
+                    .unwrap_or(1.0);
+                (quality > 0.0 && quality <= 1.0).then_some((language, quality))
+            })
+            .collect::<Vec<_>>();
+        choices.sort_by(|left, right| right.1.total_cmp(&left.1));
+
+        for (language, _) in choices {
+            if let Some(language) = find_supported(language) {
+                return language;
+            }
+        }
+    }
+
+    find_supported(default_language)
+        .or_else(|| {
+            supported_languages
+                .first()
+                .map(|(language, _)| language.clone())
+        })
+        .unwrap_or_else(|| default_language.to_owned())
+}
+
+fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .filter_map(|cookie| cookie.trim().split_once('='))
+        .find(|(cookie_name, _)| *cookie_name == name)
+        .map(|(_, value)| value.trim().to_owned())
+}
+
+fn language_direction(language: &str, default_language: &str, default_direction: &str) -> String {
+    if matches!(
+        language
+            .split('-')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .as_str(),
+        "ar" | "fa" | "he" | "ps" | "sd" | "ur" | "yi"
+    ) {
+        "rtl".to_owned()
+    } else if language.eq_ignore_ascii_case(default_language) {
+        default_direction.to_owned()
+    } else {
+        "ltr".to_owned()
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::{language_direction, language_from_request};
+    use axum::http::{header, HeaderMap, HeaderValue};
+    use unic_langid::LanguageIdentifier;
+
+    fn supported() -> Vec<(String, LanguageIdentifier)> {
+        ["en-US", "he", "fr"]
+            .into_iter()
+            .map(|language| {
+                (
+                    language.to_owned(),
+                    language.parse::<LanguageIdentifier>().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn cookie_takes_precedence_over_accept_language() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("lahak_language=he"),
+        );
+        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("fr;q=1"));
+
+        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
+    }
+
+    #[test]
+    fn accept_language_uses_quality_and_regional_fallback() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ACCEPT_LANGUAGE,
+            HeaderValue::from_static("de, he-IL;q=0.8, en;q=0.5"),
+        );
+
+        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
+    }
+
+    #[test]
+    fn unsupported_values_fall_back_to_configured_language() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("de"));
+
+        assert_eq!(
+            language_from_request(&headers, "en-US", &supported()),
+            "en-US"
+        );
+    }
+
+    #[test]
+    fn direction_follows_selected_language() {
+        assert_eq!(language_direction("he", "en-US", "ltr"), "rtl");
+        assert_eq!(language_direction("en-US", "en-US", "ltr"), "ltr");
+    }
 }
 
 impl TemplateMeta {
@@ -187,8 +340,12 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
-        // TODO: choose the language based on some cookie or ACCEPT-LANGUAGE header
-        let lang = app_state.settings.application.language;
+        let configured_language = &app_state.settings.application.language;
+        let lang = language_from_request(
+            &parts.headers,
+            configured_language,
+            &app_state.supported_languages,
+        );
         let parsed_lang = lang.parse::<LanguageIdentifier>();
         let Extension(auth_session) = parts
             .extract::<Extension<AuthSession>>()
@@ -200,10 +357,15 @@ where
             .map_err(|_| (StatusCode::BAD_REQUEST, "Error extracting session"))?;
 
         let messages = get_messages(&session).await;
+        let direction = language_direction(
+            &lang,
+            configured_language,
+            &app_state.settings.application.direction,
+        );
 
         Ok(Self {
             language: lang,
-            direction: app_state.settings.application.direction,
+            direction,
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
             parsed_lang,

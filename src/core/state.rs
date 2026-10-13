@@ -1,14 +1,35 @@
 use std::convert::Infallible;
+use std::sync::Arc;
 
 use super::configuration::Settings;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use sqlx::PgPool;
+use unic_langid::LanguageIdentifier;
 
 #[derive(Clone)]
 pub struct AppState {
     pub settings: Settings,
     pub db_pool: PgPool,
+    pub(crate) supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
+}
+
+impl AppState {
+    pub fn supported_languages(settings: &Settings) -> Arc<Vec<(String, LanguageIdentifier)>> {
+        Arc::new(
+            settings
+                .application
+                .supported_languages
+                .iter()
+                .filter_map(|language| {
+                    language
+                        .parse::<LanguageIdentifier>()
+                        .ok()
+                        .map(|parsed| (language.clone(), parsed))
+                })
+                .collect(),
+        )
+    }
 }
 
 impl<S> FromRequestParts<S> for AppState
