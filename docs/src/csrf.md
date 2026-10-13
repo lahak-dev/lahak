@@ -1,0 +1,87 @@
+# CSRF protection
+
+Lahak uses a synchronizer token to protect requests that change application
+state. The protection has two parts:
+
+1. `CsrfLayer` creates or reads the CSRF cookie and makes a `CsrfToken`
+   available to handlers.
+2. `CsrfProtectedForm<T>` extracts a submitted form and verifies its
+   `authentication_token` before the handler receives it.
+
+The layer does not automatically reject POST requests. State-changing routes
+must use `CsrfProtectedForm` (or explicitly verify a `CsrfToken`) so that the
+submitted token is checked.
+
+## Rendering a token
+
+A GET handler extracts `CsrfToken`, generates the form value, and includes it
+in the template. Returning the token together with the template also emits the
+CSRF cookie:
+
+```rust,ignore
+use axum::response::IntoResponse;
+use axum_csrf::CsrfToken;
+
+pub async fn edit_page(token: CsrfToken) -> impl IntoResponse {
+    let authentication_token = token.authenticity_token().unwrap();
+    let template = EditTemplate { authentication_token };
+
+    (token, template)
+}
+```
+
+The template must submit the value as a hidden field:
+
+```html
+<form method="post">
+  <input type="hidden" name="authentication_token"
+         value="{{ authentication_token }}">
+  <!-- other fields -->
+  <button type="submit">Save</button>
+</form>
+```
+
+## Protecting a POST handler
+
+The form type implements `CsrfProtected`, and the route uses
+`CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`:
+
+```rust,ignore
+use axum::response::IntoResponse;
+use crate::core::extractors::CsrfProtectedForm;
+use crate::core::forms::CsrfProtected;
+
+#[derive(serde::Deserialize)]
+struct UpdateForm {
+    authentication_token: String,
+    name: String,
+}
+
+impl CsrfProtected for UpdateForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
+pub async fn update(
+    CsrfProtectedForm(form): CsrfProtectedForm<UpdateForm>,
+) -> impl IntoResponse {
+    // The token has already been verified here.
+    save_name(&form.name).await;
+    redirect_after_success()
+}
+```
+
+Invalid or missing tokens are rejected before the handler runs. Invalid tokens
+return `403 Forbidden`; malformed form bodies retain Axum's normal form
+rejection behavior.
+
+## Built-in forms
+
+The login form, admin create/edit forms, admin delete confirmation, and admin
+password-change form all use this mechanism. A form that uses the extractor
+must have an `authentication_token` field and implement `CsrfProtected`.
+
+Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
+verify the form token for every state-changing request, including administrative
+actions.
