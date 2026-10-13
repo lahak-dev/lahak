@@ -61,6 +61,33 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn invalid_htmx_login_redisplays_form_with_errors(ctx: &mut TestContext) {
+    let client = get_client(true, None);
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+    let user = FakeUser::fake();
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("username", user.username);
+    form.insert("password", user.password);
+
+    let resp = client
+        .post(ctx.url(LOGIN_URL))
+        .header("HX-Request", "true")
+        .form(&form)
+        .send()
+        .await
+        .expect("Failed to execute request");
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("<form"));
+    assert!(body.contains("alert-error"));
+    assert!(body.contains("username"));
+    assert!(body.contains("password"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn login_page_success(ctx: &mut TestContext) {
     let user = create_fake_user(ctx, false, false, None).await;
     let client = get_client(true, Some(Policy::none()));

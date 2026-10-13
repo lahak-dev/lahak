@@ -10,15 +10,7 @@
 <div class="grid">
   <div></div> <!-- for centering the form -->
   <div>
-  {% block login_form ~%}
-    <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
-      <h1>{{ meta.fluent("login") }}</h1>
-      {% for widget in form.get_widgets() -%}
-      {{widget.render(&meta)|safe}}
-      {%- endfor %}
-      <input type="submit" value="{{meta.fluent("login") }}">
-    </form>
-  {%- endblock %}
+  {% include "auth/login_form.html" %}
   </div>
   <div></div>
 </div>
