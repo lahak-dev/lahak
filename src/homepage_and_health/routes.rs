@@ -2,7 +2,7 @@ use askama::Template;
 use lahak_derive::TemplateResponse;
 
 use crate::core::extractors::TemplateMeta;
-use crate::fluent_args;
+use crate::i18n_args;
 
 #[derive(Template, TemplateResponse)]
 #[template(path = "index.html")]

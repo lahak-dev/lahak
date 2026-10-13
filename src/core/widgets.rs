@@ -4,6 +4,7 @@ use askama::Template;
 use validator::ValidationError;
 
 use super::extractors::TemplateMeta;
+use crate::i18n_args;
 
 #[derive(Default, Debug, Clone)]
 pub enum InputType {

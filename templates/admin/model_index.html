@@ -1,10 +1,13 @@
 {% extends "admin/admin_base.html" %}
+{% import "i18n.html" as i18n %}
 
 {% block toolbox %}
     {% if can_add %}
-    {% let verbos_name = meta.fluent(admin_meta.verbose_name) %}
+    {% let verbos_name -%}
+    {{- i18n::t(admin_meta.verbose_name) -}}
+    {%- endlet %}
     <ul>
-        <li><a href="new" role="button">{{meta.fluent_with_args("add-model", fluent_args!("model_name" => verbos_name))}}</a></li>
+        <li><a href="new" role="button">{{ i18n::t("add-model", i18n_args!("model_name" => verbos_name)) }}</a></li>
     </ul>
     {% endif %}
 {% endblock %}

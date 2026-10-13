@@ -1,7 +1,8 @@
+{% import "i18n.html" as i18n %}
 <form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
-  <h1>{{ meta.fluent("login") }}</h1>
+  <h1>{{ i18n::t("login") }}</h1>
   {% for widget in form.get_widgets() -%}
   {{widget.render(&meta)|safe}}
   {%- endfor %}
-  <input type="submit" value="{{meta.fluent("login") }}">
+  <input type="submit" value="{{ i18n::t("login") }}">
 </form>

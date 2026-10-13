@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "i18n.html" as i18n %}
 {% block title %}
       {%- for crumb in breadcrumbs.iter().rev() -%}
       {{crumb.1}}{% if !loop.last %} :: {% endif %}
@@ -17,4 +18,3 @@
       {% block toolbox %}{% endblock %}
     </nav>
 {% endblock %}
-

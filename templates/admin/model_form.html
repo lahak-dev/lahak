@@ -1,4 +1,5 @@
 {% extends "admin/admin_base.html" %}
+{% import "i18n.html" as i18n %}
 {% block content %}
 {{ super() }}
 <div class="admin-form">
@@ -11,16 +12,16 @@
 
         <div class="grid">
             <button type="submit">
-                {% if is_edit %}{{meta.fluent("save")}}{% else %}{{ action_desc }}{% endif %}
+                {% if is_edit %}{{ i18n::t("save") }}{% else %}{{ action_desc }}{% endif %}
             </button>
-            <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ meta.fluent("cancel") }}</a></p>
+            <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ i18n::t("cancel") }}</a></p>
             {% for action in actions %}
-            <p><a role="button" class="secondary" href="{{action.url}}">{{ meta.fluent(action.label) }}</a></p>
+            <p><a role="button" class="secondary" href="{{action.url}}">{{ i18n::t(action.label) }}</a></p>
             {% endfor %}
         </div>
     </form>
     {% else %}
-    <p>{{ meta.fluent("no-form-available") }}</p>
+    <p>{{ i18n::t("no-form-available") }}</p>
     {% endif %}
 </div>
 {% endblock %}

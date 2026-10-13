@@ -15,7 +15,7 @@ use crate::core::extractors::TemplateMeta;
 use crate::core::forms::LahakForm;
 use crate::core::messages::{add_message, MessageLevel};
 use crate::core::state::AppState;
-use crate::fluent_args;
+use crate::i18n_args;
 
 use super::access::AdminAccessPerm;
 use super::extractors::{AdminAddAccess, AdminChangeAccess, AdminListAccess};
@@ -112,9 +112,9 @@ fn render_form<M: AdminModule, F: AdminForm>(
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
-        meta.fluent_with_args("edit-model", fluent_args!("model_name" => model_name))
+        meta.fluent_with_args("edit-model", i18n_args!("model_name" => model_name))
     } else {
-        meta.fluent_with_args("add-model", fluent_args!("model_name" => model_name))
+        meta.fluent_with_args("add-model", i18n_args!("model_name" => model_name))
     };
     let admin_url = &state.settings.application.admin_url;
     let breadcrumbs = vec![
@@ -158,7 +158,7 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
     }
     match form.submit(state, item_id).await {
         Ok(desc) => {
-            let args = fluent_args!("model_name" => verbose_name, "item" => desc);
+            let args = i18n_args!("model_name" => verbose_name, "item" => desc);
             let message = if is_edit {
                 meta.fluent_with_args("model-updated", args)
             } else {

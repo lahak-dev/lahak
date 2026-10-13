@@ -21,7 +21,7 @@ use crate::core::extractors::TemplateMeta;
 use crate::core::forms::LahakForm;
 use crate::core::messages::{add_message, MessageLevel};
 use crate::core::state::AppState;
-use crate::fluent_args;
+use crate::i18n_args;
 use tower_sessions::Session;
 
 use super::forms::AdminUserPasswordForm;

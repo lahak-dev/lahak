@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title%}{{ meta.fluent("login")}}{% endblock %}
+{% import "i18n.html" as i18n %}
+{% block title%}{{ i18n::t("login")}}{% endblock %}
 
 {% block user_panel %}{% endblock %}
 
 {% block content %}
 {% if meta.is_authenticated() %}
-  <div class="alert alert-warning" role="alert">{{ meta.fluent("already-logged-in")}}</div>
+  <div class="alert alert-warning" role="alert">{{ i18n::t("already-logged-in")}}</div>
 {% else %}
 <div class="grid">
   <div></div> <!-- for centering the form -->

@@ -238,7 +238,7 @@ impl TemplateMeta {
     ///
     /// In an Askama template:
     /// ```html
-    /// <p>{{meta.fluent_with_args("hello-user", fluent_args!("name" => "Alice"))}}</p>
+    /// <p>{{meta.fluent_with_args("hello-user", i18n_args!("name" => "Alice"))}}</p>
     /// ```
     ///
     /// Or with validator error params using `to_fluent_args`:
@@ -249,6 +249,15 @@ impl TemplateMeta {
         &self,
         text_id: &str,
         args: HashMap<std::borrow::Cow<'static, str>, FluentValue>,
+    ) -> String {
+        self.fluent_with_args_ref(text_id, &args)
+    }
+
+    /// Looks up a localized string using a borrowed interpolation argument map.
+    pub fn fluent_with_args_ref(
+        &self,
+        text_id: &str,
+        args: &HashMap<std::borrow::Cow<'static, str>, FluentValue>,
     ) -> String {
         if self.parsed_lang.is_err() {
             return text_id.to_owned();

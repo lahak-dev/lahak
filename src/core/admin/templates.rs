@@ -1,4 +1,4 @@
-use crate::fluent_args;
+use crate::i18n_args;
 use std::collections::HashMap;
 
 use askama::{DynTemplate, Template};

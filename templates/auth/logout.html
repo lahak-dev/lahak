@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% block title%}{{ meta.fluent("logged-out")}}{% endblock %}
+{% import "i18n.html" as i18n %}
+{% block title%}{{ i18n::t("logged-out")}}{% endblock %}
 
 {% block user_panel %}{% endblock %}
 
 {% block content %}
-  <div class="alert alert-success" role="alert">{{ meta.fluent("logged-out")}}</div>
+  <div class="alert alert-success" role="alert">{{ i18n::t("logged-out")}}</div>
 {% endblock %}

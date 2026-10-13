@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% block title%}{{ meta.fluent("admin")}}{% endblock %}
+{% import "i18n.html" as i18n %}
+{% block title%}{{ i18n::t("admin")}}{% endblock %}
 
 {% block content %}
 <nav aria-label="Breadcrumb" class="breadcrumb">
   <ul>
-    <li><a href="{{admin_url}}" aria-current="page">{{ meta.fluent("admin") }}</a></li>
+    <li><a href="{{admin_url}}" aria-current="page">{{ i18n::t("admin") }}</a></li>
   </ul>
 </nav>
 {% for (group_title, admin_models) in grouped_admins %}
 <details open>
-  <summary role="button">{{ meta.fluent(group_title) }}</summary>
+  <summary role="button">{{ i18n::t(group_title) }}</summary>
   {% for admin_model in admin_models %}
-  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ meta.fluent(admin_model.verbose_name_plural) }}</a></p>
+  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ i18n::t(admin_model.verbose_name_plural) }}</a></p>
   {% endfor %}
 </details>
 {% endfor %}
