@@ -340,7 +340,7 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
-        let configured_language = &app_state.settings.application.language;
+        let configured_language = &app_state.settings.i18n.language;
         let lang = language_from_request(
             &parts.headers,
             configured_language,
@@ -360,7 +360,7 @@ where
         let direction = language_direction(
             &lang,
             configured_language,
-            &app_state.settings.application.direction,
+            &app_state.settings.i18n.direction,
         );
 
         Ok(Self {

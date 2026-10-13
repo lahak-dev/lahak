@@ -26,12 +26,12 @@ async fn template_meta_extractor_default_settings_works(ctx: &mut TestContext) {
     let title: String = title_tag.text().collect();
 
     assert_eq!(
-        Some(app_settings.language.as_str()),
+        Some(ctx.settings.i18n.language.as_str()),
         html_tag.value().attr("lang")
     );
 
     assert_eq!(
-        Some(app_settings.direction.as_str()),
+        Some(ctx.settings.i18n.direction.as_str()),
         html_tag.value().attr("dir")
     );
 
@@ -47,8 +47,8 @@ async fn template_meta_extractor_custom_settings_works() {
     let direction = "rtl";
     let site_name = "Dummy";
 
-    settings.application.language = lang.to_string();
-    settings.application.direction = direction.to_string();
+    settings.i18n.language = lang.to_string();
+    settings.i18n.direction = direction.to_string();
     settings.application.site_name = site_name.to_string();
 
     let db_pool = configure_database(&settings.database).await;

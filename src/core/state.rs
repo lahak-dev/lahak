@@ -18,7 +18,7 @@ impl AppState {
     pub fn supported_languages(settings: &Settings) -> Arc<Vec<(String, LanguageIdentifier)>> {
         Arc::new(
             settings
-                .application
+                .i18n
                 .supported_languages
                 .iter()
                 .filter_map(|language| {

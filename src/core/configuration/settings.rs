@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub struct Settings {
     pub application: ApplicationSettings,
     pub database: DatabaseSettings,
+    pub i18n: I18nSettings,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -14,9 +15,6 @@ pub struct ApplicationSettings {
     pub port: u16,
     pub host: String,
     pub base_url: String,
-    pub language: String,
-    pub supported_languages: Vec<String>,
-    pub direction: String,
     pub site_name: String,
     pub debug: bool,
     pub production: bool,
@@ -29,16 +27,31 @@ impl Default for ApplicationSettings {
             port: defaults::DEFAULT_PORT,
             host: defaults::DEFAULT_HOST.to_string(),
             base_url: defaults::DEFAULT_BASE_URL.to_string(),
+            site_name: defaults::DEFAULT_SITE_NAME.to_string(),
+            debug: defaults::DEFAULT_DEBUG,
+            production: defaults::DEFAULT_PRODUCTION,
+            admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(default)]
+pub struct I18nSettings {
+    pub language: String,
+    pub supported_languages: Vec<String>,
+    pub direction: String,
+}
+
+impl Default for I18nSettings {
+    fn default() -> Self {
+        Self {
             language: defaults::DEFAULT_LANGUAGE.to_string(),
             supported_languages: defaults::DEFAULT_SUPPORTED_LANGUAGES
                 .iter()
                 .map(|language| (*language).to_string())
                 .collect(),
             direction: defaults::DEFAULT_DIRECTION.to_string(),
-            site_name: defaults::DEFAULT_SITE_NAME.to_string(),
-            debug: defaults::DEFAULT_DEBUG,
-            production: defaults::DEFAULT_PRODUCTION,
-            admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
         }
     }
 }
