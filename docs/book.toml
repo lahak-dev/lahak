@@ -1,0 +1,8 @@
+[book]
+title = "Lahak Documentation"
+authors = ["Lahak contributors"]
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://github.com/meirkriheli/lahak"
