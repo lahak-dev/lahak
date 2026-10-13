@@ -19,6 +19,8 @@ pub enum InputType {
     Hidden,
     Image,
     File,
+    SelectMultiple,
+    CheckboxMultiple,
     /// Just to hold global form errors
     Global,
 }
@@ -37,6 +39,8 @@ impl From<&str> for InputType {
             "hidden" => InputType::Hidden,
             "image" => InputType::Image,
             "file" => InputType::File,
+            "select-multiple" => InputType::SelectMultiple,
+            "checkbox-multiple" => InputType::CheckboxMultiple,
             _ => InputType::Text,
         }
     }
@@ -56,6 +60,8 @@ impl Display for InputType {
             InputType::Image => "image",
             InputType::File => "file",
             InputType::Global => "__global__",
+            InputType::SelectMultiple => "select-multiple",
+            InputType::CheckboxMultiple => "checkbox-multiple",
         };
         write!(f, "{val}")
     }
@@ -73,6 +79,8 @@ pub struct Widget<'a> {
     pub readonly: bool,
     pub required: bool,
     pub errors: Option<&'a Vec<ValidationError>>,
+    pub options: Vec<(String, String)>,
+    pub selected_values: Vec<String>,
 }
 
 impl Widget<'_> {
@@ -93,6 +101,8 @@ impl Widget<'_> {
             InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
             InputType::Hidden => HiddenTemplate { widget: self }.render().unwrap(),
             InputType::Checkbox => CheckboxTemplate { widget: self, meta }.render().unwrap(),
+            InputType::SelectMultiple => SelectMultipleTemplate { widget: self, meta }.render().unwrap(),
+            InputType::CheckboxMultiple => CheckboxMultipleTemplate { widget: self, meta }.render().unwrap(),
             _ => InputTemplate { widget: self, meta }.render().unwrap(),
         }
     }
@@ -121,6 +131,20 @@ struct InputTemplate<'a> {
 #[derive(Template)]
 #[template(path = "form/_checkbox.html")]
 struct CheckboxTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_select_multiple.html")]
+struct SelectMultipleTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox_multiple.html")]
+struct CheckboxMultipleTemplate<'a> {
     widget: &'a Widget<'a>,
     meta: &'a TemplateMeta,
 }

@@ -74,8 +74,10 @@ impl AdminModule for UserAdmin {
         Ok(rows)
     }
 
-    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
-        Ok(Some(AdminUserFormNew::default()))
+    async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        let mut form = AdminUserFormNew::default();
+        form.group_options = group_options(state).await?;
+        Ok(Some(form))
     }
 
     async fn get_edit_form(
@@ -88,7 +90,21 @@ impl AdminModule for UserAdmin {
         .bind(uuid::Uuid::from_str(id)?)
         .fetch_one(&state.db_pool)
         .await?;
-        let form: AdminUserFormEdit = serde_json::from_value(serde_json::to_value(user)?)?;
+        let mut form = AdminUserFormEdit {
+            username: user.username,
+            email: user.email,
+            is_admin: user.is_admin,
+            is_superuser: user.is_superuser,
+            is_active: user.is_active,
+            ..AdminUserFormEdit::default()
+        };
+        form.group_options = group_options(state).await?;
+        form.groups = sqlx::query_scalar(
+            "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
+        )
+        .bind(user.id)
+        .fetch_all(&state.db_pool)
+        .await?;
         Ok(Some(form))
     }
 
@@ -298,7 +314,13 @@ impl AdminForm for AdminUserFormNew {
         )
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
+        set_user_groups(state, user.id, &self.groups).await?;
         Ok(user.username)
+    }
+
+    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
+        self.group_options = group_options(state).await?;
+        Ok(())
     }
 }
 
@@ -318,8 +340,47 @@ impl AdminForm for AdminUserFormEdit {
         )
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
+        set_user_groups(state, user.id, &self.groups).await?;
         Ok(user.username)
     }
+
+    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
+        self.group_options = group_options(state).await?;
+        Ok(())
+    }
+}
+
+async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
+    Ok(sqlx::query_as::<_, (String, String)>(
+        "SELECT id::text, name FROM groups ORDER BY name",
+    )
+    .fetch_all(&state.db_pool)
+    .await?)
+}
+
+async fn set_user_groups(
+    state: &AppState,
+    user_id: uuid::Uuid,
+    groups: &[String],
+) -> Result<(), AdminError> {
+    let group_ids = groups
+        .iter()
+        .map(|id| uuid::Uuid::from_str(id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut tx = state.db_pool.begin().await?;
+    sqlx::query("DELETE FROM users_groups WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    for group_id in group_ids {
+        sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+            .bind(user_id)
+            .bind(group_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 #[async_trait::async_trait]

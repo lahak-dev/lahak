@@ -86,6 +86,8 @@ impl AdminFormAction {
 #[async_trait::async_trait]
 pub trait AdminForm: LahakForm {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
+
+    async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> { Ok(()) }
 }
 
 #[derive(Default, serde::Deserialize, validator::Validate)]

@@ -198,6 +198,8 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     if !form.is_valid() {
+        let mut form = form;
+        if let Err(e) = form.prepare(state).await { return e.into_response(); }
         return render_form::<M, F>(
             state,
             meta,
