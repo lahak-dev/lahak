@@ -1,5 +1,6 @@
 {% extends "admin/admin_base.html" %}
 {% import "i18n.html" as i18n %}
+{% import "csrf.html" as csrf %}
 {% block content %}
 {{ super() }}
 <div class="admin-form">
@@ -7,7 +8,7 @@
 
     {% if let Some(form) = form %}
     <form method="post">
-        <input type="hidden" name="authentication_token" value="{{ authentication_token }}">
+        {{ csrf::render(authentication_token) }}
         {% for widget in form.get_widgets() %} {{ widget.render(&meta)|safe }}
         {% endfor %}
 

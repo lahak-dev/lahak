@@ -30,15 +30,24 @@ pub async fn edit_page(token: CsrfToken) -> impl IntoResponse {
 }
 ```
 
-The template must submit the value as a hidden field:
+The template must submit the value as a hidden field. Lahak provides a small
+Askama macro in `templates/csrf.html` so templates do not need to repeat the
+markup:
 
 ```html
+{% import "csrf.html" as csrf %}
+
 <form method="post">
-  <input type="hidden" name="authentication_token"
-         value="{{ authentication_token }}">
+  {{ csrf::render(authentication_token) }}
   <!-- other fields -->
   <button type="submit">Save</button>
 </form>
+```
+
+The macro expands to:
+
+```html
+<input type="hidden" name="authentication_token" value="...">
 ```
 
 ## Protecting a POST handler
@@ -81,6 +90,8 @@ rejection behavior.
 The login form, admin create/edit forms, admin delete confirmation, and admin
 password-change form all use this mechanism. A form that uses the extractor
 must have an `authentication_token` field and implement `CsrfProtected`.
+The login form renders its token with the same `csrf::render` macro rather than
+rendering the token as a generated widget.
 
 Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
 verify the form token for every state-changing request, including administrative

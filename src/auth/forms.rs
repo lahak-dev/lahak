@@ -120,7 +120,7 @@ impl NewUserForm {
 // Form used for login
 #[derive(LahakForm, Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
-    #[widget(input_type = "hidden")]
+    #[widget(skip)]
     pub authentication_token: String,
     #[widget(required = true)]
     pub username: String,
