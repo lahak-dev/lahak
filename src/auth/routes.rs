@@ -1,6 +1,6 @@
 use askama::Template;
 use axum::response::{IntoResponse, Redirect};
-use axum::{http::StatusCode, Form};
+use axum::http::StatusCode;
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
 use lahak_derive::TemplateResponse;
@@ -8,6 +8,7 @@ use tracing::instrument;
 use validator::ValidationError;
 
 use crate::core::extractors::TemplateMeta;
+use crate::core::extractors::CsrfProtectedForm;
 use crate::core::forms::LahakForm;
 use crate::i18n_args;
 
@@ -53,14 +54,9 @@ pub async fn login(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
 pub async fn do_login(
     meta: TemplateMeta,
     mut auth_session: AuthSession,
-    token: CsrfToken,
     HxRequest(hx_request): HxRequest,
-    Form(mut creds): Form<LoginForm>,
+    CsrfProtectedForm(mut creds): CsrfProtectedForm<LoginForm>,
 ) -> impl IntoResponse {
-    // CSRF token verification
-    if token.verify(&creds.authentication_token).is_err() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     // Authenticate
     let auth_res = auth_session.authenticate(creds.clone()).await;
     if auth_res.is_err() {

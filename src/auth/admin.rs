@@ -7,7 +7,6 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     routing::get,
-    Form,
 };
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
@@ -17,8 +16,8 @@ use crate::auth::models::User;
 use crate::core::admin::errors::AdminError;
 use crate::core::admin::extractors::AdminChangeAccess;
 use crate::core::admin::module::{AdminForm, AdminFormAction, AdminMeta, AdminModule};
-use crate::core::extractors::TemplateMeta;
-use crate::core::forms::LahakForm;
+use crate::core::extractors::{CsrfProtectedForm, TemplateMeta};
+use crate::core::forms::{CsrfProtected, LahakForm};
 use crate::core::messages::{add_message, MessageLevel};
 use crate::core::state::AppState;
 use crate::i18n_args;
@@ -200,25 +199,22 @@ async fn do_change_password(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
-    token: axum_csrf::CsrfToken,
-    Form(mut form): Form<AdminUserPasswordForm>,
+    CsrfProtectedForm(mut form): CsrfProtectedForm<AdminUserPasswordForm>,
 ) -> Response {
-    if token.verify(&form.authentication_token).is_err() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
         Err(response) => return response,
     };
     if !form.is_valid() {
+        let authentication_token = form.authentication_token().to_owned();
         let template = ChangePasswordTemplate {
             breadcrumbs: password_breadcrumbs(&meta, &state, &item_id),
             meta,
             form,
             user,
-            authentication_token: token.authenticity_token().unwrap(),
+            authentication_token,
         };
-        return (token, template).into_response();
+        return template.into_response();
     }
 
     let user_id = match uuid::Uuid::from_str(&item_id) {
@@ -313,9 +309,6 @@ impl AdminModule for GroupAdmin {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormNew {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
     async fn submit(&self, state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
         let user = User::create(
             &state.db_pool,
@@ -340,9 +333,6 @@ impl AdminForm for AdminUserFormNew {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormEdit {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let id = id.ok_or_else(|| AdminError::FormError("Missing id for edit".into()))?;
         let user_id = uuid::Uuid::from_str(id)?;
@@ -402,9 +392,6 @@ async fn set_user_groups(
 
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let name = self.name.trim();
         if let Some(id) = id {

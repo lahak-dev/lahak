@@ -3,17 +3,44 @@ use std::collections::HashMap;
 use crate::auth::{backend::AuthSession, models::User};
 use crate::core::messages::{get_messages, Message};
 
+use super::forms::CsrfProtected;
 use super::i18n::LOCALES;
 use super::state::AppState;
 
-use axum::extract::{FromRef, FromRequestParts};
+use axum::extract::{Form, FromRef, FromRequest, FromRequestParts, Request};
 use axum::http::{header, request::Parts, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::{Extension, RequestPartsExt};
+use axum_csrf::CsrfToken;
 use fluent::FluentValue;
 use fluent_templates::Loader;
 use serde_json::Value as JsonValue;
 use tower_sessions::Session;
 use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
+
+pub struct CsrfProtectedForm<T>(pub T);
+
+impl<S, T> FromRequest<S> for CsrfProtectedForm<T>
+where
+    S: Send + Sync,
+    T: CsrfProtected + serde::de::DeserializeOwned + Send + 'static,
+{
+    type Rejection = Response;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let (mut parts, body) = req.into_parts();
+        let token = CsrfToken::from_request_parts(&mut parts, state)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())?;
+        let Form(form) = Form::<T>::from_request(Request::from_parts(parts, body), state)
+            .await
+            .map_err(|rejection| rejection.into_response())?;
+        token
+            .verify(form.authentication_token())
+            .map_err(|_| StatusCode::FORBIDDEN.into_response())?;
+        Ok(Self(form))
+    }
+}
 
 /// Metadata for template rendering, including localization and user information.
 ///

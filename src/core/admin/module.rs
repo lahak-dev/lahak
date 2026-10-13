@@ -4,7 +4,12 @@ use axum::Router;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::core::{extractors::TemplateMeta, forms::LahakForm, state::AppState, widgets::Widget};
+use crate::core::{
+    extractors::TemplateMeta,
+    forms::{CsrfProtected, LahakForm},
+    state::AppState,
+    widgets::Widget,
+};
 
 use super::errors::AdminError;
 use super::routes::{
@@ -84,9 +89,7 @@ impl AdminFormAction {
 
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
-pub trait AdminForm: LahakForm {
-    fn authentication_token(&self) -> &str;
-
+pub trait AdminForm: LahakForm + CsrfProtected {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
 
     async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> {
@@ -118,12 +121,14 @@ impl LahakForm for NoAdminForm {
     }
 }
 
-#[async_trait::async_trait]
-impl AdminForm for NoAdminForm {
+impl CsrfProtected for NoAdminForm {
     fn authentication_token(&self) -> &str {
         ""
     }
+}
 
+#[async_trait::async_trait]
+impl AdminForm for NoAdminForm {
     async fn submit(&self, _state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
         Err(AdminError::Message(
             "No form handler for this module".into(),

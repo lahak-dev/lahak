@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::extract::{Extension, Form, Path, Request, State};
+use axum::extract::{Extension, Path, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum_csrf::CsrfToken;
@@ -14,8 +14,9 @@ use crate::core::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
     AdminModelIndexTemplate,
 };
+use crate::core::extractors::CsrfProtectedForm;
 use crate::core::extractors::TemplateMeta;
-use crate::core::forms::LahakForm;
+use crate::core::forms::{CsrfForm, LahakForm};
 use crate::core::messages::{add_message, MessageLevel};
 use crate::core::state::AppState;
 use crate::i18n_args;
@@ -219,7 +220,6 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
     item_id: Option<&str>,
     is_edit: bool,
     mut form: F,
-    token: &CsrfToken,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     if !form.is_valid() {
@@ -227,6 +227,7 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
         if let Err(e) = form.prepare(state).await {
             return e.into_response();
         }
+        let authentication_token = form.authentication_token().to_owned();
         return render_form::<M, F>(
             state,
             meta,
@@ -234,7 +235,7 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
             is_edit,
             item_id.map(str::to_owned),
             false,
-            token.authenticity_token().unwrap(),
+            authentication_token,
         )
         .into_response();
     }
@@ -264,12 +265,8 @@ pub async fn admin_item_delete<M: AdminModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
-    token: CsrfToken,
-    Form(form): Form<crate::core::forms::CsrfForm>,
+    CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
-    if token.verify(&form.authentication_token).is_err() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
     if !M::supports_delete() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -300,13 +297,9 @@ pub async fn admin_item_add_post<M: AdminModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
-    token: CsrfToken,
-    Form(form): Form<M::AddForm>,
+    CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
 ) -> Response {
-    if token.verify(form.authentication_token()).is_err() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form, &token).await
+    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form).await
 }
 
 pub async fn admin_item_edit_post<M: AdminModule>(
@@ -315,12 +308,7 @@ pub async fn admin_item_edit_post<M: AdminModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
-    token: CsrfToken,
-    Form(form): Form<M::EditForm>,
+    CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
 ) -> Response {
-    if token.verify(form.authentication_token()).is_err() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    submit_admin_form::<M, M::EditForm>(&state, meta, &session, Some(&item_id), true, form, &token)
-        .await
+    submit_admin_form::<M, M::EditForm>(&state, meta, &session, Some(&item_id), true, form).await
 }

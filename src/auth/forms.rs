@@ -3,8 +3,8 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use validator::Validate;
 
-use crate::core::forms::FormErrors;
 use crate::core::forms::LahakForm as LahakFormTrait;
+use crate::core::forms::{CsrfProtected, FormErrors};
 use crate::core::widgets::{InputType, Widget};
 
 fn deserialize_form_fields<'de, D>(
@@ -270,6 +270,24 @@ macro_rules! impl_user_form {
 impl_user_form!(AdminUserFormNew);
 impl_user_form!(AdminUserFormEdit);
 
+impl CsrfProtected for AdminUserFormNew {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
+impl CsrfProtected for LoginForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
+impl CsrfProtected for AdminUserFormEdit {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
 /// Admin form for changing an existing user's password.
 #[derive(LahakForm, Deserialize, Default, Debug, Validate)]
 #[serde(default)]
@@ -296,6 +314,18 @@ pub struct AdminGroupForm {
     #[widget(skip)]
     #[serde(skip)]
     pub errors: Option<FormErrors>,
+}
+
+impl CsrfProtected for AdminUserPasswordForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
+impl CsrfProtected for AdminGroupForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
 }
 
 #[cfg(test)]

@@ -14,6 +14,16 @@ pub struct CsrfForm {
     pub authentication_token: String,
 }
 
+pub trait CsrfProtected {
+    fn authentication_token(&self) -> &str;
+}
+
+impl CsrfProtected for CsrfForm {
+    fn authentication_token(&self) -> &str {
+        &self.authentication_token
+    }
+}
+
 pub trait LahakForm: Validate + Send + Any {
     fn get_widgets(&self) -> Vec<Widget<'_>>;
     fn add_error_to_field(&mut self, field: &str, error: &ValidationError) -> Result<(), String>;
