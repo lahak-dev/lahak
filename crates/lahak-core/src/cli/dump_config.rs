@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use lahak_core::configuration::settings::Settings;
+use crate::configuration::settings::Settings;
 
 /// Runs the `dump-config` cli command
 pub fn dump_config(configuration: &Settings, format: &super::args::Format) {
@@ -8,9 +8,9 @@ pub fn dump_config(configuration: &Settings, format: &super::args::Format) {
     let mut config_for_display = configuration.clone();
     config_for_display.database.password = String::from("********");
     let formatted = match format {
-        crate::cli::args::Format::Toml => toml::to_string_pretty(&config_for_display)
+        super::args::Format::Toml => toml::to_string_pretty(&config_for_display)
             .expect("Could not serialize configutation to toml"),
-        crate::cli::args::Format::Yaml => serde_yaml::to_string(&config_for_display)
+        super::args::Format::Yaml => serde_yaml::to_string(&config_for_display)
             .expect("Could not serialize configutation to yaml"),
     };
     stdout

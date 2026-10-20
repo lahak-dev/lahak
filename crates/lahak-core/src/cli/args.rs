@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Arg, ArgMatches, Command, ValueEnum};
 
-use lahak_core::app::AppRegistration;
+use crate::app::AppRegistration;
 
 #[derive(Debug, Clone)]
 pub struct Args {
@@ -41,7 +41,7 @@ impl Args {
             .subcommand(Command::new("show-migrations").about("Show the migrations"));
 
         // Add commands from registered apps
-        for app_cmd in lahak_core::app::get_cli_commands(registrations) {
+        for app_cmd in crate::app::get_cli_commands(registrations) {
             cmd = cmd.subcommand(app_cmd);
         }
 

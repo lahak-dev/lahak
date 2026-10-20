@@ -129,7 +129,7 @@ cargo run -- create-user --username john --email john@example.com
 
 ### Core Commands
 
-Core commands (defined in `src/cli/args.rs`) include:
+Core commands (defined in `lahak-core/src/cli/args.rs`) include:
 - `run-server`: Start the HTTP server
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
@@ -158,7 +158,7 @@ main.rs
   ├─→ Call each app's register function
   │     ├─→ auth::register → provides create-user command
   │     ├─→ homepage_and_health::register → no commands
-  │     └─→ admin::register → no commands
+   │     └─→ lahak-auth-admin::register → no commands
   │
   ├─→ Build CLI dynamically
   │     ├─→ Core commands (run-server, migrate, etc.)
@@ -178,7 +178,7 @@ main.rs
 Commands can access the database through the `Settings`:
 
 ```rust
-use crate::core::db::{get_db_conn, ConnOpts::WithDB};
+use lahak_core::db::{get_db_conn, ConnOpts::WithDB};
 
 async fn handle_command(&self, command_name: &str, matches: &ArgMatches, settings: &Settings) {
     let conn = get_db_conn(&settings.database, WithDB).await;
@@ -195,7 +195,6 @@ pub fn get_auth_commands() -> Vec<Command> {
     vec![
         Command::new("create-user").about("Create a new user")...,
         Command::new("delete-user").about("Delete a user")...,
-        Command::new("list-users").about("List all users")...,
     ]
 }
 ```
@@ -221,13 +220,13 @@ let user = User::create_from_form(&state.db_pool, &form).await?;
 
 ## Migration Guide
 
-If you have existing CLI commands in the core `src/cli/` directory that should belong to an app:
+If you have existing CLI commands in the core `lahak-core/src/cli/` directory that should belong to an app:
 
 1. Create a `cli.rs` module in the app's directory
 2. Move the command implementation to the new module
 3. Implement `CliCommandHandler` for the app
 4. Add `get_cli_commands()` and `get_cli_handler()` to the app's `App` impl
-5. Remove the old command from `src/cli/args.rs` Commands enum
+5. Remove the old command from `lahak-core/src/cli/args.rs`
 6. Remove any imports in `src/main.rs`
 
 The `create-user` command migration is a good reference example.

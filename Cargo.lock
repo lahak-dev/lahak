@@ -2419,6 +2419,8 @@ dependencies = [
  "tokio",
  "toml",
  "tower-sessions",
+ "tower-sessions-core",
+ "tower-sessions-sqlx-store",
  "tracing",
  "tracing-log",
  "tracing-subscriber",
