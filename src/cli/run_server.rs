@@ -2,7 +2,7 @@ use tokio::{net::TcpListener, signal, task::AbortHandle};
 use tower_sessions_core::ExpiredDeletion;
 use tower_sessions_sqlx_store::PostgresStore;
 
-use crate::core::configuration::Settings;
+use lahak_core::configuration::Settings;
 
 /// Runs the `dump-config` cli command
 pub async fn run_server(

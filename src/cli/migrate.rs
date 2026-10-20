@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 
-use crate::core::configuration::Settings;
-use crate::core::db::{get_db_conn, ConnOpts::WithDB, MIGRATOR};
+use lahak_core::configuration::Settings;
+use lahak_core::db::{get_db_conn, ConnOpts::WithDB, MIGRATOR};
 use sqlx::migrate::{Migrate, Migration, MigrationType};
 
 /// Runs the migrations

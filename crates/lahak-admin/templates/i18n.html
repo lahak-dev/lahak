@@ -1,0 +1,3 @@
+{% macro t(id, args = i18n_args!()) %}
+  {{ meta.fluent_with_args_ref(id, args) }}
+{% endmacro %}

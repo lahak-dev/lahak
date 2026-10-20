@@ -1,8 +1,8 @@
 use askama::Template;
 use lahak_derive::TemplateResponse;
 
-use crate::core::extractors::TemplateMeta;
-use crate::i18n_args;
+use lahak_core::extractors::TemplateMeta;
+use lahak_core::i18n_args;
 
 #[derive(Template, TemplateResponse)]
 #[template(path = "index.html")]

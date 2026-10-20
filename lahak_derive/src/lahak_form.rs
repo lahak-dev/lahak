@@ -48,9 +48,9 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                  Add this line to your struct:\n\n\
                      #[widget(skip)]\n\
                      #[serde(skip)]\n\
-                     pub errors: Option<crate::core::forms::FormErrors>,\n\n\
+                     pub errors: Option<lahak_core::forms::FormErrors>,\n\n\
                  Don't forget to add FormErrors to your imports:\n\n\
-                     use crate::core::forms::FormErrors;\n\n\
+                     use lahak_core::forms::FormErrors;\n\n\
                  Full example:\n\
                      #[derive(LahakForm, Default)]\n\
                      struct MyForm {\n\
@@ -58,7 +58,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                          username: String,\n\
                          #[widget(skip)]\n\
                          #[serde(skip)]\n\
-                         pub errors: Option<crate::core::forms::FormErrors>,\n\
+                         pub errors: Option<lahak_core::forms::FormErrors>,\n\
                      }"
             );
         }
@@ -89,14 +89,14 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped);
 
     let expanded = quote! {
-        impl crate::core::forms::LahakForm for #struct_name {
-            fn get_widgets(&self) -> Vec<crate::core::widgets::Widget<'_>> {
+        impl lahak_core::forms::LahakForm for #struct_name {
+            fn get_widgets(&self) -> Vec<lahak_core::widgets::Widget<'_>> {
                 vec![
-                    crate::core::widgets::Widget {
-                        input_type: crate::core::widgets::InputType::Global,
+                    lahak_core::widgets::Widget {
+                        input_type: lahak_core::widgets::InputType::Global,
                         name: "__global__".to_string(),
                         errors: self.errors.as_ref().and_then(|e| e.get("__global__")),
-                        ..crate::core::widgets::Widget::default()
+                        ..lahak_core::widgets::Widget::default()
                     },
                     #(#widgets)*
                 ]
@@ -115,12 +115,12 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                     errors.insert(field.to_string(), vec![]);
                 }
 
-                let converted_error = crate::core::forms::convert_error_to_fluent(error);
+                let converted_error = lahak_core::forms::convert_error_to_fluent(error);
                 errors.get_mut(field).unwrap().push(converted_error);
                 Ok(())
             }
 
-            fn get_errors(&self) -> Option<&crate::core::forms::FormErrors> {
+            fn get_errors(&self) -> Option<&lahak_core::forms::FormErrors> {
                 self.errors.as_ref()
             }
 
@@ -160,7 +160,7 @@ fn map_fields_to_widgets(
 
             let required = attrs.required.unwrap_or_default();
             quote! {
-                crate::core::widgets::Widget {
+                lahak_core::widgets::Widget {
                     id: format!("id_{}", #field_name),
                     name: #field_name.to_string(),
                     input_type: #input_type.into(),
@@ -168,7 +168,7 @@ fn map_fields_to_widgets(
                     required: #required,
                     value: self.#ident.clone().to_string(),
                     errors: self.errors.as_ref().and_then(|e| e.get(#field_name)),
-                    ..crate::core::widgets::Widget::default()
+                    ..lahak_core::widgets::Widget::default()
                 },
             }
         })

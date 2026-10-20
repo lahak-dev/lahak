@@ -1,0 +1,105 @@
+use askama::Template;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Redirect};
+use axum_csrf::CsrfToken;
+use axum_htmx::{HxRedirect, HxRequest};
+use lahak_derive::TemplateResponse;
+use tracing::instrument;
+use validator::ValidationError;
+
+use lahak_core::extractors::CsrfProtectedForm;
+use lahak_core::extractors::TemplateMeta;
+use lahak_core::forms::LahakForm;
+use lahak_core::i18n_args;
+
+use super::{backend::AuthSession, forms::LoginForm};
+
+/// Login page template
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/login.html", whitespace = "minimize")]
+struct LoginTemplate {
+    meta: TemplateMeta,
+    form: LoginForm,
+}
+
+/// Partial template for the login form, included by LoginTemplate
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/login_form.html")]
+#[allow(dead_code)]
+struct LoginFormTemplate {
+    meta: TemplateMeta,
+    form: LoginForm,
+}
+
+/// Logout page template
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/logout.html")]
+struct LogoutTemplate {
+    meta: TemplateMeta,
+}
+
+pub async fn login(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
+    let form = LoginForm {
+        authentication_token: token.authenticity_token().unwrap(),
+        ..LoginForm::default()
+    };
+
+    let template = LoginTemplate { meta, form };
+
+    (token, template)
+}
+
+/// login POST handler (full and htmx boosted)
+#[instrument(skip_all, fields(username=creds.username))]
+pub async fn do_login(
+    meta: TemplateMeta,
+    mut auth_session: AuthSession,
+    HxRequest(hx_request): HxRequest,
+    CsrfProtectedForm(mut creds): CsrfProtectedForm<LoginForm>,
+) -> impl IntoResponse {
+    // Authenticate
+    let auth_res = auth_session.authenticate(creds.clone()).await;
+    if auth_res.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    creds.is_valid();
+    let user = auth_res.unwrap();
+    if user.is_none() {
+        // Login failed
+        creds
+            .add_error_to_field("__global__", &ValidationError::new("login-failed"))
+            .unwrap();
+        if !hx_request {
+            let template = LoginTemplate { meta, form: creds };
+            return (StatusCode::UNAUTHORIZED, template).into_response();
+        } else {
+            let template = LoginFormTemplate { meta, form: creds };
+            return template.into_response();
+        }
+    }
+    // Login successful
+    let user = user.unwrap();
+    if auth_session.login(&user).await.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    if !hx_request {
+        return Redirect::to("/").into_response();
+    } else {
+        return (HxRedirect("/".to_string()), "").into_response();
+    }
+}
+
+/// Logout handler
+pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> impl IntoResponse {
+    match auth_session.logout().await {
+        Ok(_) => {
+            meta.user = None;
+            LogoutTemplate { meta }.into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub fn create_redirect_for_login() -> Redirect {
+    Redirect::temporary("/auth/login")
+}

@@ -2286,6 +2286,10 @@ dependencies = [
  "fluent",
  "fluent-templates",
  "heck",
+ "lahak-admin",
+ "lahak-auth",
+ "lahak-auth-admin",
+ "lahak-core",
  "lahak_derive",
  "lightningcss",
  "reqwest",
@@ -2313,6 +2317,110 @@ dependencies = [
  "tracing-subscriber",
  "unic-langid",
  "uuid",
+ "validator",
+]
+
+[[package]]
+name = "lahak-admin"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum-login",
+ "axum_csrf",
+ "fluent",
+ "lahak-auth",
+ "lahak-core",
+ "lahak_derive",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.20",
+ "tower-sessions",
+ "uuid",
+ "validator",
+]
+
+[[package]]
+name = "lahak-auth"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum-htmx",
+ "axum-login",
+ "axum_csrf",
+ "clap",
+ "djangohashers",
+ "educe",
+ "fluent",
+ "lahak-core",
+ "lahak_derive",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.20",
+ "time",
+ "tower-sessions",
+ "tracing",
+ "uuid",
+ "validator",
+]
+
+[[package]]
+name = "lahak-auth-admin"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum-login",
+ "axum_csrf",
+ "fluent",
+ "lahak-admin",
+ "lahak-auth",
+ "lahak-core",
+ "lahak_derive",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tower-sessions",
+ "uuid",
+ "validator",
+]
+
+[[package]]
+name = "lahak-core"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum_csrf",
+ "clap",
+ "config",
+ "fluent",
+ "fluent-templates",
+ "heck",
+ "lahak_derive",
+ "rmp-serde",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sqlx",
+ "thiserror 2.0.20",
+ "time",
+ "tokio",
+ "toml",
+ "tower-sessions",
+ "tracing",
+ "tracing-log",
+ "tracing-subscriber",
+ "unic-langid",
  "validator",
 ]
 

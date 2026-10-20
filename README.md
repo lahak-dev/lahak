@@ -2,6 +2,23 @@
 
 Opinionated web development framework
 
+## Workspace crates
+
+The reusable pieces are split into workspace crates:
+
+- `lahak-core` — configuration, application registration, forms, widgets, and shared HTTP helpers
+- `lahak-auth` — authentication, users, permissions, routes, and auth CLI commands
+- `lahak-admin` — the reusable admin site and module framework
+- `lahak-auth-admin` — the optional user/group admin integration
+- `lahak_derive` — procedural macros used by the framework
+
+The application enables admin by default. Build it without admin routes and
+the auth-admin crates with:
+
+```shell
+cargo check -p lahak --no-default-features
+```
+
 To run the project:
 
 ```shell

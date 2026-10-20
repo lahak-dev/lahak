@@ -15,7 +15,11 @@ path = "src/main.rs"
 name = "lahak"
 
 [workspace]
-members = ["lahak_derive"]
+members = ["lahak_derive", "crates/lahak-core", "crates/lahak-auth", "crates/lahak-admin", "crates/lahak-auth-admin"]
+
+[features]
+default = ["admin"]
+admin = ["dep:lahak-admin", "dep:lahak-auth-admin"]
 
 [dependencies]
 askama = { version = "0.16.0" }
@@ -63,6 +67,10 @@ uuid = { version = "1.25.0", features = [
 ] }
 validator = { version = "0.21.0", features = ["derive"] }
 lahak_derive = { path = "./lahak_derive/" }
+lahak-core = { path = "crates/lahak-core" }
+lahak-auth = { path = "crates/lahak-auth" }
+lahak-admin = { path = "crates/lahak-admin", optional = true }
+lahak-auth-admin = { path = "crates/lahak-auth-admin", optional = true }
 educe = "0.7.6"
 axum-htmx = "0.8.1"
 sqlx = { version = "0.8.6", features = [

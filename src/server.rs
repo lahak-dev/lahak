@@ -11,15 +11,14 @@ use tower_sessions_core::Expiry;
 use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
-use crate::auth::backend::Backend;
-use crate::core::admin;
-use crate::core::app::AppRegistration;
-use crate::core::configuration::Settings;
-use crate::core::db::{get_db_conn, ConnOpts};
-use crate::core::http::middleware::add_owasp_headers;
-use crate::core::state::AppState;
-use crate::core::static_file::Assets;
+use crate::static_file::Assets;
 use crate::{auth, homepage_and_health};
+use lahak_auth::backend::Backend;
+use lahak_core::app::AppRegistration;
+use lahak_core::configuration::Settings;
+use lahak_core::db::{get_db_conn, ConnOpts};
+use lahak_core::http::middleware::add_owasp_headers;
+use lahak_core::state::AppState;
 
 pub async fn get_listener_and_application(
     settings: &Settings,
@@ -42,7 +41,7 @@ pub async fn get_listener_and_application(
     };
 
     let mut app = Router::new()
-        .merge(crate::core::app::get_routes(&registrations))
+        .merge(lahak_core::app::get_routes(&registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(
@@ -51,12 +50,13 @@ pub async fn get_listener_and_application(
                 .on_response(trace::DefaultOnResponse::new().level(Level::INFO)),
         )
         .layer(session_layer)
+        .layer(middleware::from_fn(auth::template_user))
         .layer(auth_layer)
         .layer(csrf_layer)
         .layer(LiveReloadLayer::new());
 
     // tokio::spawn(async move {
-    crate::core::app::ensure_permissions(db_pool, &registrations).await;
+    lahak_core::app::ensure_permissions(db_pool, &registrations).await;
     // });
 
     if settings.application.production {
@@ -71,10 +71,13 @@ pub async fn get_listener_and_application(
     (listener, app, session_store)
 }
 
+#[cfg_attr(not(feature = "admin"), allow(unused_variables))]
 pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
-    vec![
-        homepage_and_health::register(),
-        auth::register(),
-        admin::register(settings),
-    ]
+    #[cfg(feature = "admin")]
+    let mut registrations = vec![homepage_and_health::register(), auth::register()];
+    #[cfg(not(feature = "admin"))]
+    let registrations = vec![homepage_and_health::register(), auth::register()];
+    #[cfg(feature = "admin")]
+    registrations.push(lahak_auth_admin::register(settings));
+    registrations
 }

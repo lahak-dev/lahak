@@ -1,0 +1,154 @@
+use std::fmt::Display;
+
+use askama::Template;
+use validator::ValidationError;
+
+use super::extractors::TemplateMeta;
+use crate::i18n_args;
+
+#[derive(Default, Debug, Clone)]
+pub enum InputType {
+    #[default]
+    Text,
+    Password,
+    Checkbox,
+    Radio,
+    Submit,
+    Reset,
+    Button,
+    Hidden,
+    Image,
+    File,
+    SelectMultiple,
+    CheckboxMultiple,
+    /// Just to hold global form errors
+    Global,
+}
+
+// TODO: Implement all input types
+impl From<&str> for InputType {
+    fn from(type_name: &str) -> Self {
+        match type_name {
+            "text" => InputType::Text,
+            "password" => InputType::Password,
+            "checkbox" => InputType::Checkbox,
+            "radio" => InputType::Radio,
+            "submit" => InputType::Submit,
+            "reset" => InputType::Reset,
+            "button" => InputType::Button,
+            "hidden" => InputType::Hidden,
+            "image" => InputType::Image,
+            "file" => InputType::File,
+            "select-multiple" => InputType::SelectMultiple,
+            "checkbox-multiple" => InputType::CheckboxMultiple,
+            _ => InputType::Text,
+        }
+    }
+}
+
+impl Display for InputType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let val = match self {
+            InputType::Text => "text",
+            InputType::Password => "password",
+            InputType::Checkbox => "checkbox",
+            InputType::Radio => "radio",
+            InputType::Submit => "submit",
+            InputType::Reset => "reset",
+            InputType::Button => "button",
+            InputType::Hidden => "hidden",
+            InputType::Image => "image",
+            InputType::File => "file",
+            InputType::Global => "__global__",
+            InputType::SelectMultiple => "select-multiple",
+            InputType::CheckboxMultiple => "checkbox-multiple",
+        };
+        write!(f, "{val}")
+    }
+}
+
+#[derive(Default, Debug, Clone)]
+pub struct Widget<'a> {
+    pub id: String,
+    pub name: String,
+    pub label: String,
+    pub input_type: InputType,
+    pub value: String,
+    pub checked: bool,
+    pub disabled: bool,
+    pub readonly: bool,
+    pub required: bool,
+    pub errors: Option<&'a Vec<ValidationError>>,
+    pub options: Vec<(String, String)>,
+    pub selected_values: Vec<String>,
+}
+
+impl Widget<'_> {
+    pub fn has_errors(&self) -> bool {
+        self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty()
+    }
+
+    pub fn get_errors(&self) -> Option<&Vec<ValidationError>> {
+        if self.errors.is_some() && !self.errors.as_ref().unwrap().is_empty() {
+            self.errors
+        } else {
+            None
+        }
+    }
+
+    pub fn render(&self, meta: &TemplateMeta) -> String {
+        match self.input_type {
+            InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
+            InputType::Hidden => HiddenTemplate { widget: self }.render().unwrap(),
+            InputType::Checkbox => CheckboxTemplate { widget: self, meta }.render().unwrap(),
+            InputType::SelectMultiple => SelectMultipleTemplate { widget: self, meta }
+                .render()
+                .unwrap(),
+            InputType::CheckboxMultiple => CheckboxMultipleTemplate { widget: self, meta }
+                .render()
+                .unwrap(),
+            _ => InputTemplate { widget: self, meta }.render().unwrap(),
+        }
+    }
+}
+
+#[derive(Template)]
+#[template(path = "form/_global.html")]
+struct GlobalTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_hidden.html")]
+struct HiddenTemplate<'a> {
+    widget: &'a Widget<'a>,
+}
+
+#[derive(Template)]
+#[template(path = "form/_input.html")]
+struct InputTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox.html")]
+struct CheckboxTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_select_multiple.html")]
+struct SelectMultipleTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox_multiple.html")]
+struct CheckboxMultipleTemplate<'a> {
+    widget: &'a Widget<'a>,
+    meta: &'a TemplateMeta,
+}

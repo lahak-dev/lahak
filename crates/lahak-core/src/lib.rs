@@ -1,0 +1,13 @@
+pub mod app;
+pub mod configuration;
+pub mod db;
+pub mod extractors;
+pub mod forms;
+pub mod http;
+pub mod i18n;
+pub mod messages;
+pub mod state;
+pub mod telemetry;
+pub mod widgets;
+
+pub use i18n::LOCALES;

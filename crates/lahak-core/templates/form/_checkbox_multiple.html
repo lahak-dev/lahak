@@ -1,0 +1,25 @@
+{% import "i18n.html" as i18n %}
+<fieldset{% if widget.has_errors() %} aria-invalid="true"{% endif %}>
+    <legend>{{ i18n::t(widget.label) }}</legend>
+    <div class="grid checkbox-grid">
+        {% for (value, label) in widget.options %}
+        <label>
+            <input
+                type="checkbox"
+                name="{{widget.name}}"
+                value="{{value}}"
+                {% if widget.selected_values.contains(value) %} checked{% endif %}
+                {% if widget.required %} required{% endif %}
+            >
+            {{label}}
+        </label>
+        {% endfor %}
+    </div>
+    {% if let Some(errors) = widget.get_errors() %}
+    <small>
+        {% for error in errors %}
+        <p>{{ i18n::t(error.code, meta.to_fluent_args(error.params)) }}</p>
+        {% endfor %}
+    </small>
+    {% endif %}
+</fieldset>

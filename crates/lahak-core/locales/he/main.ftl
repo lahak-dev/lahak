@@ -1,0 +1,13 @@
+welcome = ברוכים הבאים!
+not-found = לא קיים
+register = רישום
+username = שם משתמש
+email = דואר אלקטרוני
+password = סיסמה
+password-again = סיסמה (שוב)
+login = כניסה
+logout = יציאה
+already-logged-in = כבר התחברת למערכת
+logged-out = יצאת מהמערכת
+hello-user = שלום {$user}
+register-success-now-login = נרשמת בהצלחה! כעת יש להיכנס למערכת

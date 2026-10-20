@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use crate::core::configuration::settings::Settings;
+use lahak_core::configuration::settings::Settings;
 
 /// Runs the `dump-config` cli command
 pub fn dump_config(configuration: &Settings, format: &super::args::Format) {

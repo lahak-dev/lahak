@@ -1,7 +1,7 @@
-use crate::auth::forms::NewUserForm;
-use crate::auth::models::User;
-use crate::core::configuration::Settings;
-use crate::core::db::{get_db_conn, ConnOpts::WithDB};
+use lahak_auth::forms::NewUserForm;
+use lahak_auth::models::User;
+use lahak_core::configuration::Settings;
+use lahak_core::db::{get_db_conn, ConnOpts::WithDB};
 
 pub async fn create_user(
     settings: &Settings,
