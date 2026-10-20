@@ -21,10 +21,12 @@ tower-sessions = "0.14.0"
 tracing = "0.1.44"
 uuid = { version = "1.25.0", features = ["v4", "fast-rng", "macro-diagnostics", "serde"] }
 validator = { version = "0.21.0", features = ["derive"] }
-
 async-trait = "0.1.92"
 educe = "0.7.6"
 fluent = "0.17.0"
 rpassword = "7.5.4"
 serde_json = "1.0.151"
 thiserror = "2.0.20"
+
+[dev-dependencies]
+serde_urlencoded = "0.7.1"

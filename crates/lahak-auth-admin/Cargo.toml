@@ -21,3 +21,6 @@ fluent = "0.17.0"
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "uuid", "time", "json"] }
 tower-sessions = "0.14.0"
 uuid = { version = "1.25.0", features = ["v4", "serde"] }
+
+[dev-dependencies]
+serde_urlencoded = "0.7.1"

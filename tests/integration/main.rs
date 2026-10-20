@@ -1,3 +1,4 @@
+#[cfg(feature = "admin")]
 mod admin;
 mod auth;
 mod common;
