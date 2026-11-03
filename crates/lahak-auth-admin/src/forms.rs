@@ -252,6 +252,7 @@ pub struct AdminUserPasswordForm {
 #[derive(LahakForm, Deserialize, Default, Debug, Validate)]
 #[serde(default)]
 pub struct AdminGroupForm {
+    #[widget(skip)]
     pub authentication_token: String,
     #[validate(length(min = 1, max = 250))]
     pub name: String,

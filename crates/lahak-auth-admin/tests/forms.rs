@@ -42,3 +42,13 @@ fn admin_forms_expose_csrf_tokens() {
 
     assert_eq!(form.authentication_token(), "token");
 }
+
+#[test]
+fn admin_group_form_does_not_render_csrf_token_as_a_widget() {
+    let form = AdminGroupForm::default();
+
+    assert!(form
+        .get_widgets()
+        .iter()
+        .all(|widget| widget.name != "authentication_token"));
+}
