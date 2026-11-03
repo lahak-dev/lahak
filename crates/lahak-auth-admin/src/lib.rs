@@ -12,6 +12,7 @@ pub fn register(settings: &lahak_core::configuration::Settings) -> AppRegistrati
         .register::<admin::GroupAdmin>();
     let admin = AdminApp::new(site);
     AppRegistration::new(
+        "auth-admin",
         settings.application.admin_url.clone(),
         admin.routes().layer(predicate_required!(
             lahak_admin::admin::access::can_connect_to_admin,

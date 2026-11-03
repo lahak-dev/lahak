@@ -14,6 +14,8 @@ pub struct Args {
 impl Args {
     /// Build the CLI with core commands and app-provided commands
     pub fn build_cli(registrations: &[AppRegistration]) -> Command {
+        crate::app::validate_registrations(registrations).expect("invalid app registrations");
+
         let mut cmd = clap::command!()
             .arg_required_else_help(true)
             .arg(

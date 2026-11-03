@@ -5,15 +5,29 @@ use std::sync::Arc;
 use axum::Router;
 use clap::Command;
 use sqlx::PgPool;
+use thiserror::Error;
 
 use super::configuration::settings::Settings;
 use super::state::AppState;
 
 /// The pieces an application contributes to the server.
 ///
-/// Applications construct this value themselves. The core only combines the
+/// Applications construct this value themselves. The host combines the
 /// contributions while building the HTTP server and CLI.
+///
+/// `id` is the app's stable identifier. Keep it unchanged between releases:
+/// other app resources (such as translation keys and migration IDs) can use it
+/// as a namespace. It must be unique among the apps registered by a host.
+///
+/// # Example
+///
+/// ```ignore
+/// AppRegistration::new("auth", "/auth", routes)
+///     .with_model_permissions(["user"])
+///     .with_cli(commands, handler)
+/// ```
 pub struct AppRegistration {
+    pub(crate) id: String,
     pub(crate) url_root: String,
     pub(crate) routes: Router<AppState>,
     pub(crate) permissions: Vec<String>,
@@ -22,8 +36,18 @@ pub struct AppRegistration {
 }
 
 impl AppRegistration {
-    pub fn new(url_root: impl Into<String>, routes: Router<AppState>) -> Self {
+    /// Create an app registration.
+    ///
+    /// `id` should be a stable, unique identifier such as `auth` or `blog`;
+    /// `url_root` is the prefix under which the app's routes are mounted. Use
+    /// an empty root to merge the app's routes at the top level.
+    pub fn new(
+        id: impl Into<String>,
+        url_root: impl Into<String>,
+        routes: Router<AppState>,
+    ) -> Self {
         Self {
+            id: id.into(),
             url_root: url_root.into(),
             routes,
             permissions: vec![],
@@ -32,6 +56,17 @@ impl AppRegistration {
         }
     }
 
+    /// Return this app's stable identifier.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Return the URL prefix where this app's routes are mounted.
+    pub fn url_root(&self) -> &str {
+        &self.url_root
+    }
+
+    /// Set the permissions contributed by this app.
     pub fn with_permissions(
         mut self,
         permissions: impl IntoIterator<Item = impl Into<String>>,
@@ -84,6 +119,11 @@ impl AppRegistration {
         self
     }
 
+    /// Register CLI subcommands owned by this app and their command handler.
+    ///
+    /// Command names must be unique across registered apps and must not shadow
+    /// a built-in Lahak command. These constraints are checked by
+    /// [`validate_registrations`].
     pub fn with_cli(
         mut self,
         commands: Vec<Command>,
@@ -93,6 +133,70 @@ impl AppRegistration {
         self.cli_handler = Some(Arc::new(handler));
         self
     }
+}
+
+/// Errors found when validating a host's registered apps.
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum AppRegistrationError {
+    #[error("app ID must not be empty")]
+    EmptyAppId,
+    #[error("app ID `{0}` must not contain whitespace")]
+    InvalidAppId(String),
+    #[error("duplicate app ID `{0}`")]
+    DuplicateAppId(String),
+    #[error("CLI command `{command}` is registered by both `{first_app}` and `{second_app}`")]
+    DuplicateCliCommand {
+        command: String,
+        first_app: String,
+        second_app: String,
+    },
+    #[error("app `{app}` uses reserved core CLI command name `{command}`")]
+    ReservedCliCommand { app: String, command: String },
+}
+
+/// Validate app IDs and CLI command names across a host's registrations.
+///
+/// Call this once after assembling the host's registrations. IDs and CLI
+/// command names must be globally unique, and apps may not shadow core CLI
+/// commands.
+pub fn validate_registrations(
+    registrations: &[AppRegistration],
+) -> Result<(), AppRegistrationError> {
+    const CORE_COMMANDS: [&str; 4] = ["run-server", "dump-config", "migrate", "show-migrations"];
+
+    let mut app_ids = std::collections::HashSet::new();
+    let mut cli_commands = std::collections::HashMap::<&str, &str>::new();
+
+    for app in registrations {
+        if app.id.trim().is_empty() {
+            return Err(AppRegistrationError::EmptyAppId);
+        }
+        if app.id.chars().any(char::is_whitespace) {
+            return Err(AppRegistrationError::InvalidAppId(app.id.clone()));
+        }
+        if !app_ids.insert(app.id.as_str()) {
+            return Err(AppRegistrationError::DuplicateAppId(app.id.clone()));
+        }
+
+        for command in &app.cli_commands {
+            let command_name = command.get_name();
+            if CORE_COMMANDS.contains(&command_name) {
+                return Err(AppRegistrationError::ReservedCliCommand {
+                    app: app.id.clone(),
+                    command: command_name.to_owned(),
+                });
+            }
+            if let Some(first_app) = cli_commands.insert(command_name, app.id.as_str()) {
+                return Err(AppRegistrationError::DuplicateCliCommand {
+                    command: command_name.to_owned(),
+                    first_app: first_app.to_owned(),
+                    second_app: app.id.clone(),
+                });
+            }
+        }
+    }
+
+    Ok(())
 }
 
 /// Trait for handling CLI commands from an app.
@@ -172,12 +276,31 @@ pub async fn handle_cli_command(
 #[cfg(test)]
 mod tests {
     use axum::Router;
+    use clap::Command;
 
-    use super::AppRegistration;
+    use super::{validate_registrations, AppRegistration, AppRegistrationError, CliCommandHandler};
+    use crate::{configuration::settings::Settings, state::AppState};
+
+    struct NoopHandler;
+
+    #[async_trait::async_trait]
+    impl CliCommandHandler for NoopHandler {
+        async fn handle_command(
+            &self,
+            _command_name: &str,
+            _matches: &clap::ArgMatches,
+            _settings: &Settings,
+        ) {
+        }
+    }
+
+    fn registration(id: &str) -> AppRegistration {
+        AppRegistration::new(id, "", Router::<AppState>::new())
+    }
 
     #[test]
     fn model_permissions_can_be_extended_and_reduced() {
-        let registration = AppRegistration::new("", Router::new())
+        let registration = registration("auth")
             .with_model_permissions(["user"])
             .with_additional_permissions(["user.export"])
             .without_permissions(["user_delete"]);
@@ -185,6 +308,54 @@ mod tests {
         assert_eq!(
             registration.permissions,
             ["user_add", "user_change", "user_view", "user.export"]
+        );
+    }
+
+    #[test]
+    fn registration_exposes_stable_id_and_url_root() {
+        let registration = AppRegistration::new("blog", "/blog", Router::<AppState>::new());
+
+        assert_eq!(registration.id(), "blog");
+        assert_eq!(registration.url_root(), "/blog");
+    }
+
+    #[test]
+    fn registration_validation_rejects_empty_and_duplicate_ids() {
+        assert_eq!(
+            validate_registrations(&[registration(" ")]),
+            Err(AppRegistrationError::EmptyAppId)
+        );
+        assert_eq!(
+            validate_registrations(&[registration("team blog")]),
+            Err(AppRegistrationError::InvalidAppId("team blog".to_owned()))
+        );
+        assert_eq!(
+            validate_registrations(&[registration("blog"), registration("blog")]),
+            Err(AppRegistrationError::DuplicateAppId("blog".to_owned()))
+        );
+    }
+
+    #[test]
+    fn registration_validation_rejects_duplicate_and_reserved_cli_commands() {
+        let first = registration("app-one").with_cli(vec![Command::new("export")], NoopHandler);
+        let second = registration("app-two").with_cli(vec![Command::new("export")], NoopHandler);
+        assert_eq!(
+            validate_registrations(&[first, second]),
+            Err(AppRegistrationError::DuplicateCliCommand {
+                command: "export".to_owned(),
+                first_app: "app-one".to_owned(),
+                second_app: "app-two".to_owned(),
+            })
+        );
+
+        let registration =
+            registration("app-one").with_cli(vec![Command::new("migrate")], NoopHandler);
+        assert_eq!(
+            validate_registrations(&[registration]),
+            Err(AppRegistrationError::ReservedCliCommand {
+                app: "app-one".to_owned(),
+                command: "migrate".to_owned(),
+            })
         );
     }
 }

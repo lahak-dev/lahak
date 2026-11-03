@@ -6,6 +6,7 @@ use lahak_core::app::AppRegistration;
 
 pub fn register() -> AppRegistration {
     AppRegistration::new(
+        "homepage",
         "",
         Router::new()
             .route("/", get(routes::index))

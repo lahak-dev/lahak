@@ -26,6 +26,7 @@ pub async fn template_user(mut request: Request, next: Next) -> Response {
 
 pub fn register() -> AppRegistration {
     AppRegistration::new(
+        "auth",
         "/auth",
         Router::new()
             .route("/login", get(login).post(do_login))

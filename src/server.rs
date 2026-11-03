@@ -79,5 +79,6 @@ pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
     let registrations = vec![homepage_and_health::register(), auth::register()];
     #[cfg(feature = "admin")]
     registrations.push(lahak_auth_admin::register(settings));
+    lahak_core::app::validate_registrations(&registrations).expect("invalid app registrations");
     registrations
 }
