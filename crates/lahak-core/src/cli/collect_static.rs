@@ -10,6 +10,8 @@ use crate::app::AppRegistration;
 
 use crate::static_assets::CoreAssets;
 
+type AssetEntries = BTreeMap<PathBuf, Cow<'static, [u8]>>;
+
 /// Copy the registered static assets into a directory matching their URL paths.
 ///
 /// In dry-run mode this only prints the planned writes and does not touch the
@@ -57,7 +59,7 @@ pub fn collect_static(
 
 fn collect_asset_entries(
     registrations: &[AppRegistration],
-) -> Result<BTreeMap<PathBuf, Cow<'static, [u8]>>, Box<dyn Error>> {
+) -> Result<AssetEntries, Box<dyn Error>> {
     let mut assets = BTreeMap::new();
 
     for asset_path in CoreAssets::iter() {
@@ -85,7 +87,7 @@ fn collect_asset_entries(
 }
 
 fn insert_asset(
-    assets: &mut BTreeMap<PathBuf, Cow<'static, [u8]>>,
+    assets: &mut AssetEntries,
     path: impl AsRef<Path>,
     contents: Cow<'static, [u8]>,
 ) -> Result<(), Box<dyn Error>> {

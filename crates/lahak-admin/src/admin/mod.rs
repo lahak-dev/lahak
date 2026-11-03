@@ -15,14 +15,16 @@ pub struct AdminSite {
     metadata: Vec<&'static AdminMeta>,
 }
 
-impl AdminSite {
-    pub fn new() -> Self {
+impl Default for AdminSite {
+    fn default() -> Self {
         Self {
             routes: Router::new().route("/", axum::routing::get(crate::admin::routes::admin_index)),
             metadata: vec![],
         }
     }
+}
 
+impl AdminSite {
     pub fn register(mut self, module: &dyn AdminModule) -> Self {
         self.routes = self.routes.nest(
             &format!("/{}/", module.metadata().model_name),

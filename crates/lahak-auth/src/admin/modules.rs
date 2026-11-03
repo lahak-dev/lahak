@@ -76,8 +76,10 @@ impl AdminCrudModule for UserAdmin {
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
-        let mut form = AdminUserFormNew::default();
-        form.group_options = group_options(state).await?;
+        let form = AdminUserFormNew {
+            group_options: group_options(state).await?,
+            ..AdminUserFormNew::default()
+        };
         Ok(Some(form))
     }
 
@@ -171,16 +173,15 @@ fn password_breadcrumbs(
 async fn get_user_for_password(
     state: &AppState,
     item_id: &str,
-) -> Result<UserInAdminList, Response> {
-    let user_id =
-        uuid::Uuid::from_str(item_id).map_err(|_| StatusCode::NOT_FOUND.into_response())?;
+) -> Result<UserInAdminList, StatusCode> {
+    let user_id = uuid::Uuid::from_str(item_id).map_err(|_| StatusCode::NOT_FOUND)?;
     sqlx::query_as(
         "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
     )
     .bind(user_id)
     .fetch_one(&state.db_pool)
     .await
-    .map_err(|_| StatusCode::NOT_FOUND.into_response())
+    .map_err(|_| StatusCode::NOT_FOUND)
 }
 
 async fn change_password(
@@ -192,7 +193,7 @@ async fn change_password(
 ) -> Response {
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
-        Err(response) => return response,
+        Err(status) => return status.into_response(),
     };
     let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
     let template = ChangePasswordTemplate {
@@ -215,7 +216,7 @@ async fn do_change_password(
 ) -> Response {
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
-        Err(response) => return response,
+        Err(status) => return status.into_response(),
     };
     if !form.is_valid() {
         let authentication_token = form.authentication_token().to_owned();

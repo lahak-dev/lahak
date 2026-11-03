@@ -122,7 +122,7 @@ fn get_admin_routes(
     let site = registrations
         .iter()
         .flat_map(|registration| registration.admin_modules())
-        .fold(AdminSite::new(), |site, module| {
+        .fold(AdminSite::default(), |site, module| {
             site.register(module.as_ref())
         });
     let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(lahak_auth::admin::AuthAdminAuthorizer);

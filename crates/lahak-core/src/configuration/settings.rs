@@ -11,18 +11,12 @@ pub struct Settings {
     pub staticfiles: StaticFilesSettings,
 }
 
-#[derive(Deserialize, Serialize, Clone)]
+#[derive(Deserialize, Serialize, Clone, Default)]
 #[serde(default)]
 pub struct StaticFilesSettings {
     /// Directory used by `collect-static` unless overridden on the command line.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_dir: Option<PathBuf>,
-}
-
-impl Default for StaticFilesSettings {
-    fn default() -> Self {
-        Self { output_dir: None }
-    }
 }
 
 #[derive(Deserialize, Serialize, Clone)]
