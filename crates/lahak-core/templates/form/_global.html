@@ -1,8 +1,7 @@
-{% import "i18n.html" as i18n %}
 {% if let Some(global_errors) = widget.errors ~%}
 <div class="alert alert-error" role="alert">
   {% for error in global_errors %}
-  {{ i18n::t(error.code, meta.to_fluent_args(error.params)) }}
+  {{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}
   {% endfor %}
 </div>
 {%~ endif %}

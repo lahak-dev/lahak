@@ -1,4 +1,3 @@
-{% import "i18n.html" as i18n %}
 <fieldset>
     <label>
         <input
@@ -9,13 +8,13 @@
             {%- if widget.required %} required{%- endif %}
             {%- if widget.has_errors() %} aria-invalid="true" {%- endif -%}
         >
-        {{ i18n::t(widget.label) }}
+        {{ widget.label | i18n::t }}
     </label>
     {% if let Some(errors) = widget.get_errors() %}
     <small>
         {% for error in errors %}
         <p>
-            {{ i18n::t(error.code, meta.to_fluent_args(error.params)) }}
+            {{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}
         </p>
         {% endfor %}
     </small>

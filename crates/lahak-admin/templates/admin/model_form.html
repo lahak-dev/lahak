@@ -1,5 +1,4 @@
 {% extends "admin/admin_base.html" %}
-{% import "i18n.html" as i18n %}
 {% import "csrf.html" as csrf %}
 {% block content %}
 {{ super() }}
@@ -14,19 +13,19 @@
 
         <div class="grid">
             <button type="submit">
-                {% if is_edit %}{{ i18n::t("save") }}{% else %}{{ action_desc }}{% endif %}
+                {% if is_edit %}{{ "save" | i18n::t }}{% else %}{{ action_desc }}{% endif %}
             </button>
-            <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ i18n::t("cancel") }}</a></p>
+            <p><a role="button" class="outline" href="{{breadcrumbs[1].0}}">{{ "cancel" | i18n::t }}</a></p>
             {% for action in actions %}
-            <p><a role="button" class="secondary" href="{{action.url}}">{{ i18n::t(action.label) }}</a></p>
+            <p><a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a></p>
             {% endfor %}
             {% if can_delete %}
-            <p><a role="button" class="contrast" href="{{ breadcrumbs[2].0 }}/delete">{{ i18n::t("delete") }}</a></p>
+            <p><a role="button" class="contrast" href="{{ breadcrumbs[2].0 }}/delete">{{ "delete" | i18n::t }}</a></p>
             {% endif %}
         </div>
     </form>
     {% else %}
-    <p>{{ i18n::t("no-form-available") }}</p>
+    <p>{{ "no-form-available" | i18n::t }}</p>
     {% endif %}
 </div>
 {% endblock %}

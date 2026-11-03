@@ -1,13 +1,12 @@
 {% extends "admin/admin_base.html" %}
-{% import "i18n.html" as i18n %}
 
 {% block toolbox %}
     {% if can_add %}
     {% let verbos_name -%}
-    {{- i18n::t(admin_meta.verbose_name) -}}
+    {{- admin_meta.verbose_name | i18n::t -}}
     {%- endlet %}
     <ul>
-        <li><a href="new" role="button">{{ i18n::t("add-model", i18n_args!("model_name" => verbos_name)) }}</a></li>
+        <li><a href="new" role="button">{{ "add-model" | i18n::t(i18n_args!("model_name" => verbos_name)) }}</a></li>
     </ul>
     {% endif %}
 {% endblock %}

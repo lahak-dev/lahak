@@ -1,6 +1,5 @@
-{% import "i18n.html" as i18n %}
 <fieldset{% if widget.has_errors() %} aria-invalid="true"{% endif %}>
-    <legend>{{ i18n::t(widget.label) }}</legend>
+    <legend>{{ widget.label | i18n::t }}</legend>
     <div class="grid checkbox-grid">
         {% for (value, label) in widget.options %}
         <label>
@@ -18,7 +17,7 @@
     {% if let Some(errors) = widget.get_errors() %}
     <small>
         {% for error in errors %}
-        <p>{{ i18n::t(error.code, meta.to_fluent_args(error.params)) }}</p>
+        <p>{{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}</p>
         {% endfor %}
     </small>
     {% endif %}

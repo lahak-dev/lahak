@@ -11,4 +11,5 @@ async fn index_works(ctx: &mut TestContext) {
 
     assert!(status.is_success());
     assert!(body.contains("Hello world!"));
+    assert!(body.contains("Hello") && body.contains("Lahak"));
 }

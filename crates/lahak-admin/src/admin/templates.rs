@@ -1,29 +1,13 @@
 use lahak_core::i18n_args;
 use std::collections::HashMap;
 
-use askama::{DynTemplate, Template};
-use axum::http::{header, StatusCode};
-use axum::response::{IntoResponse, Response};
+use askama::Template;
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
 use crate::admin::module::AdminFormAction;
+use lahak_core::i18n;
 use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
-
-pub struct DynTemplatePage(pub Box<dyn DynTemplate + Send>);
-
-impl IntoResponse for DynTemplatePage {
-    fn into_response(self) -> Response {
-        match self.0.dyn_render() {
-            Ok(body) => ([(header::CONTENT_TYPE, "text/html")], body).into_response(),
-            Err(e) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Template rendering error: {e}"),
-            )
-                .into_response(),
-        }
-    }
-}
 
 /// Template for the index page
 #[derive(Template, TemplateResponse)]

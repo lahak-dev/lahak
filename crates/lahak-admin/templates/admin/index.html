@@ -1,18 +1,17 @@
 {% extends "base.html" %}
-{% import "i18n.html" as i18n %}
-{% block title%}{{ i18n::t("admin")}}{% endblock %}
+{% block title%}{{ "admin" | i18n::t}}{% endblock %}
 
 {% block content %}
 <nav aria-label="Breadcrumb" class="breadcrumb">
   <ul>
-    <li><a href="{{admin_url}}" aria-current="page">{{ i18n::t("admin") }}</a></li>
+    <li><a href="{{admin_url}}" aria-current="page">{{ "admin" | i18n::t }}</a></li>
   </ul>
 </nav>
 {% for (group_title, admin_models) in grouped_admins %}
 <details open>
-  <summary role="button">{{ i18n::t(group_title) }}</summary>
+  <summary role="button">{{ group_title | i18n::t }}</summary>
   {% for admin_model in admin_models %}
-  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ i18n::t(admin_model.verbose_name_plural) }}</a></p>
+  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ admin_model.verbose_name_plural | i18n::t }}</a></p>
   {% endfor %}
 </details>
 {% endfor %}

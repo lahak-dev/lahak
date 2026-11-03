@@ -2,6 +2,7 @@ use askama::Template;
 use lahak_derive::TemplateResponse;
 
 use lahak_core::extractors::TemplateMeta;
+use lahak_core::i18n;
 use lahak_core::i18n_args;
 
 #[derive(Template, TemplateResponse)]

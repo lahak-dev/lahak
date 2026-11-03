@@ -10,7 +10,7 @@ use validator::ValidationError;
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::LahakForm;
-use lahak_core::i18n_args;
+use lahak_core::i18n;
 
 use super::{backend::AuthSession, forms::LoginForm};
 

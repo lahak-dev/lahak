@@ -82,7 +82,7 @@ the matching Askama partial and returns HTML:
   {% for widget in form.get_widgets() %}
     {{ widget.render(&meta)|safe }}
   {% endfor %}
-  <button type="submit">{{ i18n::t("submit") }}</button>
+  <button type="submit">{{ "submit" | i18n::t }}</button>
 </form>
 ```
 

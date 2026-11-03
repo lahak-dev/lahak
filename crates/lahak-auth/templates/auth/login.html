@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% import "i18n.html" as i18n %}
-{% block title%}{{ i18n::t("login")}}{% endblock %}
+{% block title%}{{ "login" | i18n::t}}{% endblock %}
 
 {% block user_panel %}{% endblock %}
 
 {% block content %}
 {% if meta.is_authenticated() %}
-  <div class="alert alert-warning" role="alert">{{ i18n::t("already-logged-in")}}</div>
+  <div class="alert alert-warning" role="alert">{{ "already-logged-in" | i18n::t}}</div>
 {% else %}
 <div class="grid">
   <div></div> <!-- for centering the form -->

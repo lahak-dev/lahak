@@ -21,6 +21,7 @@ use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::{AdminMeta, AdminModule};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::{CsrfProtected, LahakForm};
+use lahak_core::i18n;
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;

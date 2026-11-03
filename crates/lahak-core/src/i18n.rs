@@ -3,6 +3,8 @@ use std::{borrow::Cow, collections::HashMap, fmt};
 use fluent::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader};
 
+use crate::extractors::TemplateMeta;
+
 fluent_templates::static_loader! {
     pub static LOCALES = {
         locales: "./locales",
@@ -87,4 +89,22 @@ macro_rules! i18n_args {
             args
         }
     };
+}
+
+/// Translates a message ID in an Askama template.
+///
+/// `TemplateResponse` supplies the template's `meta` field through Askama's
+/// runtime values. Interpolation arguments are optional.
+#[askama::filter_fn]
+pub fn t(
+    text_id: impl fmt::Display,
+    values: &dyn askama::Values,
+    #[optional(std::collections::HashMap::new())] args: HashMap<
+        Cow<'static, str>,
+        FluentValue<'filter>,
+    >,
+) -> askama::Result<String> {
+    let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
+    let text_id = text_id.to_string();
+    Ok(meta.fluent_with_args(&text_id, args))
 }

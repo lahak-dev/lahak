@@ -1,6 +1,5 @@
-{% import "i18n.html" as i18n %}
 <fieldset>
-    <label for="{{widget.id}}">{{ i18n::t(widget.label) }}</label>
+    <label for="{{widget.id}}">{{ widget.label | i18n::t }}</label>
     <select
         id="{{widget.id}}"
         name="{{widget.name}}"
@@ -16,7 +15,7 @@
     <small>
         {% for error in errors %}
         <p>
-            {{ i18n::t(error.code, meta.to_fluent_args(error.params)) }}
+            {{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}
         </p>
         {% endfor %}
     </small>

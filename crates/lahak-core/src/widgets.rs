@@ -4,7 +4,7 @@ use askama::Template;
 use validator::ValidationError;
 
 use super::extractors::TemplateMeta;
-use crate::i18n_args;
+use crate::i18n;
 
 #[derive(Default, Debug, Clone)]
 pub enum InputType {
@@ -98,18 +98,23 @@ impl Widget<'_> {
 
     pub fn render(&self, meta: &TemplateMeta) -> String {
         match self.input_type {
-            InputType::Global => GlobalTemplate { widget: self, meta }.render().unwrap(),
+            InputType::Global => render_with_meta(&GlobalTemplate { widget: self, meta }, meta),
             InputType::Hidden => HiddenTemplate { widget: self }.render().unwrap(),
-            InputType::Checkbox => CheckboxTemplate { widget: self, meta }.render().unwrap(),
-            InputType::SelectMultiple => SelectMultipleTemplate { widget: self, meta }
-                .render()
-                .unwrap(),
-            InputType::CheckboxMultiple => CheckboxMultipleTemplate { widget: self, meta }
-                .render()
-                .unwrap(),
-            _ => InputTemplate { widget: self, meta }.render().unwrap(),
+            InputType::Checkbox => render_with_meta(&CheckboxTemplate { widget: self, meta }, meta),
+            InputType::SelectMultiple => {
+                render_with_meta(&SelectMultipleTemplate { widget: self, meta }, meta)
+            }
+            InputType::CheckboxMultiple => {
+                render_with_meta(&CheckboxMultipleTemplate { widget: self, meta }, meta)
+            }
+            _ => render_with_meta(&InputTemplate { widget: self, meta }, meta),
         }
     }
+}
+
+fn render_with_meta<T: Template>(template: &T, meta: &TemplateMeta) -> String {
+    let values = [("meta", meta as &dyn std::any::Any)];
+    template.render_with_values(&values).unwrap()
 }
 
 #[derive(Template)]

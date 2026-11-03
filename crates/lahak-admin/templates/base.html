@@ -1,4 +1,3 @@
-{% import "i18n.html" as i18n %}
 <!doctype html>
 <html lang="{{ meta.language }}" dir="{{ meta.direction }}">
 
@@ -24,10 +23,10 @@
         {% match meta.user %}
         {%- when Some with (user) -%}
         {%- let username = user.username.as_str() %}
-          <li>{{ i18n::t("hello-user", i18n_args!("user" => username)) }}</li>
-          <li><a href="/auth/logout">{{ i18n::t("logout")}}</a></li>
+          <li>{{ "hello-user" | i18n::t(i18n_args!("user" => username)) }}</li>
+          <li><a href="/auth/logout">{{ "logout" | i18n::t}}</a></li>
         {%- when None %}
-          <li><a href="/auth/login">{{ i18n::t("login")}}</a></li>
+          <li><a href="/auth/login">{{ "login" | i18n::t}}</a></li>
         {%- endmatch %}
         </ul>
 {%- endblock user_panel %}
