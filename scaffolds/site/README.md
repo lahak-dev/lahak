@@ -1,0 +1,30 @@
+# {{project-name}}
+
+A website built with Lahak.
+
+## Run locally
+
+The default settings connect to PostgreSQL at `localhost:5432`, using the
+`postgres` user and the `lahak` database. Create that database first, or set
+the `LAHAK_DATABASE__*` environment variables for your setup.
+
+Apply migrations and start the server:
+
+```shell
+cargo run -- migrate
+cargo run -- run-server
+```
+
+The site listens at <http://127.0.0.1:8000>.
+
+To use Lahak without the admin site, build with:
+
+```shell
+cargo check --no-default-features
+```
+
+## Apps
+
+Apps are Rust modules under `src/apps/`. To scaffold another app, use Lahak's
+app template with `cargo-generate`, then add its module and registration to
+`src/apps/mod.rs`.

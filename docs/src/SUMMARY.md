@@ -4,6 +4,7 @@
 
 - [CLI Commands](cli_commands.md)
 - [App Registration](app_registration.md)
+- [Scaffolding](scaffolding.md)
 - [Admin](admin.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)

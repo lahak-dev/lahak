@@ -1,0 +1,5 @@
+[template]
+cargo_generate_version = ">=0.23.0"
+
+[placeholders]
+lahak_version = { prompt = "Lahak crate version", default = "0.1.0", type = "string" }

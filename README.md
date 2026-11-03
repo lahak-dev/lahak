@@ -32,6 +32,12 @@ are workspace crates under `crates/`. To run the demo website:
 cargo watch -x 'run -p lahak-demo -- run-server'
 ```
 
+## Scaffolding
+
+The `scaffolds/` directory contains Cargo Generate templates for a standalone
+website and app modules. See the [scaffolding guide](docs/src/scaffolding.md)
+for usage and registration instructions.
+
 ## Integration tests
 
 Run the workspace tests, including the demo site's integration suite, with:

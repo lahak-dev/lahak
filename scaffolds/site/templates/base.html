@@ -1,0 +1,44 @@
+{% raw %}
+<!doctype html>
+<html lang="{{ meta.language }}" dir="{{ meta.direction }}">
+<head>
+  <title>{% block title %}{% endblock %} :: {{ meta.site_name }}</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/css/pico.min.css">
+  <link rel="stylesheet" href="/css/main.min.css">
+  <script src="/js/htmx.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <nav>
+        <ul>
+          <li><strong><a href="/">{{ meta.site_name }}</a></strong></li>
+        </ul>
+        <ul>
+        {% match meta.user %}
+        {%- when Some with (user) -%}
+        {%- let username = user.username.as_str() %}
+          <li>{{ "hello-user" | i18n::t(i18n_args!("user" => username)) }}</li>
+          <li><a href="/auth/logout">{{ "logout" | i18n::t }}</a></li>
+        {%- when None %}
+          <li><a href="/auth/login">{{ "login" | i18n::t }}</a></li>
+        {%- endmatch %}
+        </ul>
+      </nav>
+    </header>
+    {% if let Some(messages) = meta.messages %}
+    <div class="container messages">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.level }}">{{ message.text }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <main class="container">
+      {% block content %}Content goes here{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
+{% endraw %}

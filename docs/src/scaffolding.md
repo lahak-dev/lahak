@@ -1,0 +1,58 @@
+# Scaffolding
+
+Lahak provides two templates under `scaffolds/`, using
+[Cargo Generate](https://cargo-generate.github.io/cargo-generate/): one for a
+website and one for an app module.
+Install Cargo Generate if needed:
+
+```shell
+cargo install cargo-generate
+```
+
+## Create a website
+
+Generate a standalone website from the Lahak repository:
+
+```shell
+cargo generate --path /path/to/lahak/scaffolds/site --name my-site
+```
+
+The template uses Lahak dependencies by crates.io version, not local paths. Set
+the Lahak crate version when prompted; it defaults to `0.1.0`. The crates must
+be published before a generated site can resolve them from crates.io.
+
+The generated site includes a homepage, authentication, and the admin site by
+default. Start it after configuring PostgreSQL:
+
+```shell
+cargo run -- migrate
+cargo run -- run-server
+```
+
+## Create an app module
+
+From the generated website's root, run:
+
+```shell
+cargo generate \
+  --path /path/to/lahak/scaffolds/app \
+  --name blog \
+  --init \
+  --no-workspace
+```
+
+This creates `src/apps/blog/`, including its own `templates/` directory. The
+app is a module in the website crate, not a separate Cargo package. Register it
+in `src/apps/mod.rs`:
+
+```rust,ignore
+pub mod blog;
+
+pub fn register_apps() -> Vec<AppRegistration> {
+    vec![homepage::register(), blog::register(), crate::auth::register()]
+}
+```
+
+The generated app uses `/blog` as its URL root. Change the app ID and URL root
+in `src/apps/blog/mod.rs` if needed. See [App Registration](app_registration.md)
+for how apps contribute routes, CLI commands, migrations, and translations.
