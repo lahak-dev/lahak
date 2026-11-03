@@ -6,5 +6,5 @@
   {% for widget in form.get_widgets() -%}
   {{widget.render(&meta)|safe}}
   {%- endfor %}
-  <input type="submit" value="{{ i18n::t("login") }}">
+  <button type="submit">{{ i18n::t("login") }}</button>
 </form>
