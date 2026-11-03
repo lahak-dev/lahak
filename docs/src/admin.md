@@ -26,8 +26,8 @@ The host mounts all contributed modules at the configured admin URL and applies
 the site-wide access gate. With the built-in auth integration, anonymous users
 are redirected to login and only admin users or superusers can enter. The admin
 assets and translations are provided by the host's `lahak-admin` integration.
-The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the built-in
-auth integration supplies `AuthAdminAuthorizer`.
+The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the
+built-in auth integration supplies `AuthAdminAuthorizer`.
 
 ## Access and permissions
 
@@ -51,7 +51,7 @@ The generated pages and operations require permissions independently:
 
 | Operation | Required permission |
 | --- | --- |
-| See the module in the admin index / open its list | Any of the model permissions |
+| See index / open list | Any model permission |
 | Add an item | `{model}_add` |
 | Open or submit an edit | `{model}_change` |
 | Open or submit delete confirmation | `{model}_delete` |
@@ -62,7 +62,8 @@ action when the user has delete access.
 
 ## Define a module
 
-Core's object-safe `AdminModule` contract exposes metadata and a complete router.
+Core's object-safe `AdminModule` contract exposes metadata and a complete
+router.
 `AdminCrudModule` in `lahak-admin` provides the typed forms and data operations
 used by the standard routes. `AdminMeta` defines the URL segment, singular and
 plural labels, the index grouping, and the keys to show in each list row:
@@ -114,13 +115,15 @@ The built-in routes are mounted below `/{model_name}/`:
 
 Implement these methods for the module's data source:
 
-| Method | Purpose |
-| --- | --- |
-| `get_list` | Required. Return `Vec<serde_json::Value>` rows for the list; the `Request` is available for filtering or other request-specific behavior. |
-| `get_add_form` | Return the initial add form, or `None` to show that no form is available. |
-| `get_edit_form` | Load an item and return its populated edit form, or `None` if it has no form. |
-| `AdminForm::submit` | Insert when `id` is `None`; update the item identified by `Some(id)` otherwise. Return a display name for the success message. |
-| `delete` / `get_delete_item` | Delete the item and return its display name / load the name for the confirmation page. |
+- **`get_list`** (required): Return `Vec<serde_json::Value>` rows. The
+  `Request` is available for filtering or request-specific behavior.
+- **`get_add_form`**: Return the initial add form, or `None` if unavailable.
+- **`get_edit_form`**: Load an item and return its populated edit form, or
+  `None` if unavailable.
+- **`AdminForm::submit`**: Insert when `id` is `None`; otherwise update the
+  item identified by `Some(id)`. Return a display name for the success message.
+- **`delete` / `get_delete_item`**: Delete an item and return its display name,
+  or load its name for the confirmation page.
 
 `AdminError` converts SQLx and JSON errors into HTTP responses. Lahak supplies
 the forms, routes, validation, permission checks, redirects, and CSRF checks;
@@ -134,7 +137,12 @@ form derives the form, deserialization, and validation implementations, then
 provides the CSRF token and persistence behavior:
 
 ```rust,ignore
-#[derive(Default, serde::Deserialize, lahak_derive::LahakForm, validator::Validate)]
+#[derive(
+    Default,
+    serde::Deserialize,
+    lahak_derive::LahakForm,
+    validator::Validate,
+)]
 #[serde(default)]
 pub struct PostForm {
     #[widget(input_type = "hidden")]

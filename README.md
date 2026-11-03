@@ -6,8 +6,10 @@ Opinionated web development framework
 
 The reusable pieces are split into workspace crates:
 
-- `lahak-core` — configuration, application registration, built-in CLI commands, admin module contract, forms, widgets, and shared HTTP helpers
-- `lahak-auth` — authentication, users, permissions, routes, auth CLI commands, and built-in user/group admin modules
+- `lahak-core` — configuration, application registration, built-in CLI
+  commands, admin module contract, forms, widgets, and shared HTTP helpers
+- `lahak-auth` — authentication, users, permissions, routes, and auth CLI
+  commands; built-in user and group admin modules
 - `lahak-admin` — the reusable admin site and module framework
 - `lahak_derive` — procedural macros used by the framework
 
@@ -40,8 +42,9 @@ cargo test
 
 The integration tests use `LAHAK_SETTINGS` if set, resolving a relative path
 from the workspace root when needed. Otherwise they use Lahak's defaults
-(`localhost:5432`, user `postgres`, no password). Set `LAHAK_DATABASE__USERNAME`,
-`LAHAK_DATABASE__PASSWORD`, or other `LAHAK_DATABASE__*` variables as needed.
+(`localhost:5432`, user `postgres`, no password). Set
+`LAHAK_DATABASE__USERNAME`, `LAHAK_DATABASE__PASSWORD`, or other
+`LAHAK_DATABASE__*` variables as needed.
 Tests create and drop a temporary database, so the configured database user
 must have permission to create and drop databases.
 

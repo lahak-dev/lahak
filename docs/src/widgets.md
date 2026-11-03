@@ -9,14 +9,14 @@ returns `Vec<Widget<'_>>` from `get_widgets`; templates render each item with
 
 | Field | Purpose |
 | --- | --- |
-| `id` | HTML `id` used by select controls and custom templates. Derived widgets use `id_<field>`. |
+| `id` | Select/custom-template HTML ID; derived widgets use `id_<field>`. |
 | `name` | Submitted form field name. |
 | `label` | Fluent message identifier for the label. |
 | `input_type` | The control selected by `InputType`. |
 | `value` | Current scalar value; also controls derived checkbox state. |
 | `checked` | Explicit checkbox state. |
-| `required` | Adds the HTML `required` attribute to supported built-in controls. |
-| `disabled`, `readonly` | Available to custom templates; built-in partials do not currently emit them. |
+| `required` | Emits `required` on supported built-in controls. |
+| `disabled`, `readonly` | Custom templates; built-in partials omit them. |
 | `errors` | Validation errors associated with this field. |
 | `options` | `(value, label)` pairs for multiple-choice controls. |
 | `selected_values` | Values selected in multiple-choice controls. |

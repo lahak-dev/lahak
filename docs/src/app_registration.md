@@ -63,7 +63,8 @@ than ASCII letters, digits, hyphens, and underscores, duplicate IDs, and
 duplicate app CLI command names. App commands are added to the shared CLI
 registry with `lahak_core::app::CliCommandRegistry::register_apps`; core and
 host commands are registered with `CliCommandRegistry::register`. The host then
-calls `Args::build_cli` (or `Args::parse`) with the complete registry to validate
+calls `Args::build_cli` (or `Args::parse`) with the complete registry to
+validate
 command names, including conflicts between app and built-in commands. The
 project's `register_apps` helper validates app registrations before they are
 used to build the CLI.
@@ -172,7 +173,8 @@ Lahak Core provides the shared framework assets (including the base stylesheet
 and HTMX) automatically. A host application does not need to define its own
 top-level `RustEmbed` type for those files.
 
-Apps with static files embed them in their own crate using `RustEmbed` and attach
+Apps with static files embed them in their own crate using `RustEmbed` and
+attach
 the asset type to their registration. Apps without static files omit the
 builder call:
 
@@ -189,7 +191,8 @@ pub fn register() -> AppRegistration {
 
 Files are served below `/static/<app-id>/`; for example, `assets/css/blog.css`
 from the app with ID `blog` is available at `/static/blog/css/blog.min.css` if
-the build helper is used; without preprocessing it remains `/static/blog/css/blog.css`.
+the build helper is used; without preprocessing, it remains
+`/static/blog/css/blog.css`.
 An app can opt into the shared preprocessing helper from its own `build.rs`:
 
 ```rust,ignore

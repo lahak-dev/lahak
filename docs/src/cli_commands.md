@@ -5,7 +5,8 @@ dispatched in Lahak.
 
 ## Overview
 
-The CLI command system allows each app to provide its own commands, which are integrated into the main CLI during startup. Each app owns its routes, permissions, and CLI registration.
+The CLI command system lets each app provide commands integrated into the main
+CLI at startup. Each app owns its routes, permissions, and CLI registration.
 
 ## How It Works
 
@@ -43,10 +44,15 @@ pub trait CliCommandHandler: Send + Sync {
 
 ### 3. Command Registration Flow
 
-1. **App Registration**: `server::register_apps` calls each app's `register` function
-2. **Command Registration**: `lahak-core` registers its built-in commands; the host registers host-specific commands such as `run-server`; app commands come from `AppRegistration`
-3. **CLI Building**: `Args::build_cli` builds Clap from the shared `CliCommandRegistry` and validates command-name conflicts
-4. **Command Parsing and Dispatch**: `Args::parse` parses the command and `CliCommandRegistry` routes it to the handler that registered it
+1. **App Registration**: `server::register_apps` calls each app's `register`
+   function.
+2. **Command Registration**: `lahak-core` registers built-in commands; the
+   host registers commands such as `run-server`; app commands come from
+   `AppRegistration`.
+3. **CLI Building**: `Args::build_cli` builds Clap from the shared
+   `CliCommandRegistry` and validates command-name conflicts.
+4. **Command Parsing and Dispatch**: `Args::parse` parses the command, and
+   `CliCommandRegistry` routes it to its registered handler.
 
 The host assembles the registry once at startup:
 
@@ -77,7 +83,12 @@ pub struct AuthCliHandler;
 
 #[async_trait::async_trait]
 impl CliCommandHandler for AuthCliHandler {
-    async fn handle_command(&self, command_name: &str, matches: &ArgMatches, settings: &Settings) {
+    async fn handle_command(
+        &self,
+        command_name: &str,
+        matches: &ArgMatches,
+        settings: &Settings,
+    ) {
         match command_name {
             "create-user" => {
                 let username = matches.get_one::<String>("username").unwrap();
@@ -197,17 +208,21 @@ files that are not part of the current asset set are left untouched.
 
 ### App Commands
 
-App commands are provided by individual apps and typically relate to that app's domain:
+App commands are provided by individual apps and typically relate to that
+app's domain:
 - `create-user` (from the auth app): User management
-- Future examples: `send-email` (from EmailApp), `generate-report` (from ReportsApp), etc.
+- Future examples: `send-email` (from EmailApp), `generate-report` (from
+  ReportsApp), etc.
 
 ## Benefits
 
 1. **Modularity**: Each app owns its CLI commands
-2. **Discoverability**: Commands are automatically available when the app is registered
+2. **Discoverability**: Commands are automatically available when the app is
+   registered.
 3. **Consistency**: Same pattern as routes and admin modules
 4. **Type Safety**: Full use of Clap's type-safe argument parsing
-5. **Maintainability**: CLI code lives with the app that implements the functionality
+5. **Maintainability**: CLI code lives with the app that implements the
+   functionality.
 
 ## Architecture Diagram
 
@@ -236,7 +251,12 @@ Commands can access the database through the `Settings`:
 ```rust
 use lahak_core::db::{get_db_conn, ConnOpts::WithDB};
 
-async fn handle_command(&self, command_name: &str, matches: &ArgMatches, settings: &Settings) {
+async fn handle_command(
+    &self,
+    command_name: &str,
+    matches: &ArgMatches,
+    settings: &Settings,
+) {
     let conn = get_db_conn(&settings.database, WithDB).await;
     // Use conn for database operations
 }
@@ -257,12 +277,16 @@ pub fn get_auth_commands() -> Vec<Command> {
 
 ### Sharing Code Between CLI and Web
 
-Since CLI handlers can access the same models and services as your web routes, you can share business logic:
+CLI handlers can access the same models and services as web routes, so you can
+share business logic:
 
 ```rust
 // In your app's models or services
 impl User {
-    pub async fn create_from_form(conn: &PgPool, form: &NewUserForm) -> Result<User, Error> {
+    pub async fn create_from_form(
+        conn: &PgPool,
+        form: &NewUserForm,
+    ) -> Result<User, Error> {
         // Shared logic used by both CLI and web routes
     }
 }
