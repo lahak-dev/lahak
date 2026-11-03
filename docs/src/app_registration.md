@@ -1,0 +1,105 @@
+# App Registration
+
+An app contributes its routes and other host integrations through an
+`AppRegistration`. The host explicitly registers each app and combines those
+contributions when building the server and CLI.
+
+Apps are Rust crates linked into the host application; registration is not a
+runtime mechanism for loading arbitrary plugins.
+
+## Define an app
+
+An app exposes a function that returns its registration. Give every app a
+stable ID that is unique within the host:
+
+```rust,ignore
+use axum::{routing::get, Router};
+use lahak_core::{app::AppRegistration, state::AppState};
+
+async fn index() -> &'static str {
+    "Hello from the blog app"
+}
+
+pub fn register() -> AppRegistration {
+    let routes: Router<AppState> = Router::new().route("/", get(index));
+
+    AppRegistration::new("blog", "/blog", routes)
+        .with_model_permissions(["post"])
+}
+```
+
+The constructor arguments are:
+
+- **ID** (`"blog"`): stable app identity and namespace. Keep it unchanged
+  between releases, since app-owned resources such as translations and
+  migrations may use it for namespacing.
+- **URL root** (`"/blog"`): prefix where the app's routes are mounted.
+- **Routes**: an Axum `Router<AppState>` containing the app's routes.
+
+An empty URL root merges the app's routes at the top level. Otherwise the host
+nests the router below the specified root. For example, the route `"/"` above
+is served at `/blog/`.
+
+## Register apps with the host
+
+The host calls each app's `register` function and passes the resulting values
+to the application and CLI setup:
+
+```rust,ignore
+pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
+    vec![homepage::register(), auth::register(), blog::register()]
+}
+```
+
+The host should validate the complete list after assembling it:
+
+```rust,ignore
+let registrations = register_apps(&settings);
+lahak_core::app::validate_registrations(&registrations)?;
+```
+
+Validation rejects empty IDs, IDs containing whitespace, duplicate IDs,
+duplicate app CLI command names, and app commands that shadow built-in Lahak
+commands. The server's `register_apps` helper and `Args::build_cli` perform this
+validation for the built-in application setup. Hosts that assemble registrations
+themselves should call `validate_registrations` too.
+
+## Routes and URL roots
+
+Each app owns its router. Lahak combines registered routers at startup: an
+empty root merges the routes directly, while a non-empty root nests them under
+that path. Use app-specific roots to keep route ownership clear, for example
+`/auth`, `/admin`, and `/blog`.
+
+Registration validation checks app IDs and CLI command names; it does not
+resolve overlapping route patterns. Avoid conflicting routes when composing
+routers.
+
+## Permissions
+
+Apps can contribute permission names that Lahak ensures exist in the database:
+
+```rust,ignore
+AppRegistration::new("blog", "/blog", routes)
+    .with_model_permissions(["post"])
+    .with_additional_permissions(["post.publish"])
+    .without_permissions(["post_delete"])
+```
+
+`with_model_permissions` adds the conventional add, change, delete, and view
+permissions for each model name. `with_permissions` sets the permission list;
+`with_additional_permissions` appends to it, and `without_permissions` removes
+the listed names.
+
+## CLI commands
+
+An app can add Clap subcommands and a handler with `.with_cli(commands,
+handler)`. Command names must be globally unique across registered apps and
+must not use a built-in Lahak command name. See [CLI Commands](cli_commands.md)
+for the handler API and examples.
+
+## App-owned resources
+
+Templates can be compiled in the crate that defines their Askama template
+structs. Per-app translation catalogs, migrations, and static assets are not
+yet part of `AppRegistration`; their integration is planned separately.

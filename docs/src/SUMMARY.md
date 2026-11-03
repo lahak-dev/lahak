@@ -3,6 +3,7 @@
 [Introduction](index.md)
 
 - [CLI Commands](cli_commands.md)
+- [App Registration](app_registration.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)
 - [CSRF Protection](csrf.md)

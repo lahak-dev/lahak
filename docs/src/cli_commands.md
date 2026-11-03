@@ -10,11 +10,12 @@ The CLI command system allows each app to provide its own commands, which are in
 
 ### 1. App Registration
 
-Each app exposes a `register` function returning an `AppRegistration` from `src/core/app.rs`:
+Each app exposes a `register` function returning an `AppRegistration` from
+`lahak_core::app`. Give the app a stable, unique ID and specify its route root:
 
 ```rust
 pub fn register() -> AppRegistration {
-    AppRegistration::new("/auth", routes)
+    AppRegistration::new("auth", "/auth", routes)
         .with_model_permissions(["user"])
         .with_additional_permissions(["user.export"])
         .without_permissions(["user.delete"])
@@ -24,7 +25,8 @@ pub fn register() -> AppRegistration {
 
 ### 2. CLI Command Handler Trait
 
-Apps that want to provide CLI commands must implement the `CliCommandHandler` trait:
+Apps that want to provide CLI commands implement `CliCommandHandler` and attach
+it with `.with_cli(...)`:
 
 ```rust
 #[async_trait::async_trait]
@@ -54,8 +56,8 @@ Create a new file in your app's directory (e.g., `src/auth/cli.rs`):
 
 ```rust
 use clap::{ArgMatches, Command};
-use crate::core::app::CliCommandHandler;
-use crate::core::configuration::Settings;
+use lahak_core::app::CliCommandHandler;
+use lahak_core::configuration::Settings;
 
 pub struct AuthCliHandler;
 
@@ -102,13 +104,20 @@ pub fn get_auth_commands() -> Vec<Command> {
 In your app's `mod.rs`, add the CLI module:
 
 ```rust
+use lahak_core::app::AppRegistration;
+
 mod cli;
 
 pub fn register() -> AppRegistration {
-    AppRegistration::new("/auth", routes)
+    AppRegistration::new("auth", "/auth", routes)
         .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)
 }
 ```
+
+App IDs must be unique and contain no whitespace. CLI command names must be
+unique across apps and cannot shadow built-in commands such as `migrate` or
+`run-server`. See [App Registration](app_registration.md) for the complete
+registration contract.
 
 ### Step 3: Test Your Command
 
@@ -129,7 +138,7 @@ cargo run -- create-user --username john --email john@example.com
 
 ### Core Commands
 
-Core commands (defined in `lahak-core/src/cli/args.rs`) include:
+Core commands (defined in `crates/lahak-core/src/cli/args.rs`) include:
 - `run-server`: Start the HTTP server
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
@@ -220,13 +229,15 @@ let user = User::create_from_form(&state.db_pool, &form).await?;
 
 ## Migration Guide
 
-If you have existing CLI commands in the core `lahak-core/src/cli/` directory that should belong to an app:
+If you have existing CLI commands in `crates/lahak-core/src/cli/` that should
+belong to an app:
 
 1. Create a `cli.rs` module in the app's directory
 2. Move the command implementation to the new module
 3. Implement `CliCommandHandler` for the app
-4. Add `get_cli_commands()` and `get_cli_handler()` to the app's `App` impl
-5. Remove the old command from `lahak-core/src/cli/args.rs`
+4. Register them with `.with_cli(commands, handler)` on the app's
+   `AppRegistration`
+5. Remove the old command from `crates/lahak-core/src/cli/args.rs`
 6. Remove any imports in `src/main.rs`
 
 The `create-user` command migration is a good reference example.
