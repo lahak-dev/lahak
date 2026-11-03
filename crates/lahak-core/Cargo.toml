@@ -34,3 +34,6 @@ unic-langid = "0.9.6"
 validator = { version = "0.21.0", features = ["derive"] }
 lahak_derive = { path = "../../lahak_derive" }
 rust-embed = { version = "8.12.0", features = ["mime-guess"] }
+
+[build-dependencies]
+lahak-assets-build = { path = "../lahak-assets-build" }

@@ -162,6 +162,10 @@ lookup behavior.
 
 ### Static assets
 
+Lahak Core provides the shared framework assets (including the base stylesheet
+and HTMX) automatically. A host application does not need to define its own
+top-level `RustEmbed` type for those files.
+
 Apps with static files embed them in their own crate using `RustEmbed` and attach
 the asset type to their registration. Apps without static files omit the
 builder call:

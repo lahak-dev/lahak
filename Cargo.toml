@@ -35,11 +35,6 @@ axum-embed = "0.1.0"
 axum-login = "0.18.0"
 axum_csrf = { version = "0.11.0", features = ["layer"] }
 fluent = "0.17.0"
-rust-embed = { version = "8.12.0", features = [
-    "axum-ex",
-    "compression",
-    "mime-guess",
-] }
 tokio = { version = "1.53.1", features = ["full"] }
 tower-http = { version = "0.7.0", features = ["trace"] }
 tower-sessions = "0.14.0"
@@ -70,6 +65,3 @@ sqlx = { version = "0.8.6", features = [
 ] }
 test-context = "0.5.8"
 uuid = { version = "1.25.0", features = ["v4", "serde"] }
-
-[build-dependencies]
-lahak-assets-build = { path = "crates/lahak-assets-build" }

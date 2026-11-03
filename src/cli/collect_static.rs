@@ -8,7 +8,7 @@ use std::{
 
 use lahak_core::app::AppRegistration;
 
-use crate::static_file::Assets;
+use lahak_core::static_assets::CoreAssets;
 
 /// Copy the registered static assets into a directory matching their URL paths.
 ///
@@ -60,9 +60,9 @@ fn collect_asset_entries(
 ) -> Result<BTreeMap<PathBuf, Cow<'static, [u8]>>, Box<dyn Error>> {
     let mut assets = BTreeMap::new();
 
-    for asset_path in Assets::iter() {
+    for asset_path in CoreAssets::iter() {
         let asset_path = asset_path.into_owned();
-        if let Some(asset) = Assets::get(&asset_path) {
+        if let Some(asset) = CoreAssets::get(&asset_path) {
             insert_asset(&mut assets, &asset_path, asset.data)?;
         }
     }

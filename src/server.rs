@@ -11,7 +11,6 @@ use tower_sessions_core::Expiry;
 use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
-use crate::static_file::Assets;
 use crate::{auth, homepage_and_health};
 use lahak_auth::backend::Backend;
 use lahak_core::app::AppRegistration;
@@ -19,6 +18,7 @@ use lahak_core::configuration::Settings;
 use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::state::AppState;
+use lahak_core::static_assets::CoreAssets;
 
 pub async fn get_listener_and_application(
     settings: &Settings,
@@ -30,7 +30,7 @@ pub async fn get_listener_and_application(
     let auth_backend = Backend::new(db_pool.clone());
     let auth_layer = AuthManagerLayerBuilder::new(auth_backend, session_layer.clone()).build();
 
-    let static_assets = ServeEmbed::<Assets>::new();
+    let static_assets = ServeEmbed::<CoreAssets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
     let registrations = register_apps(settings);
 

@@ -1,8 +1,7 @@
 /target
 /docs/book
 dev.toml
-assets/css/*
-!assets/css/.gitkeep
-assets/js/*
-!assets/js/.gitkeep
+/assets/css/*
+/assets/js/*
+/crates/lahak-core/assets/*
 /crates/lahak-admin/assets/*
