@@ -1,4 +1,5 @@
 pub mod args;
+pub mod collect_static;
 pub mod dump_config;
 pub mod migrate;
 pub mod run_server;

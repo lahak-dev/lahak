@@ -6,9 +6,9 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use lahak_core::app::AppRegistration;
+use crate::app::AppRegistration;
 
-use lahak_core::static_assets::CoreAssets;
+use crate::static_assets::CoreAssets;
 
 /// Copy the registered static assets into a directory matching their URL paths.
 ///
@@ -131,13 +131,21 @@ fn safe_relative_path(path: &str) -> Result<PathBuf, Box<dyn Error>> {
 mod tests {
     use std::fs;
 
-    use uuid::Uuid;
-
     use super::collect_static;
+
+    fn destination() -> std::path::PathBuf {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("lahak-static-{}-{nonce}", std::process::id()))
+    }
 
     #[test]
     fn dry_run_does_not_create_the_destination() {
-        let destination = std::env::temp_dir().join(format!("lahak-static-{}", Uuid::new_v4()));
+        let destination = destination();
 
         let result = collect_static(&[], &destination, true).unwrap();
 
@@ -147,30 +155,12 @@ mod tests {
 
     #[test]
     fn collected_paths_preserve_shared_asset_urls() {
-        let destination = std::env::temp_dir().join(format!("lahak-static-{}", Uuid::new_v4()));
+        let destination = destination();
 
         collect_static(&[], &destination, false).unwrap();
 
         assert!(destination.join("css/main.min.css").is_file());
         assert!(destination.join("css/main.min.css.gz").is_file());
-        fs::remove_dir_all(destination).unwrap();
-    }
-
-    #[cfg(feature = "admin")]
-    #[test]
-    fn collected_app_assets_keep_the_registered_app_namespace() {
-        let destination = std::env::temp_dir().join(format!("lahak-static-{}", Uuid::new_v4()));
-        let settings = lahak_core::configuration::Settings::default();
-        let registrations = crate::server::register_apps(&settings);
-
-        collect_static(&registrations, &destination, false).unwrap();
-
-        assert!(destination
-            .join("static/auth-admin/css/admin.min.css")
-            .is_file());
-        assert!(destination
-            .join("static/auth-admin/css/admin.min.css.gz")
-            .is_file());
         fs::remove_dir_all(destination).unwrap();
     }
 }

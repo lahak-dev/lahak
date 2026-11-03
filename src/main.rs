@@ -1,6 +1,6 @@
-use lahak::cli;
-use lahak::cli::args::{Args, Format};
-use lahak::cli::migrate::{migrate, show_migrations};
+use lahak::core::cli;
+use lahak::core::cli::args::{Args, Format};
+use lahak::core::cli::migrate::{migrate, show_migrations};
 use lahak::core::configuration;
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
 use lahak::server::{get_listener_and_application, register_apps};
@@ -64,9 +64,11 @@ async fn main() {
                 std::process::exit(2);
             };
             let dry_run = matches.get_flag("dry-run");
-            if let Err(error) =
-                cli::collect_static::collect_static(&registrations, destination, dry_run)
-            {
+            if let Err(error) = lahak::core::cli::collect_static::collect_static(
+                &registrations,
+                destination,
+                dry_run,
+            ) {
                 eprintln!("Failed to collect static assets: {error}");
                 std::process::exit(1);
             }
