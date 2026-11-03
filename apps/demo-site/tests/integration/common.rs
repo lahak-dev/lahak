@@ -9,7 +9,7 @@ use lahak_demo::{auth::models::User, core::configuration::settings::DatabaseSett
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
 use sqlx::PgPool;
-use std::sync::Once;
+use std::{path::PathBuf, sync::Once};
 use test_context::AsyncTestContext;
 use tokio::task::JoinHandle;
 use tower_sessions_sqlx_store::PostgresStore;
@@ -65,7 +65,8 @@ impl AsyncTestContext for TestContext {
 /// Get the configuartion for the application, ovveriding some settings for the tests
 pub fn get_tests_configuration() -> Settings {
     TRACING.call_once(init_tracing);
-    let mut c = get_configuration(&None).expect("Failed to read configuration");
+    let config_path = test_config_path();
+    let mut c = get_configuration(&config_path).expect("Failed to read configuration");
     c.application.port = 0; // random OS port
     c.application.host = "127.0.0.1".into();
     c.database.database_name = Uuid::new_v4().to_string();
@@ -73,6 +74,24 @@ pub fn get_tests_configuration() -> Settings {
     c.i18n.direction = "ltr".into();
     c.i18n.supported_languages = vec!["en-US".into(), "he".into()];
     c
+}
+
+/// Cargo runs this integration-test binary from the package directory, but
+/// developers commonly set LAHAK_SETTINGS relative to the workspace root.
+fn test_config_path() -> Option<PathBuf> {
+    let path = std::env::var_os("LAHAK_SETTINGS").map(PathBuf::from)?;
+    if path.is_absolute() || path.exists() {
+        return Some(path);
+    }
+
+    let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(&path);
+    Some(if workspace_path.exists() {
+        workspace_path
+    } else {
+        path
+    })
 }
 
 /// Spawn the axum app with the desired configuration, returns the

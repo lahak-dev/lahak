@@ -30,6 +30,21 @@ are workspace crates under `crates/`. To run the demo website:
 cargo watch -x 'run -p lahak-demo -- run-server'
 ```
 
+## Integration tests
+
+Run the demo site's integration suite with:
+
+```shell
+cargo test
+```
+
+The integration tests use `LAHAK_SETTINGS` if set, resolving a relative path
+from the workspace root when needed. Otherwise they use Lahak's defaults
+(`localhost:5432`, user `postgres`, no password). Set `LAHAK_DATABASE__USERNAME`,
+`LAHAK_DATABASE__PASSWORD`, or other `LAHAK_DATABASE__*` variables as needed.
+Tests create and drop a temporary database, so the configured database user
+must have permission to create and drop databases.
+
 ## Documentation
 
 The project documentation is an [mdBook](https://rust-lang.github.io/mdBook/)
