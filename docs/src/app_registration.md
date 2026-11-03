@@ -58,12 +58,13 @@ let registrations = register_apps(&settings);
 lahak_core::app::validate_registrations(&registrations)?;
 ```
 
-Validation rejects empty IDs, IDs containing characters other than ASCII
-letters, digits, hyphens, and underscores, duplicate IDs, duplicate app CLI
-command names, and app commands that shadow built-in Lahak commands. The
-server's `register_apps` helper and `Args::build_cli` perform this validation
-for the built-in application setup. Hosts that assemble registrations
-themselves should call `validate_registrations` too.
+`validate_registrations` rejects empty IDs, IDs containing characters other
+than ASCII letters, digits, hyphens, and underscores, duplicate IDs, and
+duplicate app CLI command names. Conflicts with built-in command names are
+checked when the host builds the complete CLI with `Args::build_cli`, using its
+registered built-in command definitions. The project's `register_apps` helper
+validates app registrations; hosts assembling their own CLI should also build
+the CLI with their built-in command definitions to check for name conflicts.
 
 ## Routes and URL roots
 

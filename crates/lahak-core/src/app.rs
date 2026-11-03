@@ -203,20 +203,12 @@ pub enum AppRegistrationError {
 
 /// Validate app IDs and CLI command names across a host's registrations.
 ///
-/// Call this once after assembling the host's registrations. IDs and CLI
-/// command names must be globally unique, and apps may not shadow core CLI
-/// commands.
+/// Call this once after assembling the host's registrations. IDs and app CLI
+/// command names must be globally unique. Core command name conflicts are
+/// checked when building the CLI, where the core command definitions live.
 pub fn validate_registrations(
     registrations: &[AppRegistration],
 ) -> Result<(), AppRegistrationError> {
-    const CORE_COMMANDS: [&str; 5] = [
-        "run-server",
-        "dump-config",
-        "migrate",
-        "show-migrations",
-        "collect-static",
-    ];
-
     let mut app_ids = std::collections::HashSet::new();
     let mut cli_commands = std::collections::HashMap::<&str, &str>::new();
 
@@ -237,12 +229,6 @@ pub fn validate_registrations(
 
         for command in &app.cli_commands {
             let command_name = command.get_name();
-            if CORE_COMMANDS.contains(&command_name) {
-                return Err(AppRegistrationError::ReservedCliCommand {
-                    app: app.id.clone(),
-                    command: command_name.to_owned(),
-                });
-            }
             if let Some(first_app) = cli_commands.insert(command_name, app.id.as_str()) {
                 return Err(AppRegistrationError::DuplicateCliCommand {
                     command: command_name.to_owned(),
@@ -401,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    fn registration_validation_rejects_duplicate_and_reserved_cli_commands() {
+    fn registration_validation_rejects_duplicate_app_cli_commands() {
         let first = registration("app-one").with_cli(vec![Command::new("export")], NoopHandler);
         let second = registration("app-two").with_cli(vec![Command::new("export")], NoopHandler);
         assert_eq!(
@@ -410,26 +396,6 @@ mod tests {
                 command: "export".to_owned(),
                 first_app: "app-one".to_owned(),
                 second_app: "app-two".to_owned(),
-            })
-        );
-
-        let migrate_registration =
-            registration("app-one").with_cli(vec![Command::new("migrate")], NoopHandler);
-        assert_eq!(
-            validate_registrations(&[migrate_registration]),
-            Err(AppRegistrationError::ReservedCliCommand {
-                app: "app-one".to_owned(),
-                command: "migrate".to_owned(),
-            })
-        );
-
-        let collect_static_registration =
-            registration("app-one").with_cli(vec![Command::new("collect-static")], NoopHandler);
-        assert_eq!(
-            validate_registrations(&[collect_static_registration]),
-            Err(AppRegistrationError::ReservedCliCommand {
-                app: "app-one".to_owned(),
-                command: "collect-static".to_owned(),
             })
         );
     }

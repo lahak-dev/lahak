@@ -43,10 +43,10 @@ pub trait CliCommandHandler: Send + Sync {
 ### 3. Command Registration Flow
 
 1. **App Registration**: `server::register_apps` calls each app's `register` function
-2. **Command Collection**: Startup collects commands from the returned `AppRegistration` values
-3. **CLI Building**: The CLI is built using `Args::build_cli(registrations)`, including core and app commands
+2. **Core Command Registration**: The host defines built-in commands alongside their handlers in `src/cli_commands.rs`
+3. **CLI Building**: `Args::build_cli` combines those command definitions with commands from the returned `AppRegistration` values
 4. **Command Parsing**: Arguments are parsed against the complete command set
-5. **Command Routing**: When a command is executed, the matching app handler is called
+5. **Command Routing**: The host dispatches built-in commands through their registered handlers and app commands through their app handler
 
 ## Creating a CLI Command for Your App
 
@@ -138,7 +138,7 @@ cargo run -- create-user --username john --email john@example.com
 
 ### Core Commands
 
-Core commands (defined in `crates/lahak-core/src/cli/args.rs`) include:
+Built-in commands (registered with their handlers in `src/cli_commands.rs`) include:
 - `run-server`: Start the HTTP server
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
@@ -260,18 +260,3 @@ let user = User::create_from_form(&conn, &form).await?;
 // Also used in web route handler
 let user = User::create_from_form(&state.db_pool, &form).await?;
 ```
-
-## Migration Guide
-
-If you have existing CLI commands in `crates/lahak-core/src/cli/` that should
-belong to an app:
-
-1. Create a `cli.rs` module in the app's directory
-2. Move the command implementation to the new module
-3. Implement `CliCommandHandler` for the app
-4. Register them with `.with_cli(commands, handler)` on the app's
-   `AppRegistration`
-5. Remove the old command from `crates/lahak-core/src/cli/args.rs`
-6. Remove any imports in `src/main.rs`
-
-The `create-user` command migration is a good reference example.

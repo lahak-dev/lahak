@@ -1,9 +1,9 @@
-use lahak::core::cli;
-use lahak::core::cli::args::{Args, Format};
-use lahak::core::cli::migrate::{migrate, show_migrations};
+mod cli_commands;
+
+use lahak::core::cli::args::Args;
 use lahak::core::configuration;
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
-use lahak::server::{get_listener_and_application, register_apps};
+use lahak::server::register_apps;
 
 #[tokio::main]
 async fn main() {
@@ -20,78 +20,13 @@ async fn main() {
 
     let registrations = register_apps(&configuration);
 
-    // Now parse args with all app commands available
-    let args = Args::parse(&registrations);
+    // Parse with built-in and app-provided commands available.
+    let commands = cli_commands::commands();
+    let clap_commands = cli_commands::clap_commands(&commands);
+    let args = Args::parse(&registrations, &clap_commands);
 
     let subscriber = get_subscriber("info".into());
     init_subscriber(subscriber);
 
-    match args.command.as_deref() {
-        Some("dump-config") => {
-            let format = args
-                .get_subcommand_matches()
-                .get_one::<Format>("format")
-                .copied()
-                .unwrap_or(Format::Toml);
-            cli::dump_config::dump_config(&configuration, &format)
-        }
-        Some("run-server") => {
-            let (listener, app, session_store) = get_listener_and_application(&configuration).await;
-            cli::run_server::run_server(&configuration, listener, app, session_store).await
-        }
-        Some("migrate") => {
-            if let Err(error) = migrate(&configuration, &registrations).await {
-                eprintln!("Migration failed: {error}");
-                std::process::exit(1);
-            }
-        }
-        Some("show-migrations") => {
-            if let Err(error) = show_migrations(&configuration, &registrations).await {
-                eprintln!("Could not show migrations: {error}");
-                std::process::exit(1);
-            }
-        }
-        Some("collect-static") => {
-            let matches = args.get_subcommand_matches();
-            let destination = matches
-                .get_one::<std::path::PathBuf>("destination")
-                .or(configuration.staticfiles.output_dir.as_ref());
-            let Some(destination) = destination else {
-                eprintln!("Error: no destination configured for collect-static.");
-                eprintln!(
-                    "Set [staticfiles].output_dir in the config file or pass --destination <DIR>."
-                );
-                std::process::exit(2);
-            };
-            let dry_run = matches.get_flag("dry-run");
-            if let Err(error) = lahak::core::cli::collect_static::collect_static(
-                &registrations,
-                destination,
-                dry_run,
-            ) {
-                eprintln!("Failed to collect static assets: {error}");
-                std::process::exit(1);
-            }
-        }
-        Some(command_name) => {
-            // Try to handle as an app command
-            let handled = lahak::core::app::handle_cli_command(
-                command_name,
-                args.get_subcommand_matches(),
-                &configuration,
-                &registrations,
-            )
-            .await;
-
-            if !handled {
-                eprintln!("Unknown command: {}", command_name);
-                std::process::exit(1);
-            }
-        }
-        None => {
-            // This shouldn't happen due to arg_required_else_help, but just in case
-            eprintln!("No command provided");
-            std::process::exit(1);
-        }
-    }
+    cli_commands::dispatch(&commands, &args, &configuration, &registrations).await;
 }

@@ -12,10 +12,10 @@ The reusable pieces are split into workspace crates:
 - `lahak-auth-admin` — the optional user/group admin integration
 - `lahak_derive` — procedural macros used by the framework
 
-Core CLI commands (`run-server`, `dump-config`, `migrate`, and
-`show-migrations`) are provided by `lahak-core`. Feature crates contribute
-their own commands through `AppRegistration`; for example, `lahak-auth`
-provides `create-user`. The root crate only wires the application together.
+The application registers its built-in CLI commands and handlers together in
+`src/cli_commands.rs`; shared command functionality lives in `lahak-core`.
+Feature crates contribute their own commands through `AppRegistration`; for
+example, `lahak-auth` provides `create-user`.
 
 The application enables admin by default. Build it without admin routes and
 the auth-admin crates with:
