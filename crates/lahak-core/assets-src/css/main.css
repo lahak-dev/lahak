@@ -1,80 +1,120 @@
 :root {
-    --pico-color-red-900: #30130a;
-    --pico-color-red-550: #c52f21;
-    --pico-color-red-50: #faeeeb;
-    --pico-color-green-900: #131f07;
-    --pico-color-green-550: #33790f;
-    --pico-color-green-50: #d7fbc1;
-    --pico-color-amber-900: #231a03;
-    --pico-color-amber-550: #876400;
-    --pico-color-amber-50: #fcefd9;
+  --pico-color-red-900: #30130a;
+  --pico-color-red-550: #c52f21;
+  --pico-color-red-50: #faeeeb;
+  --pico-color-green-900: #131f07;
+  --pico-color-green-550: #33790f;
+  --pico-color-green-50: #d7fbc1;
+  --pico-color-amber-900: #231a03;
+  --pico-color-amber-550: #876400;
+  --pico-color-amber-50: #fcefd9;
 }
 
 .alert {
-    margin-bottom: var(--pico-spacing);
-    padding: var(--pico-form-element-spacing-vertical)
-        var(--pico-form-element-spacing-horizontal);
-    border-radius: var(--pico-border-radius);
+  margin-bottom: var(--pico-spacing);
+  padding: var(--pico-form-element-spacing-vertical)
+    var(--pico-form-element-spacing-horizontal);
+  border-radius: var(--pico-border-radius);
 }
 
 .alert-error {
-    background-color: var(--pico-color-red-50);
-    color: var(--pico-color-red-550);
+  background-color: var(--pico-color-red-50);
+  color: var(--pico-color-red-550);
 
-    @media only screen and (prefers-color-scheme: dark) {
-        background-color: var(--pico-color-red-900);
-        color: var(--pico-color-red-50);
-    }
+  @media only screen and (prefers-color-scheme: dark) {
+    background-color: var(--pico-color-red-900);
+    color: var(--pico-color-red-50);
+  }
 }
 
 .alert-success {
-    background-color: var(--pico-color-green-50);
-    color: var(--pico-color-green-550);
+  background-color: var(--pico-color-green-50);
+  color: var(--pico-color-green-550);
 
-    @media only screen and (prefers-color-scheme: dark) {
-        background-color: var(--pico-color-green-900);
-        color: var(--pico-color-green-50);
-    }
+  @media only screen and (prefers-color-scheme: dark) {
+    background-color: var(--pico-color-green-900);
+    color: var(--pico-color-green-50);
+  }
 }
 
 .alert-warning {
-    background-color: var(--pico-color-amber-50);
-    color: var(--pico-color-amber-550);
+  background-color: var(--pico-color-amber-50);
+  color: var(--pico-color-amber-550);
 
-    @media only screen and (prefers-color-scheme: dark) {
-        background-color: var(--pico-color-amber-900);
-        color: var(--pico-color-amber-50);
-    }
+  @media only screen and (prefers-color-scheme: dark) {
+    background-color: var(--pico-color-amber-900);
+    color: var(--pico-color-amber-50);
+  }
 }
 
 [dir="rtl"] nav[aria-label="breadcrumb"] ul li:not(:last-child) ::after {
-    content: none;
+  content: none;
 }
 
 /* Allow p inside small invalid inputs */
 :where(input, select, textarea, fieldset, .grid)[aria-invalid="true"]
-    + small
-    p {
-    color: inherit;
+  + small
+  p {
+  color: inherit;
 }
 
 /* correctly handle link buttons in grid */
 .grid p [role="button"] {
-    display: block;
+  display: block;
 }
 
 .checkbox-grid {
-    grid-template-columns: 1fr;
+  grid-template-columns: 1fr;
 }
 
 @media (min-width: 768px) {
-    .checkbox-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
+  .checkbox-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (min-width: 1024px) {
-    .checkbox-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
+  .checkbox-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Use sensible font-sizes and widths */
+@media (min-width: 576px) {
+  :root {
+    --pico-font-size: 100%;
+    /* Original: 106.25% */
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --pico-font-size: 100%;
+    /* Original: 112.5% */
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --pico-font-size: 100%;
+    /* Original: 118.75% */
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --pico-font-size: 100%;
+    /* Original: 125% */
+  }
+}
+
+@media (min-width: 1536px) {
+  :root {
+    --pico-font-size: 100%;
+    /* Original: 131.25% */
+  }
+
+  .container {
+    max-width: 1200px;
+  }
 }
