@@ -81,6 +81,9 @@ routers.
 
 Apps can contribute permission names that Lahak ensures exist in the database:
 
+For admin modules, the conventional model permissions and the extra gate around
+the admin app are described in [Admin](admin.md#access-and-permissions).
+
 ```rust,ignore
 AppRegistration::new("blog", "/blog", routes)
     .with_model_permissions(["post"])
