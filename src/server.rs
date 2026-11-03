@@ -2,6 +2,7 @@ use axum::{middleware, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
+use clap::Command;
 #[cfg(feature = "admin")]
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -15,12 +16,36 @@ use tracing::Level;
 
 use crate::{auth, homepage_and_health};
 use lahak_auth::backend::Backend;
-use lahak_core::app::AppRegistration;
+use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
 use lahak_core::configuration::Settings;
 use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
+
+struct RunServerCommand;
+
+#[async_trait::async_trait]
+impl HostCliCommandHandler for RunServerCommand {
+    async fn handle_command(
+        &self,
+        _command_name: &str,
+        _matches: &clap::ArgMatches,
+        settings: &Settings,
+        _registrations: &[AppRegistration],
+    ) {
+        let (listener, app, session_store) = get_listener_and_application(settings).await;
+        lahak_core::cli::run_server::run_server(settings, listener, app, session_store).await;
+    }
+}
+
+/// Register the host's server command, whose handler builds this app's server.
+pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
+    registry.register(
+        Command::new("run-server").about("Run the http server"),
+        RunServerCommand,
+    );
+}
 
 pub async fn get_listener_and_application(
     settings: &Settings,

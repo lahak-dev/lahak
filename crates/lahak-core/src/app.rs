@@ -214,13 +214,15 @@ pub enum AppRegistrationError {
     },
     #[error("app `{app}` uses reserved core CLI command name `{command}`")]
     ReservedCliCommand { app: String, command: String },
+    #[error("core CLI command `{0}` is registered more than once")]
+    DuplicateCoreCliCommand(String),
 }
 
 /// Validate app IDs and CLI command names across a host's registrations.
 ///
 /// Call this once after assembling the host's registrations. IDs and app CLI
 /// command names must be globally unique. Core command name conflicts are
-/// checked when building the CLI, where the core command definitions live.
+/// checked when building the unified CLI command registry.
 pub fn validate_registrations(
     registrations: &[AppRegistration],
 ) -> Result<(), AppRegistrationError> {
@@ -268,6 +270,149 @@ pub trait CliCommandHandler: Send + Sync {
     );
 }
 
+/// Handler interface for commands registered by the host rather than an app.
+///
+/// Host commands receive the app registrations as well as settings, which is
+/// useful for commands such as migrations and static asset collection.
+#[async_trait::async_trait]
+pub trait HostCliCommandHandler: Send + Sync {
+    async fn handle_command(
+        &self,
+        command_name: &str,
+        matches: &clap::ArgMatches,
+        settings: &Settings,
+        registrations: &[AppRegistration],
+    );
+}
+
+enum CommandHandler {
+    App(Arc<dyn CliCommandHandler>),
+    Host(Arc<dyn HostCliCommandHandler>),
+}
+
+enum CommandOwner {
+    App(String),
+    Host,
+}
+
+struct RegisteredCliCommand {
+    command: Command,
+    handler: CommandHandler,
+    owner: CommandOwner,
+}
+
+/// The unified set of CLI commands exposed by a host.
+///
+/// App commands are added from their `AppRegistration`s, while host commands
+/// are registered directly. Parsing and dispatch both use this same registry.
+#[derive(Default)]
+pub struct CliCommandRegistry {
+    commands: Vec<RegisteredCliCommand>,
+}
+
+impl CliCommandRegistry {
+    /// Add the CLI commands contributed by registered apps.
+    pub fn register_apps(
+        &mut self,
+        registrations: &[AppRegistration],
+    ) -> Result<(), AppRegistrationError> {
+        validate_registrations(registrations)?;
+
+        for app in registrations {
+            let Some(handler) = app.cli_handler.as_ref() else {
+                continue;
+            };
+            for command in &app.cli_commands {
+                self.commands.push(RegisteredCliCommand {
+                    command: command.clone(),
+                    handler: CommandHandler::App(Arc::clone(handler)),
+                    owner: CommandOwner::App(app.id.clone()),
+                });
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Register a host-owned command and its handler.
+    pub fn register(&mut self, command: Command, handler: impl HostCliCommandHandler + 'static) {
+        self.commands.push(RegisteredCliCommand {
+            command,
+            handler: CommandHandler::Host(Arc::new(handler)),
+            owner: CommandOwner::Host,
+        });
+    }
+
+    pub(crate) fn command_definitions(&self) -> impl Iterator<Item = &Command> {
+        self.commands.iter().map(|registered| &registered.command)
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), AppRegistrationError> {
+        let mut names = std::collections::HashMap::<&str, &CommandOwner>::new();
+
+        for registered in &self.commands {
+            let name = registered.command.get_name();
+            if let Some(first_owner) = names.insert(name, &registered.owner) {
+                match (first_owner, &registered.owner) {
+                    (CommandOwner::App(first_app), CommandOwner::App(second_app)) => {
+                        return Err(AppRegistrationError::DuplicateCliCommand {
+                            command: name.to_owned(),
+                            first_app: first_app.clone(),
+                            second_app: second_app.clone(),
+                        });
+                    }
+                    (CommandOwner::App(app), CommandOwner::Host)
+                    | (CommandOwner::Host, CommandOwner::App(app)) => {
+                        return Err(AppRegistrationError::ReservedCliCommand {
+                            app: app.clone(),
+                            command: name.to_owned(),
+                        });
+                    }
+                    (CommandOwner::Host, CommandOwner::Host) => {
+                        return Err(AppRegistrationError::DuplicateCoreCliCommand(
+                            name.to_owned(),
+                        ));
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Dispatch a parsed command to the handler that registered it.
+    pub async fn dispatch(
+        &self,
+        command_name: &str,
+        matches: &clap::ArgMatches,
+        settings: &Settings,
+        registrations: &[AppRegistration],
+    ) -> bool {
+        let Some(registered) = self
+            .commands
+            .iter()
+            .find(|registered| registered.command.get_name() == command_name)
+        else {
+            return false;
+        };
+
+        match &registered.handler {
+            CommandHandler::App(handler) => {
+                handler
+                    .handle_command(command_name, matches, settings)
+                    .await;
+            }
+            CommandHandler::Host(handler) => {
+                handler
+                    .handle_command(command_name, matches, settings, registrations)
+                    .await;
+            }
+        }
+
+        true
+    }
+}
+
 pub fn get_routes(registrations: &[AppRegistration]) -> Router<AppState> {
     registrations.iter().fold(Router::new(), |router, app| {
         let app_routes = app
@@ -306,37 +451,6 @@ pub async fn ensure_permissions(db_pool: PgPool, registrations: &[AppRegistratio
     } else {
         tracing::error!("Failed to insert permissions: {:?}", result);
     }
-}
-
-pub fn get_cli_commands(registrations: &[AppRegistration]) -> Vec<Command> {
-    registrations
-        .iter()
-        .flat_map(|app| app.cli_commands.clone())
-        .collect()
-}
-
-pub async fn handle_cli_command(
-    command_name: &str,
-    matches: &clap::ArgMatches,
-    settings: &Settings,
-    registrations: &[AppRegistration],
-) -> bool {
-    for app in registrations {
-        if app
-            .cli_commands
-            .iter()
-            .any(|command| command.get_name() == command_name)
-        {
-            if let Some(handler) = &app.cli_handler {
-                handler
-                    .handle_command(command_name, matches, settings)
-                    .await;
-                return true;
-            }
-        }
-    }
-
-    false
 }
 
 #[cfg(test)]

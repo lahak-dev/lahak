@@ -2224,6 +2224,7 @@ name = "lahak"
 version = "0.1.0"
 dependencies = [
  "askama",
+ "async-trait",
  "axum",
  "axum-embed",
  "axum-login",

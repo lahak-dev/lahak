@@ -1,6 +1,7 @@
 # CLI Commands Architecture
 
-This document explains how the app-based CLI command system works in Lahak.
+This document explains how app, core, and host CLI commands are registered and
+dispatched in Lahak.
 
 ## Overview
 
@@ -43,10 +44,23 @@ pub trait CliCommandHandler: Send + Sync {
 ### 3. Command Registration Flow
 
 1. **App Registration**: `server::register_apps` calls each app's `register` function
-2. **Core Command Registration**: The host defines built-in commands alongside their handlers in `src/cli_commands.rs`
-3. **CLI Building**: `Args::build_cli` combines those command definitions with commands from the returned `AppRegistration` values
-4. **Command Parsing**: Arguments are parsed against the complete command set
-5. **Command Routing**: The host dispatches built-in commands through their registered handlers and app commands through their app handler
+2. **Command Registration**: `lahak-core` registers its built-in commands; the host registers host-specific commands such as `run-server`; app commands come from `AppRegistration`
+3. **CLI Building**: `Args::build_cli` builds Clap from the shared `CliCommandRegistry` and validates command-name conflicts
+4. **Command Parsing and Dispatch**: `Args::parse` parses the command and `CliCommandRegistry` routes it to the handler that registered it
+
+The host assembles the registry once at startup:
+
+```rust,ignore
+let mut cli = CliCommandRegistry::default();
+cli.register_apps(&registrations)?;
+lahak_core::cli::commands::register(&mut cli);
+server::register_cli_commands(&mut cli);
+
+let args = Args::parse(&cli);
+```
+
+`AppRegistration::with_cli(...)` remains the app-facing API; apps do not need to
+interact with the registry directly.
 
 ## Creating a CLI Command for Your App
 
@@ -138,14 +152,15 @@ cargo run -- create-user --username john --email john@example.com
 
 ### Core Commands
 
-Built-in commands (registered with their handlers in `src/cli_commands.rs`) include:
-- `run-server`: Start the HTTP server
+Core commands (registered in `lahak-core/src/cli/commands.rs`) include:
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
 - `show-migrations`: Display migration status
 - `collect-static`: Export embedded static files to a directory
 
-These are system-level commands that don't belong to any specific app.
+These are framework-level commands that don't belong to any specific app. The
+host registers `run-server` in `src/server.rs`, because constructing the server
+depends on the host application's routes and middleware.
 
 `migrate` collects migration sets from registered apps, validates their
 dependencies, and applies pending migrations in topological order.
@@ -201,16 +216,15 @@ main.rs
   ├─→ Call each app's register function
    │     ├─→ auth::register → auth routes, CLI commands, and admin modules
    │     ├─→ homepage_and_health::register → no commands
-  │
-  ├─→ Build CLI dynamically
-  │     ├─→ Core commands (run-server, migrate, etc.)
-  │     └─→ App commands (create-user, etc.)
-  │
-  ├─→ Parse arguments
-  │
-  └─→ Route to handler
-        ├─→ Core commands → handled in main.rs
-        └─→ App commands → routed to app's CliCommandHandler
+   │
+   ├─→ Populate CliCommandRegistry
+   │     ├─→ Core commands → lahak-core
+   │     ├─→ Host commands → server module (run-server)
+   │     └─→ App commands → AppRegistration
+   │
+   ├─→ Build CLI and parse arguments from the registry
+   │
+   └─→ Dispatch through the registered command handler
 ```
 
 ## Advanced Usage

@@ -6,15 +6,16 @@ Opinionated web development framework
 
 The reusable pieces are split into workspace crates:
 
-- `lahak-core` — configuration, application registration, admin module contract, forms, widgets, and shared HTTP helpers
+- `lahak-core` — configuration, application registration, built-in CLI commands, admin module contract, forms, widgets, and shared HTTP helpers
 - `lahak-auth` — authentication, users, permissions, routes, auth CLI commands, and built-in user/group admin modules
 - `lahak-admin` — the reusable admin site and module framework
 - `lahak_derive` — procedural macros used by the framework
 
-The application registers its built-in CLI commands and handlers together in
-`src/cli_commands.rs`; shared command functionality lives in `lahak-core`.
-Feature crates contribute their own commands through `AppRegistration`; for
-example, `lahak-auth` provides `create-user`.
+Built-in commands are registered by `lahak-core`; the host registers
+`run-server` alongside them because it owns server construction. Feature crates
+contribute their own commands through `AppRegistration`; for example,
+`lahak-auth` provides `create-user`. All commands are combined in one CLI
+registry.
 
 The application enables admin by default. Build it without admin routes with:
 

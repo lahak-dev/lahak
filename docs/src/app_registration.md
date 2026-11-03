@@ -60,11 +60,13 @@ lahak_core::app::validate_registrations(&registrations)?;
 
 `validate_registrations` rejects empty IDs, IDs containing characters other
 than ASCII letters, digits, hyphens, and underscores, duplicate IDs, and
-duplicate app CLI command names. Conflicts with built-in command names are
-checked when the host builds the complete CLI with `Args::build_cli`, using its
-registered built-in command definitions. The project's `register_apps` helper
-validates app registrations; hosts assembling their own CLI should also build
-the CLI with their built-in command definitions to check for name conflicts.
+duplicate app CLI command names. App commands are added to the shared CLI
+registry with `lahak_core::app::CliCommandRegistry::register_apps`; core and
+host commands are registered with `CliCommandRegistry::register`. The host then
+calls `Args::build_cli` (or `Args::parse`) with the complete registry to validate
+command names, including conflicts between app and built-in commands. The
+project's `register_apps` helper validates app registrations before they are
+used to build the CLI.
 
 ## Routes and URL roots
 

@@ -1,5 +1,4 @@
-mod cli_commands;
-
+use lahak::core::app::CliCommandRegistry;
 use lahak::core::cli::args::Args;
 use lahak::core::configuration;
 use lahak::core::telemetry::{get_subscriber, init_subscriber};
@@ -20,13 +19,36 @@ async fn main() {
 
     let registrations = register_apps();
 
-    // Parse with built-in and app-provided commands available.
-    let commands = cli_commands::commands();
-    let clap_commands = cli_commands::clap_commands(&commands);
-    let args = Args::parse(&registrations, &clap_commands);
+    // Register built-in and app-provided commands in one CLI registry.
+    let mut commands = CliCommandRegistry::default();
+    commands
+        .register_apps(&registrations)
+        .expect("invalid app registrations");
+    lahak::core::cli::commands::register(&mut commands);
+    lahak::server::register_cli_commands(&mut commands);
+    let args = Args::parse(&commands);
 
     let subscriber = get_subscriber("info".into());
     init_subscriber(subscriber);
 
-    cli_commands::dispatch(&commands, &args, &configuration, &registrations).await;
+    match args.command.as_deref() {
+        Some(command_name) => {
+            if !commands
+                .dispatch(
+                    command_name,
+                    args.get_subcommand_matches(),
+                    &configuration,
+                    &registrations,
+                )
+                .await
+            {
+                eprintln!("Unknown command: {command_name}");
+                std::process::exit(1);
+            }
+        }
+        None => {
+            eprintln!("No command provided");
+            std::process::exit(1);
+        }
+    }
 }
