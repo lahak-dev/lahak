@@ -16,7 +16,7 @@ name = "lahak"
 
 [workspace]
 members = [
-    "lahak_derive",
+    "crates/lahak_derive",
     "crates/lahak-core",
     "crates/lahak-auth",
     "crates/lahak-admin",
@@ -44,7 +44,7 @@ tower-sessions-core = { version = "0.14.0", features = [
 ] }
 tower-sessions-sqlx-store = { version = "0.15.0", features = ["postgres"] }
 tracing = "0.1.44"
-lahak_derive = { path = "./lahak_derive/" }
+lahak_derive = { path = "crates/lahak_derive" }
 lahak-core = { path = "crates/lahak-core" }
 lahak-auth = { path = "crates/lahak-auth" }
 lahak-auth-admin = { path = "crates/lahak-auth-admin", optional = true }

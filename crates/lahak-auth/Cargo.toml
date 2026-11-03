@@ -13,7 +13,7 @@ axum-htmx = "0.8.1"
 clap = { version = "4.6.6", features = ["derive", "cargo"] }
 djangohashers = "1.8.4"
 lahak-core = { path = "../lahak-core" }
-lahak_derive = { path = "../../lahak_derive" }
+lahak_derive = { path = "../lahak_derive" }
 serde = { version = "1.0.229", features = ["derive"] }
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "uuid", "time", "json"] }
 time = "0.3.55"
