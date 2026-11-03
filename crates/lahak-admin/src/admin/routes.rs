@@ -8,12 +8,12 @@ use axum::response::{IntoResponse, Response};
 use axum_csrf::CsrfToken;
 use tower_sessions::Session;
 
-use crate::admin::module::{AdminForm, AdminMeta, AdminModule};
+use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
     AdminModelIndexTemplate,
 };
-use lahak_auth::backend::AuthSession;
+use lahak_core::admin::{AdminAuthorizer, AdminMeta, AdminPermission};
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
@@ -21,22 +21,24 @@ use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
 
-use super::access::AdminAccessPerm;
 use super::extractors::{AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminListAccess};
 
 pub async fn admin_index(
     State(state): State<AppState>,
     meta: TemplateMeta,
-    auth_session: AuthSession,
     Extension(modules): Extension<Arc<Vec<&'static AdminMeta>>>,
+    Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
+    request: Request,
 ) -> Response {
+    let (mut parts, _) = request.into_parts();
     let mut grouped_admins: HashMap<&str, Vec<&'static AdminMeta>> = HashMap::new();
     for admin_meta in modules.iter().copied() {
-        if AdminAccessPerm::Any
-            .is_valid_for(
-                auth_session.user.as_ref(),
-                &state.db_pool,
+        if authorizer
+            .is_allowed(
+                &mut parts,
+                &state,
                 admin_meta.model_name,
+                AdminPermission::Any,
             )
             .await
         {
@@ -54,7 +56,7 @@ pub async fn admin_index(
     .into_response()
 }
 
-pub async fn admin_list<M: AdminModule>(
+pub async fn admin_list<M: AdminCrudModule>(
     AdminListAccess::<M> { can_add, .. }: AdminListAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -82,7 +84,7 @@ pub async fn admin_list<M: AdminModule>(
     .into_response()
 }
 
-pub async fn admin_item_new<M: AdminModule>(
+pub async fn admin_item_new<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -104,24 +106,27 @@ pub async fn admin_item_new<M: AdminModule>(
     (token, template).into_response()
 }
 
-pub async fn admin_item_edit<M: AdminModule>(
+pub async fn admin_item_edit<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
-    auth_session: AuthSession,
     Path(item_id): Path<String>,
     token: CsrfToken,
+    Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
+    request: Request,
 ) -> Response {
     let form = match M::get_edit_form(&state, &item_id).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
+    let (mut parts, _) = request.into_parts();
     let can_delete = M::supports_delete()
-        && AdminAccessPerm::Delete
-            .is_valid_for(
-                auth_session.user.as_ref(),
-                &state.db_pool,
+        && authorizer
+            .is_allowed(
+                &mut parts,
+                &state,
                 M::META.model_name,
+                AdminPermission::Delete,
             )
             .await;
     let template = render_form::<M, M::EditForm>(
@@ -136,7 +141,7 @@ pub async fn admin_item_edit<M: AdminModule>(
     (token, template).into_response()
 }
 
-fn render_form<M: AdminModule, F: AdminForm>(
+fn render_form<M: AdminCrudModule, F: AdminForm>(
     state: &AppState,
     meta: TemplateMeta,
     form: Option<F>,
@@ -180,7 +185,7 @@ fn render_form<M: AdminModule, F: AdminForm>(
     }
 }
 
-pub async fn admin_item_delete_confirm<M: AdminModule>(
+pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -213,7 +218,7 @@ pub async fn admin_item_delete_confirm<M: AdminModule>(
     (token, template).into_response()
 }
 
-async fn submit_admin_form<M: AdminModule, F: AdminForm>(
+async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     state: &AppState,
     meta: TemplateMeta,
     session: &Session,
@@ -259,7 +264,7 @@ async fn submit_admin_form<M: AdminModule, F: AdminForm>(
     }
 }
 
-pub async fn admin_item_delete<M: AdminModule>(
+pub async fn admin_item_delete<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -292,7 +297,7 @@ pub async fn admin_item_delete<M: AdminModule>(
     }
 }
 
-pub async fn admin_item_add_post<M: AdminModule>(
+pub async fn admin_item_add_post<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -302,7 +307,7 @@ pub async fn admin_item_add_post<M: AdminModule>(
     submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form).await
 }
 
-pub async fn admin_item_edit_post<M: AdminModule>(
+pub async fn admin_item_edit_post<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,

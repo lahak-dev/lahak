@@ -2,6 +2,8 @@ use axum::{middleware, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use axum_login::AuthManagerLayerBuilder;
+#[cfg(feature = "admin")]
+use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
 use tower_livereload::LiveReloadLayer;
@@ -32,7 +34,7 @@ pub async fn get_listener_and_application(
 
     let static_assets = ServeEmbed::<CoreAssets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
-    let registrations = register_apps(settings);
+    let registrations = register_apps();
 
     let app_state = AppState {
         settings: settings.clone(),
@@ -40,8 +42,12 @@ pub async fn get_listener_and_application(
         supported_languages: AppState::supported_languages(settings),
     };
 
+    let routes = lahak_core::app::get_routes(&registrations);
+    #[cfg(feature = "admin")]
+    let routes = routes.merge(get_admin_routes(settings, &registrations));
+
     let mut app = Router::new()
-        .merge(lahak_core::app::get_routes(&registrations))
+        .merge(routes)
         .merge(lahak_core::static_assets::get_static_routes(&registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
@@ -72,14 +78,39 @@ pub async fn get_listener_and_application(
     (listener, app, session_store)
 }
 
-#[cfg_attr(not(feature = "admin"), allow(unused_variables))]
-pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
-    #[cfg(feature = "admin")]
-    let mut registrations = vec![homepage_and_health::register(), auth::register()];
-    #[cfg(not(feature = "admin"))]
+pub fn register_apps() -> Vec<AppRegistration> {
     let registrations = vec![homepage_and_health::register(), auth::register()];
-    #[cfg(feature = "admin")]
-    registrations.push(lahak_auth_admin::register(settings));
     lahak_core::app::validate_registrations(&registrations).expect("invalid app registrations");
     registrations
+}
+
+#[cfg(feature = "admin")]
+fn get_admin_routes(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+) -> Router<lahak_core::state::AppState> {
+    use axum::Extension;
+    use axum_login::predicate_required;
+    use lahak_admin::AdminSite;
+    use lahak_core::{admin::AdminAuthorizer, i18n::AppTranslationContext, state::AppState};
+
+    let site = registrations
+        .iter()
+        .flat_map(|registration| registration.admin_modules())
+        .fold(AdminSite::new(), |site, module| {
+            site.register(module.as_ref())
+        });
+    let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(lahak_auth::admin::AuthAdminAuthorizer);
+    let routes = site
+        .routes()
+        .layer(Extension(authorizer))
+        .layer(Extension(AppTranslationContext::new(
+            "auth-admin".to_owned(),
+            Some(&*lahak_admin::LOCALES),
+        )))
+        .layer(predicate_required!(
+            lahak_auth::admin::can_connect_to_admin,
+            lahak_auth::routes::create_redirect_for_login()
+        ));
+    Router::<AppState>::new().nest(&settings.application.admin_url, routes)
 }

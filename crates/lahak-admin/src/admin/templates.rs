@@ -7,8 +7,8 @@ use axum::response::{IntoResponse, Response};
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
-use crate::admin::module::{AdminFormAction, AdminMeta};
-use lahak_core::extractors::TemplateMeta;
+use crate::admin::module::AdminFormAction;
+use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
 
 pub struct DynTemplatePage(pub Box<dyn DynTemplate + Send>);
 

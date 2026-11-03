@@ -8,6 +8,7 @@ use fluent_templates::Loader;
 use sqlx::PgPool;
 use thiserror::Error;
 
+use super::admin::AdminModule;
 use super::configuration::settings::Settings;
 use super::i18n::AppTranslationContext;
 use super::migrations::AppMigration;
@@ -28,6 +29,7 @@ use super::static_assets::AppStaticAssets;
 /// ```ignore
 /// AppRegistration::new("auth", "/auth", routes)
 ///     .with_model_permissions(["user"])
+///     .with_admin_module(UserAdmin)
 ///     .with_cli(commands, handler)
 ///     .with_static_assets::<AuthAssets>()
 ///     .with_translations(&*AUTH_LOCALES)
@@ -43,6 +45,7 @@ pub struct AppRegistration {
     pub(crate) static_assets: Option<AppStaticAssets>,
     pub(crate) translations: Option<&'static (dyn Loader + Send + Sync)>,
     pub(crate) migrations: Option<&'static [AppMigration]>,
+    pub(crate) admin_modules: Vec<Box<dyn AdminModule>>,
 }
 
 impl AppRegistration {
@@ -66,6 +69,7 @@ impl AppRegistration {
             static_assets: None,
             translations: None,
             migrations: None,
+            admin_modules: vec![],
         }
     }
 
@@ -82,6 +86,17 @@ impl AppRegistration {
     /// Return this app's embedded static asset provider, if it has one.
     pub fn static_assets(&self) -> Option<&AppStaticAssets> {
         self.static_assets.as_ref()
+    }
+
+    /// Return the admin modules contributed by this app.
+    pub fn admin_modules(&self) -> &[Box<dyn AdminModule>] {
+        &self.admin_modules
+    }
+
+    /// Contribute an admin module to be mounted by the host.
+    pub fn with_admin_module<M: AdminModule>(mut self, module: M) -> Self {
+        self.admin_modules.push(Box::new(module));
+        self
     }
 
     /// Set the permissions contributed by this app.

@@ -133,7 +133,7 @@ pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
         .expect("Failed to create database");
 
     let db_conn = get_db_conn(config, ConnOpts::WithDB).await;
-    let registrations = lahak::server::register_apps(&Settings::default());
+    let registrations = lahak::server::register_apps();
     lahak::core::migrations::run_migrations(&db_conn, &registrations)
         .await
         .unwrap();

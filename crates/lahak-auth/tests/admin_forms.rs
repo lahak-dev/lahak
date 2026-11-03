@@ -1,4 +1,6 @@
-use lahak_auth_admin::forms::{AdminGroupForm, AdminUserFormEdit, AdminUserPasswordForm};
+#![cfg(feature = "admin")]
+
+use lahak_auth::admin::forms::{AdminGroupForm, AdminUserFormEdit, AdminUserPasswordForm};
 use lahak_core::forms::{CsrfProtected, LahakForm};
 
 #[test]

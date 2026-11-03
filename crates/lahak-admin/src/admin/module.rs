@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use lahak_core::{
+    admin::AdminMeta,
     extractors::TemplateMeta,
     forms::{CsrfProtected, LahakForm},
     state::AppState,
@@ -17,42 +18,7 @@ use super::routes::{
     admin_item_edit_post, admin_item_new, admin_list,
 };
 
-/// Static metadata for an admin module (URLs, labels, list columns).
-pub struct AdminMeta {
-    pub model_name: &'static str,
-    pub verbose_name: &'static str,
-    pub verbose_name_plural: &'static str,
-    pub group_title: &'static str,
-    pub list_columns: &'static [&'static str],
-    pub id_column_name: &'static str,
-    pub link_column_indexes: &'static [usize],
-}
-
-impl AdminMeta {
-    pub const fn new(
-        model_name: &'static str,
-        verbose_name: &'static str,
-        verbose_name_plural: &'static str,
-        group_title: &'static str,
-        list_columns: &'static [&'static str],
-    ) -> Self {
-        Self {
-            model_name,
-            verbose_name,
-            verbose_name_plural,
-            group_title,
-            list_columns,
-            id_column_name: "id",
-            link_column_indexes: &[0],
-        }
-    }
-
-    pub fn link_value<'a>(&self, row: &'a Value) -> &'a str {
-        row.get(self.id_column_name).unwrap().as_str().unwrap()
-    }
-}
-
-/// Data passed to [AdminModule::get_index_template] for rendering the list page.
+/// Data passed to the admin index template for rendering the list page.
 pub struct AdminListContext {
     pub meta: TemplateMeta,
     pub admin_meta: &'static AdminMeta,
@@ -137,7 +103,7 @@ impl AdminForm for NoAdminForm {
 }
 
 #[async_trait::async_trait]
-pub trait AdminModule: Send + Sync + 'static {
+pub trait AdminCrudModule: Send + Sync + 'static {
     const META: &'static AdminMeta;
     type AddForm: AdminForm + DeserializeOwned;
     type EditForm: AdminForm + DeserializeOwned;

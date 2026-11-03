@@ -1,19 +1,14 @@
-use std::sync::Arc;
-
-use crate::admin::module::{AdminMeta, AdminModule};
 use axum::Router;
-use lahak_core::state::AppState;
+use lahak_core::{
+    admin::{AdminMeta, AdminModule},
+    state::AppState,
+};
 
-pub mod access;
 pub mod errors;
 pub mod extractors;
 pub mod module;
 pub mod routes;
 pub mod templates;
-
-pub struct AdminApp {
-    routes: Router<AppState>,
-}
 
 pub struct AdminSite {
     routes: Router<AppState>,
@@ -28,24 +23,18 @@ impl AdminSite {
         }
     }
 
-    pub fn register<M: AdminModule>(mut self) -> Self {
-        self.routes = self
-            .routes
-            .nest(&format!("/{}/", M::META.model_name), M::get_routes());
-        self.metadata.push(M::META);
+    pub fn register(mut self, module: &dyn AdminModule) -> Self {
+        self.routes = self.routes.nest(
+            &format!("/{}/", module.metadata().model_name),
+            module.routes(),
+        );
+        self.metadata.push(module.metadata());
         self
-    }
-}
-
-impl AdminApp {
-    pub fn new(site: AdminSite) -> Self {
-        let metadata = Arc::new(site.metadata);
-        Self {
-            routes: site.routes.layer(axum::Extension(metadata)),
-        }
     }
 
     pub fn routes(&self) -> Router<AppState> {
-        self.routes.clone()
+        self.routes
+            .clone()
+            .layer(axum::Extension(std::sync::Arc::new(self.metadata.clone())))
     }
 }

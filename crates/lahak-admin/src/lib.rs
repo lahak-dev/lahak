@@ -1,8 +1,9 @@
 pub mod admin;
 mod i18n;
 
-pub use admin::{AdminApp, AdminSite};
+pub use admin::AdminSite;
 pub use i18n::LOCALES;
+pub use lahak_core::admin::AdminMeta;
 
 #[derive(rust_embed::RustEmbed, Clone)]
 #[folder = "assets/"]

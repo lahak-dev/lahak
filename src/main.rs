@@ -18,7 +18,7 @@ async fn main() {
     let configuration =
         configuration::get_configuration(&config_path).expect("Error getting configuration");
 
-    let registrations = register_apps(&configuration);
+    let registrations = register_apps();
 
     // Parse with built-in and app-provided commands available.
     let commands = cli_commands::commands();

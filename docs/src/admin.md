@@ -2,43 +2,32 @@
 
 `lahak-admin` provides a reusable admin site: an index of registered modules,
 list pages, and the standard add, edit, and delete-confirmation flows. It does
-not infer database models or perform persistence automatically. Each app
-defines its modules, forms, queries, and writes, then mounts the resulting
-`AdminApp` like any other Lahak app.
+not infer database models or perform persistence automatically. Apps contribute
+`AdminModule` instances through `AppRegistration`; the host assembles one
+`AdminSite`, mounts it, and applies the site-wide access gate.
 
 ## Register an admin app
 
-Build an `AdminSite`, register each module, and expose its routes through an
-`AppRegistration`:
+Register modules alongside the app's other contributions. Apps do not construct
+admin routes or install the site-wide predicate:
 
 ```rust,ignore
-use axum_login::predicate_required;
-use lahak_admin::{AdminApp, AdminSite};
 use lahak_core::app::AppRegistration;
 
-pub fn register(settings: &lahak_core::configuration::Settings) -> AppRegistration {
-    let site = AdminSite::new()
-        .register::<PostAdmin>()
-        .register::<CategoryAdmin>();
-    let routes = AdminApp::new(site).routes().layer(predicate_required!(
-        lahak_admin::admin::access::can_connect_to_admin,
-        lahak_auth::routes::create_redirect_for_login()
-    ));
-
-    AppRegistration::new("blog-admin", settings.application.admin_url.clone(), routes)
+pub fn register() -> AppRegistration {
+    AppRegistration::new("blog", "/blog", axum::Router::new())
+        .with_admin_module(PostAdmin)
+        .with_admin_module(CategoryAdmin)
         .with_model_permissions(["post", "category"])
-        .with_static_assets::<lahak_admin::StaticAssets>()
-        .with_translations(&*lahak_admin::LOCALES)
 }
 ```
 
-The route predicate is the outer, site-wide gate used by Lahak's auth admin
-app: anonymous users are redirected to login, and only users marked as admins
-or superusers can enter. If an app uses a different authentication setup, apply
-its equivalent gate. `AppRegistration` mounts the routes at
-`settings.application.admin_url`; see [App Registration](app_registration.md)
-for how the host combines registrations. The static assets and translations
-are optional if the host supplies alternatives.
+The host mounts all contributed modules at the configured admin URL and applies
+the site-wide access gate. With the built-in auth integration, anonymous users
+are redirected to login and only admin users or superusers can enter. The admin
+assets and translations are provided by the host's `lahak-admin` integration.
+The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the built-in
+auth integration supplies `AuthAdminAuthorizer`.
 
 ## Access and permissions
 
@@ -73,12 +62,15 @@ action when the user has delete access.
 
 ## Define a module
 
-An `AdminModule` connects a module's metadata, forms, and data operations to the
-standard routes. `AdminMeta` defines the URL segment, singular and plural
-labels, the index grouping, and the keys to show in each list row:
+Core's object-safe `AdminModule` contract exposes metadata and a complete router.
+`AdminCrudModule` in `lahak-admin` provides the typed forms and data operations
+used by the standard routes. `AdminMeta` defines the URL segment, singular and
+plural labels, the index grouping, and the keys to show in each list row:
 
 ```rust,ignore
-use lahak_admin::admin::module::{AdminMeta, AdminModule};
+use axum::Router;
+use lahak_admin::admin::module::AdminCrudModule;
+use lahak_core::{admin::{AdminMeta, AdminModule}, state::AppState};
 
 const POST_META: AdminMeta = AdminMeta::new(
     "post",       // URL segment and permission prefix
@@ -91,12 +83,19 @@ const POST_META: AdminMeta = AdminMeta::new(
 pub struct PostAdmin;
 
 #[async_trait::async_trait]
-impl AdminModule for PostAdmin {
+impl AdminCrudModule for PostAdmin {
     const META: &'static AdminMeta = &POST_META;
     type AddForm = PostForm;
     type EditForm = PostForm;
 
     // Implement get_list, get_add_form, get_edit_form, and persistence below.
+}
+
+impl AdminModule for PostAdmin {
+    fn metadata(&self) -> &'static AdminMeta { &POST_META }
+    fn routes(&self) -> Router<AppState> {
+        <Self as AdminCrudModule>::get_routes()
+    }
 }
 ```
 
@@ -200,5 +199,5 @@ lookups use the registered app catalog and then the global catalog. See
 [Internationalization](i18n.md#app-specific-catalogs) for catalog setup.
 
 For a working example of the built-in user and group modules, see
-`crates/lahak-auth-admin/src/admin.rs` and the integration coverage in
+`crates/lahak-auth/src/admin/modules.rs` and the integration coverage in
 `tests/integration/admin.rs`.

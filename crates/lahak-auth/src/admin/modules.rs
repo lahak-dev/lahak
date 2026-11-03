@@ -11,11 +11,14 @@ use axum::{
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
-use crate::forms::{AdminUserFormEdit, AdminUserFormNew};
+use crate::admin::forms::{
+    AdminGroupForm, AdminUserFormEdit, AdminUserFormNew, AdminUserPasswordForm,
+};
+use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
-use lahak_admin::admin::module::{AdminForm, AdminFormAction, AdminMeta, AdminModule};
-use lahak_auth::models::User;
+use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
+use lahak_core::admin::{AdminMeta, AdminModule};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::{CsrfProtected, LahakForm};
 use lahak_core::i18n_args;
@@ -23,8 +26,7 @@ use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
 use tower_sessions::Session;
 
-use crate::forms::{AdminGroupForm, AdminUserPasswordForm};
-use crate::models::{GroupInAdminList, UserInAdminList};
+use crate::admin::models::{GroupInAdminList, UserInAdminList};
 
 pub(crate) struct UserAdmin {}
 
@@ -37,7 +39,7 @@ const USER_META: AdminMeta = AdminMeta::new(
 );
 
 #[async_trait::async_trait]
-impl AdminModule for UserAdmin {
+impl AdminCrudModule for UserAdmin {
     const META: &'static AdminMeta = &USER_META;
     type AddForm = AdminUserFormNew;
     type EditForm = AdminUserFormEdit;
@@ -130,8 +132,18 @@ impl AdminModule for UserAdmin {
     }
 }
 
+impl AdminModule for UserAdmin {
+    fn metadata(&self) -> &'static AdminMeta {
+        &USER_META
+    }
+
+    fn routes(&self) -> axum::Router<AppState> {
+        <Self as AdminCrudModule>::get_routes()
+    }
+}
+
 #[derive(Template, TemplateResponse)]
-#[template(path = "change_password.html")]
+#[template(path = "admin/change_password.html")]
 struct ChangePasswordTemplate {
     meta: TemplateMeta,
     form: AdminUserPasswordForm,
@@ -251,7 +263,7 @@ const GROUP_META: AdminMeta = AdminMeta::new(
 );
 
 #[async_trait::async_trait]
-impl AdminModule for GroupAdmin {
+impl AdminCrudModule for GroupAdmin {
     const META: &'static AdminMeta = &GROUP_META;
     type AddForm = AdminGroupForm;
     type EditForm = AdminGroupForm;
@@ -304,6 +316,16 @@ impl AdminModule for GroupAdmin {
             .bind(group_id)
             .fetch_one(&state.db_pool)
             .await?)
+    }
+}
+
+impl AdminModule for GroupAdmin {
+    fn metadata(&self) -> &'static AdminMeta {
+        &GROUP_META
+    }
+
+    fn routes(&self) -> axum::Router<AppState> {
+        <Self as AdminCrudModule>::get_routes()
     }
 }
 

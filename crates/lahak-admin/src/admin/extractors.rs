@@ -3,45 +3,49 @@ use std::marker::PhantomData;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
+use lahak_core::admin::{AdminAuthorizer, AdminPermission};
+use std::sync::Arc;
 
-use lahak_auth::backend::AuthSession;
 use lahak_core::state::AppState;
 
-use super::access::AdminAccessPerm;
-use super::module::AdminModule;
+use super::module::AdminCrudModule;
 
 async fn require_perm<S, M>(
     parts: &mut Parts,
     state: &S,
-    perm: AdminAccessPerm,
+    perm: AdminPermission,
 ) -> Result<(), StatusCode>
 where
     AppState: FromRef<S>,
     S: Send + Sync,
-    M: AdminModule,
+    M: AdminCrudModule,
 {
-    if matches!(perm, AdminAccessPerm::Change) && !M::supports_change() {
+    if matches!(perm, AdminPermission::Change) && !M::supports_change() {
         return Err(StatusCode::FORBIDDEN);
     }
-    let auth_session = AuthSession::from_request_parts(parts, state)
-        .await
-        .map_err(|_| StatusCode::UNAUTHORIZED)?;
     let app_state = AppState::from_ref(state);
-    perm.require_for(
-        auth_session.user.as_ref(),
-        &app_state.db_pool,
-        M::META.model_name,
-    )
-    .await
+    let authorizer = parts
+        .extensions
+        .get::<Arc<dyn AdminAuthorizer>>()
+        .cloned()
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    if authorizer
+        .is_allowed(parts, &app_state, M::META.model_name, perm)
+        .await
+    {
+        Ok(())
+    } else {
+        Err(StatusCode::FORBIDDEN)
+    }
 }
 
 /// Admin list access: requires view permission; includes whether the user can add.
-pub struct AdminListAccess<M: AdminModule> {
+pub struct AdminListAccess<M: AdminCrudModule> {
     pub can_add: bool,
     _module: PhantomData<M>,
 }
 
-impl<M: AdminModule> AdminListAccess<M> {
+impl<M: AdminCrudModule> AdminListAccess<M> {
     pub fn new(can_add: bool) -> Self {
         Self {
             can_add,
@@ -54,73 +58,71 @@ impl<S, M> FromRequestParts<S> for AdminListAccess<M>
 where
     AppState: FromRef<S>,
     S: Send + Sync,
-    M: AdminModule,
+    M: AdminCrudModule,
 {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        require_perm::<S, M>(parts, state, AdminAccessPerm::Any).await?;
-        let auth_session = AuthSession::from_request_parts(parts, state)
-            .await
-            .map_err(|_| StatusCode::UNAUTHORIZED)?;
+        require_perm::<S, M>(parts, state, AdminPermission::Any).await?;
         let app_state = AppState::from_ref(state);
-        let can_add = AdminAccessPerm::Add
-            .is_valid_for(
-                auth_session.user.as_ref(),
-                &app_state.db_pool,
-                M::META.model_name,
-            )
+        let authorizer = parts
+            .extensions
+            .get::<Arc<dyn AdminAuthorizer>>()
+            .cloned()
+            .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+        let can_add = authorizer
+            .is_allowed(parts, &app_state, M::META.model_name, AdminPermission::Add)
             .await;
         Ok(Self::new(can_add))
     }
 }
 
-pub struct AdminAddAccess<M: AdminModule>(PhantomData<M>);
+pub struct AdminAddAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminAddAccess<M>
 where
     AppState: FromRef<S>,
     S: Send + Sync,
-    M: AdminModule,
+    M: AdminCrudModule,
 {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        require_perm::<S, M>(parts, state, AdminAccessPerm::Add)
+        require_perm::<S, M>(parts, state, AdminPermission::Add)
             .await
             .map(|_| Self(PhantomData))
     }
 }
 
-pub struct AdminChangeAccess<M: AdminModule>(PhantomData<M>);
+pub struct AdminChangeAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminChangeAccess<M>
 where
     AppState: FromRef<S>,
     S: Send + Sync,
-    M: AdminModule,
+    M: AdminCrudModule,
 {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        require_perm::<S, M>(parts, state, AdminAccessPerm::Change)
+        require_perm::<S, M>(parts, state, AdminPermission::Change)
             .await
             .map(|_| Self(PhantomData))
     }
 }
 
-pub struct AdminDeleteAccess<M: AdminModule>(PhantomData<M>);
+pub struct AdminDeleteAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminDeleteAccess<M>
 where
     AppState: FromRef<S>,
     S: Send + Sync,
-    M: AdminModule,
+    M: AdminCrudModule,
 {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        require_perm::<S, M>(parts, state, AdminAccessPerm::Delete)
+        require_perm::<S, M>(parts, state, AdminPermission::Delete)
             .await
             .map(|_| Self(PhantomData))
     }

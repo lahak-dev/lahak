@@ -15,16 +15,13 @@ fn collect_static_keeps_registered_app_assets_under_the_app_id() {
         .as_nanos();
     let destination =
         std::env::temp_dir().join(format!("lahak-static-{}-{nonce}", std::process::id()));
-    let settings = lahak::core::configuration::Settings::default();
-    let registrations = lahak::server::register_apps(&settings);
+    let registrations = lahak::server::register_apps();
 
     lahak::core::cli::collect_static::collect_static(&registrations, &destination, false).unwrap();
 
+    assert!(destination.join("static/auth/css/admin.min.css").is_file());
     assert!(destination
-        .join("static/auth-admin/css/admin.min.css")
-        .is_file());
-    assert!(destination
-        .join("static/auth-admin/css/admin.min.css.gz")
+        .join("static/auth/css/admin.min.css.gz")
         .is_file());
     std::fs::remove_dir_all(destination).unwrap();
 }
@@ -47,7 +44,7 @@ async fn static_file_handler_works(ctx: &mut TestContext) {
 #[test_context(TestContext)]
 #[tokio::test]
 async fn app_static_assets_are_served_from_their_namespace(ctx: &mut TestContext) {
-    let resp = reqwest::get(ctx.url("/static/auth-admin/css/admin.min.css"))
+    let resp = reqwest::get(ctx.url("/static/auth/css/admin.min.css"))
         .await
         .unwrap();
 
@@ -59,7 +56,7 @@ async fn app_static_assets_are_served_from_their_namespace(ctx: &mut TestContext
     assert!(resp.text().await.unwrap().contains("admin-listing"));
 
     let resp = reqwest::Client::new()
-        .get(ctx.url("/static/auth-admin/css/admin.min.css"))
+        .get(ctx.url("/static/auth/css/admin.min.css"))
         .header(ACCEPT_ENCODING, "gzip")
         .send()
         .await
@@ -71,7 +68,7 @@ async fn app_static_assets_are_served_from_their_namespace(ctx: &mut TestContext
 #[test_context(TestContext)]
 #[tokio::test]
 async fn unregistered_app_assets_are_not_served(ctx: &mut TestContext) {
-    let resp = reqwest::get(ctx.url("/static/auth-admin/css/admin.min.css"))
+    let resp = reqwest::get(ctx.url("/static/auth/css/admin.min.css"))
         .await
         .unwrap();
 

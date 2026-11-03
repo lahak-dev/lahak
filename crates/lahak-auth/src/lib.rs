@@ -1,3 +1,5 @@
+#[cfg(feature = "admin")]
+pub mod admin;
 pub mod backend;
 mod cli;
 pub mod errors;
@@ -27,7 +29,7 @@ pub async fn template_user(mut request: Request, next: Next) -> Response {
 }
 
 pub fn register() -> AppRegistration {
-    AppRegistration::new(
+    let registration = AppRegistration::new(
         "auth",
         "/auth",
         Router::new()
@@ -37,5 +39,13 @@ pub fn register() -> AppRegistration {
     .with_model_permissions(["user", "group"])
     .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)
     .with_translations(&*i18n::LOCALES)
-    .with_migrations(migrations::AUTH_MIGRATIONS)
+    .with_migrations(migrations::AUTH_MIGRATIONS);
+
+    #[cfg(feature = "admin")]
+    let registration = registration
+        .with_admin_module(admin::modules::UserAdmin {})
+        .with_admin_module(admin::modules::GroupAdmin {})
+        .with_static_assets::<lahak_admin::StaticAssets>();
+
+    registration
 }

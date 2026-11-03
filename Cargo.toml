@@ -20,13 +20,12 @@ members = [
     "crates/lahak-core",
     "crates/lahak-auth",
     "crates/lahak-admin",
-    "crates/lahak-auth-admin",
     "crates/lahak-assets-build",
 ]
 
 [features]
 default = ["admin"]
-admin = ["dep:lahak-auth-admin"]
+admin = ["lahak-auth/admin", "dep:lahak-admin"]
 
 [dependencies]
 askama = { version = "0.16.0" }
@@ -48,7 +47,7 @@ tracing = "0.1.44"
 lahak_derive = { path = "crates/lahak_derive" }
 lahak-core = { path = "crates/lahak-core" }
 lahak-auth = { path = "crates/lahak-auth" }
-lahak-auth-admin = { path = "crates/lahak-auth-admin", optional = true }
+lahak-admin = { path = "crates/lahak-admin", optional = true }
 tower-livereload = "0.10.3"
 
 [dev-dependencies]

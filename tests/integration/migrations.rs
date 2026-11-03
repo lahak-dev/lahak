@@ -6,7 +6,7 @@ use test_context::test_context;
 #[test_context(TestContext)]
 #[tokio::test]
 async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestContext) {
-    let registrations = register_apps(&ctx.settings);
+    let registrations = register_apps();
     let migrations = migration_status(&ctx.db_pool, &registrations)
         .await
         .unwrap();

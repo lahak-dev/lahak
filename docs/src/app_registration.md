@@ -154,8 +154,8 @@ previous single-migrator SQLx history table.
 An app can attach its own Fluent loader to its registration:
 
 ```rust,ignore
-AppRegistration::new("auth-admin", "/admin", routes)
-    .with_translations(&*lahak_admin::LOCALES)
+AppRegistration::new("blog", "/blog", routes)
+    .with_translations(&*BLOG_LOCALES)
 ```
 
 The stable app ID selects the catalog for that app's routes. Message IDs remain

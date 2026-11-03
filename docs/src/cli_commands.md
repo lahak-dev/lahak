@@ -175,7 +175,7 @@ cargo run -- collect-static --destination /srv/www
 ```
 
 The output includes paths such as `css/main.min.css` and
-`static/auth-admin/css/admin.min.css`, which mirror the paths requested by the
+`static/auth/css/admin.min.css`, which mirror the paths requested by the
 browser. Compressed `.gz` sidecars are exported too, so a front-end HTTP server
 such as nginx can serve them when the client accepts gzip. Existing destination
 files that are not part of the current asset set are left untouched.
@@ -199,9 +199,8 @@ App commands are provided by individual apps and typically relate to that app's 
 ```
 main.rs
   ├─→ Call each app's register function
-  │     ├─→ auth::register → provides create-user command
-  │     ├─→ homepage_and_health::register → no commands
-   │     └─→ lahak-auth-admin::register → no commands
+   │     ├─→ auth::register → auth routes, CLI commands, and admin modules
+   │     ├─→ homepage_and_health::register → no commands
   │
   ├─→ Build CLI dynamically
   │     ├─→ Core commands (run-server, migrate, etc.)

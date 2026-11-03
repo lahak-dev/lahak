@@ -19,7 +19,7 @@ pub struct AppTranslationContext {
 }
 
 impl AppTranslationContext {
-    pub(crate) fn new(app_id: String, loader: Option<&'static (dyn Loader + Send + Sync)>) -> Self {
+    pub fn new(app_id: String, loader: Option<&'static (dyn Loader + Send + Sync)>) -> Self {
         Self { app_id, loader }
     }
 
