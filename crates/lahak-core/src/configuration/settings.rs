@@ -1,5 +1,6 @@
 use super::defaults;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 #[derive(Deserialize, Serialize, Clone, Default)]
 #[serde(default)]
@@ -7,6 +8,21 @@ pub struct Settings {
     pub application: ApplicationSettings,
     pub database: DatabaseSettings,
     pub i18n: I18nSettings,
+    pub staticfiles: StaticFilesSettings,
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(default)]
+pub struct StaticFilesSettings {
+    /// Directory used by `collect-static` unless overridden on the command line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_dir: Option<PathBuf>,
+}
+
+impl Default for StaticFilesSettings {
+    fn default() -> Self {
+        Self { output_dir: None }
+    }
 }
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -77,5 +93,22 @@ impl Default for DatabaseSettings {
             database_name: defaults::DEFAULT_DB_NAME.to_string(),
             require_tls: defaults::DEFAULT_DB_REQUIRE_TLS,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Settings, StaticFilesSettings};
+
+    #[test]
+    fn static_files_output_directory_is_optional_by_default() {
+        assert_eq!(StaticFilesSettings::default().output_dir, None);
+    }
+
+    #[test]
+    fn dumpable_default_configuration_omits_unset_staticfiles_destination() {
+        let configuration = toml::to_string(&Settings::default()).unwrap();
+
+        assert!(!configuration.contains("output_dir"));
     }
 }

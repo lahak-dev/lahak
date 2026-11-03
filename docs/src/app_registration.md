@@ -137,4 +137,5 @@ fn main() {
 The helper minifies and gzips CSS, gzips JavaScript, and copies other files
 unchanged into the directory embedded by `RustEmbed`. An app with no static
 files does not need the build helper, an asset type, or a host-side manifest
-entry.
+entry. To export all registered assets for a front-end server, see
+[Collecting Static Assets](cli_commands.md#collecting-static-assets).

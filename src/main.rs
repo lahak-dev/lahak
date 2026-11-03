@@ -41,6 +41,26 @@ async fn main() {
         }
         Some("migrate") => migrate(&configuration).await,
         Some("show-migrations") => show_migrations(&configuration).await,
+        Some("collect-static") => {
+            let matches = args.get_subcommand_matches();
+            let destination = matches
+                .get_one::<std::path::PathBuf>("destination")
+                .or(configuration.staticfiles.output_dir.as_ref());
+            let Some(destination) = destination else {
+                eprintln!("Error: no destination configured for collect-static.");
+                eprintln!(
+                    "Set [staticfiles].output_dir in the config file or pass --destination <DIR>."
+                );
+                std::process::exit(2);
+            };
+            let dry_run = matches.get_flag("dry-run");
+            if let Err(error) =
+                cli::collect_static::collect_static(&registrations, destination, dry_run)
+            {
+                eprintln!("Failed to collect static assets: {error}");
+                std::process::exit(1);
+            }
+        }
         Some(command_name) => {
             // Try to handle as an app command
             let handled = lahak::core::app::handle_cli_command(

@@ -70,6 +70,11 @@ impl AppRegistration {
         &self.url_root
     }
 
+    /// Return this app's embedded static asset provider, if it has one.
+    pub fn static_assets(&self) -> Option<&AppStaticAssets> {
+        self.static_assets.as_ref()
+    }
+
     /// Set the permissions contributed by this app.
     pub fn with_permissions(
         mut self,
@@ -178,7 +183,13 @@ pub enum AppRegistrationError {
 pub fn validate_registrations(
     registrations: &[AppRegistration],
 ) -> Result<(), AppRegistrationError> {
-    const CORE_COMMANDS: [&str; 4] = ["run-server", "dump-config", "migrate", "show-migrations"];
+    const CORE_COMMANDS: [&str; 5] = [
+        "run-server",
+        "dump-config",
+        "migrate",
+        "show-migrations",
+        "collect-static",
+    ];
 
     let mut app_ids = std::collections::HashSet::new();
     let mut cli_commands = std::collections::HashMap::<&str, &str>::new();
@@ -368,13 +379,23 @@ mod tests {
             })
         );
 
-        let registration =
+        let migrate_registration =
             registration("app-one").with_cli(vec![Command::new("migrate")], NoopHandler);
         assert_eq!(
-            validate_registrations(&[registration]),
+            validate_registrations(&[migrate_registration]),
             Err(AppRegistrationError::ReservedCliCommand {
                 app: "app-one".to_owned(),
                 command: "migrate".to_owned(),
+            })
+        );
+
+        let collect_static_registration =
+            registration("app-one").with_cli(vec![Command::new("collect-static")], NoopHandler);
+        assert_eq!(
+            validate_registrations(&[collect_static_registration]),
+            Err(AppRegistrationError::ReservedCliCommand {
+                app: "app-one".to_owned(),
+                command: "collect-static".to_owned(),
             })
         );
     }

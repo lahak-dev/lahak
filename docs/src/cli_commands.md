@@ -143,8 +143,36 @@ Core commands (defined in `crates/lahak-core/src/cli/args.rs`) include:
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
 - `show-migrations`: Display migration status
+- `collect-static`: Export embedded static files to a directory
 
 These are system-level commands that don't belong to any specific app.
+
+### Collecting Static Assets
+
+`collect-static` writes shared and registered app assets to a directory while
+preserving their URL paths. The destination is optional; configure a default
+with:
+
+```toml
+[staticfiles]
+output_dir = "staticfiles"
+```
+
+If neither this setting nor `--destination` is provided, the command explains
+how to set one and exits without writing files. `--destination` overrides the
+configured path for one invocation. Use `-n` / `--dry-run` to list the planned
+files without writing anything:
+
+```bash
+cargo run -- collect-static --dry-run
+cargo run -- collect-static --destination /srv/www
+```
+
+The output includes paths such as `css/main.min.css` and
+`static/auth-admin/css/admin.min.css`, which mirror the paths requested by the
+browser. Compressed `.gz` sidecars are exported too, so a front-end HTTP server
+such as nginx can serve them when the client accepts gzip. Existing destination
+files that are not part of the current asset set are left untouched.
 
 ### App Commands
 
