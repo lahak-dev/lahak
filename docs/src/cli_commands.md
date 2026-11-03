@@ -114,10 +114,10 @@ pub fn register() -> AppRegistration {
 }
 ```
 
-App IDs must be unique and contain no whitespace. CLI command names must be
-unique across apps and cannot shadow built-in commands such as `migrate` or
-`run-server`. See [App Registration](app_registration.md) for the complete
-registration contract.
+App IDs must be unique and contain only ASCII letters, digits, hyphens, and
+underscores. CLI command names must be unique across apps and cannot shadow
+built-in commands such as `migrate` or `run-server`. See
+[App Registration](app_registration.md) for the complete registration contract.
 
 ### Step 3: Test Your Command
 

@@ -51,10 +51,6 @@
     content: none;
 }
 
-table.admin-listing th {
-    text-align: center;
-}
-
 /* Allow p inside small invalid inputs */
 :where(input, select, textarea, fieldset, .grid)[aria-invalid="true"]
     + small

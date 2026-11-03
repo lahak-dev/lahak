@@ -15,7 +15,14 @@ path = "src/main.rs"
 name = "lahak"
 
 [workspace]
-members = ["lahak_derive", "crates/lahak-core", "crates/lahak-auth", "crates/lahak-admin", "crates/lahak-auth-admin"]
+members = [
+    "lahak_derive",
+    "crates/lahak-core",
+    "crates/lahak-auth",
+    "crates/lahak-admin",
+    "crates/lahak-auth-admin",
+    "crates/lahak-assets-build",
+]
 
 [features]
 default = ["admin"]
@@ -65,5 +72,4 @@ test-context = "0.5.8"
 uuid = { version = "1.25.0", features = ["v4", "serde"] }
 
 [build-dependencies]
-flate2 = "1.1.9"
-lightningcss = "1.0.0-alpha.72"
+lahak-assets-build = { path = "crates/lahak-assets-build" }

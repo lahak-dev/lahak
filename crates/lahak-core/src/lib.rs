@@ -8,6 +8,7 @@ pub mod http;
 pub mod i18n;
 pub mod messages;
 pub mod state;
+pub mod static_assets;
 pub mod telemetry;
 pub mod widgets;
 

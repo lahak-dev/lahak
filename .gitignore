@@ -5,3 +5,4 @@ assets/css/*
 !assets/css/.gitkeep
 assets/js/*
 !assets/js/.gitkeep
+/crates/lahak-admin/assets/*

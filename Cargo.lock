@@ -2277,13 +2277,12 @@ dependencies = [
  "axum_csrf",
  "djangohashers",
  "fake",
- "flate2",
  "fluent",
+ "lahak-assets-build",
  "lahak-auth",
  "lahak-auth-admin",
  "lahak-core",
  "lahak_derive",
- "lightningcss",
  "reqwest",
  "rust-embed",
  "scraper",
@@ -2309,9 +2308,11 @@ dependencies = [
  "axum-login",
  "axum_csrf",
  "fluent",
+ "lahak-assets-build",
  "lahak-auth",
  "lahak-core",
  "lahak_derive",
+ "rust-embed",
  "serde",
  "serde_json",
  "sqlx",
@@ -2319,6 +2320,14 @@ dependencies = [
  "tower-sessions",
  "uuid",
  "validator",
+]
+
+[[package]]
+name = "lahak-assets-build"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "lightningcss",
 ]
 
 [[package]]
@@ -2386,7 +2395,9 @@ dependencies = [
  "fluent",
  "fluent-templates",
  "heck",
+ "httpdate",
  "lahak_derive",
+ "rust-embed",
  "serde",
  "serde_json",
  "serde_yaml",

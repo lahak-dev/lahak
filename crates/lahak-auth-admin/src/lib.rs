@@ -19,4 +19,5 @@ pub fn register(settings: &lahak_core::configuration::Settings) -> AppRegistrati
             lahak_auth::routes::create_redirect_for_login()
         )),
     )
+    .with_static_assets::<lahak_admin::StaticAssets>()
 }

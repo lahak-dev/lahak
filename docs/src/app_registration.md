@@ -58,10 +58,11 @@ let registrations = register_apps(&settings);
 lahak_core::app::validate_registrations(&registrations)?;
 ```
 
-Validation rejects empty IDs, IDs containing whitespace, duplicate IDs,
-duplicate app CLI command names, and app commands that shadow built-in Lahak
-commands. The server's `register_apps` helper and `Args::build_cli` perform this
-validation for the built-in application setup. Hosts that assemble registrations
+Validation rejects empty IDs, IDs containing characters other than ASCII
+letters, digits, hyphens, and underscores, duplicate IDs, duplicate app CLI
+command names, and app commands that shadow built-in Lahak commands. The
+server's `register_apps` helper and `Args::build_cli` perform this validation
+for the built-in application setup. Hosts that assemble registrations
 themselves should call `validate_registrations` too.
 
 ## Routes and URL roots
@@ -101,5 +102,39 @@ for the handler API and examples.
 ## App-owned resources
 
 Templates can be compiled in the crate that defines their Askama template
-structs. Per-app translation catalogs, migrations, and static assets are not
-yet part of `AppRegistration`; their integration is planned separately.
+structs. Per-app translation catalogs and migrations are not yet part of
+`AppRegistration`; their integration is planned separately.
+
+### Static assets
+
+Apps with static files embed them in their own crate using `RustEmbed` and attach
+the asset type to their registration. Apps without static files omit the
+builder call:
+
+```rust,ignore
+#[derive(rust_embed::RustEmbed, Clone)]
+#[folder = "assets/"]
+struct BlogAssets;
+
+pub fn register() -> AppRegistration {
+    AppRegistration::new("blog", "/blog", routes)
+        .with_static_assets::<BlogAssets>()
+}
+```
+
+Files are served below `/static/<app-id>/`; for example, `assets/css/blog.css`
+from the app with ID `blog` is available at `/static/blog/css/blog.min.css` if
+the build helper is used; without preprocessing it remains `/static/blog/css/blog.css`.
+An app can opt into the shared preprocessing helper from its own `build.rs`:
+
+```rust,ignore
+fn main() {
+    println!("cargo:rerun-if-changed=assets-src");
+    lahak_assets_build::process_assets("assets-src", "assets");
+}
+```
+
+The helper minifies and gzips CSS, gzips JavaScript, and copies other files
+unchanged into the directory embedded by `RustEmbed`. An app with no static
+files does not need the build helper, an asset type, or a host-side manifest
+entry.

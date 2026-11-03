@@ -9,6 +9,7 @@ use thiserror::Error;
 
 use super::configuration::settings::Settings;
 use super::state::AppState;
+use super::static_assets::AppStaticAssets;
 
 /// The pieces an application contributes to the server.
 ///
@@ -25,6 +26,7 @@ use super::state::AppState;
 /// AppRegistration::new("auth", "/auth", routes)
 ///     .with_model_permissions(["user"])
 ///     .with_cli(commands, handler)
+///     .with_static_assets::<AuthAssets>()
 /// ```
 pub struct AppRegistration {
     pub(crate) id: String,
@@ -33,6 +35,7 @@ pub struct AppRegistration {
     pub(crate) permissions: Vec<String>,
     pub(crate) cli_commands: Vec<Command>,
     pub(crate) cli_handler: Option<Arc<dyn CliCommandHandler>>,
+    pub(crate) static_assets: Option<AppStaticAssets>,
 }
 
 impl AppRegistration {
@@ -53,6 +56,7 @@ impl AppRegistration {
             permissions: vec![],
             cli_commands: vec![],
             cli_handler: None,
+            static_assets: None,
         }
     }
 
@@ -133,6 +137,18 @@ impl AppRegistration {
         self.cli_handler = Some(Arc::new(handler));
         self
     }
+
+    /// Attach optional `RustEmbed` assets to this app.
+    ///
+    /// Files are served below `/static/<app-id>/`. Apps without static files
+    /// simply omit this call.
+    pub fn with_static_assets<T>(mut self) -> Self
+    where
+        T: rust_embed::RustEmbed + Clone + Send + Sync + 'static,
+    {
+        self.static_assets = Some(AppStaticAssets::from_embed::<T>());
+        self
+    }
 }
 
 /// Errors found when validating a host's registered apps.
@@ -140,7 +156,7 @@ impl AppRegistration {
 pub enum AppRegistrationError {
     #[error("app ID must not be empty")]
     EmptyAppId,
-    #[error("app ID `{0}` must not contain whitespace")]
+    #[error("app ID `{0}` may contain only ASCII letters, digits, hyphens, and underscores")]
     InvalidAppId(String),
     #[error("duplicate app ID `{0}`")]
     DuplicateAppId(String),
@@ -171,7 +187,11 @@ pub fn validate_registrations(
         if app.id.trim().is_empty() {
             return Err(AppRegistrationError::EmptyAppId);
         }
-        if app.id.chars().any(char::is_whitespace) {
+        if !app
+            .id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "-_".contains(character))
+        {
             return Err(AppRegistrationError::InvalidAppId(app.id.clone()));
         }
         if !app_ids.insert(app.id.as_str()) {

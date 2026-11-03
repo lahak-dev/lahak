@@ -85,6 +85,8 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
     // should be able to access the user model
     let resp = get_admin_page(&client, ctx, Some("user")).await;
     assert!(&resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("/static/auth-admin/css/admin.min.css"));
 
     // should not be able to access the group model
     let resp = get_admin_page(&client, ctx, Some("group")).await;

@@ -42,6 +42,7 @@ pub async fn get_listener_and_application(
 
     let mut app = Router::new()
         .merge(lahak_core::app::get_routes(&registrations))
+        .merge(lahak_core::static_assets::get_static_routes(&registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(
