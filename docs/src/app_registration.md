@@ -102,8 +102,48 @@ for the handler API and examples.
 ## App-owned resources
 
 Templates can be compiled in the crate that defines their Askama template
-structs. Migrations are not yet part of `AppRegistration`; their integration is
-planned separately.
+structs.
+
+### Migrations
+
+An app can contribute SQL migrations through `AppRegistration`. Migration IDs
+are local to an app; the stable app ID makes the full identity unambiguous:
+`blog:0001_create_posts`.
+
+```rust,ignore
+use lahak_core::migrations::{AppMigration, MigrationDependency};
+
+const MIGRATIONS: &[AppMigration] = &[
+    AppMigration::new(
+        "0001_create_posts",
+        "Create posts",
+        &[],
+        include_str!("../migrations/0001_create_posts.up.sql"),
+        Some(include_str!("../migrations/0001_create_posts.down.sql")),
+    ),
+    AppMigration::new(
+        "0002_link_authors",
+        "Link posts to authors",
+        &[MigrationDependency::new("auth", "0001_create_users_table")],
+        include_str!("../migrations/0002_link_authors.up.sql"),
+        Some(include_str!("../migrations/0002_link_authors.down.sql")),
+    ),
+];
+
+pub fn register() -> AppRegistration {
+    AppRegistration::new("blog", "/blog", routes).with_migrations(MIGRATIONS)
+}
+```
+
+Each migration declares its direct dependencies. Lahak validates that IDs are
+unique, dependencies exist, and the combined graph has no cycles, then applies
+migrations in deterministic topological order. SQLx handles transactions,
+locking, and checksums; Lahak maps app-scoped IDs to stable SQLx versions and
+checks for collisions. `migrate` applies pending migrations, while
+`show-migrations` displays app-scoped IDs and status.
+
+This migration registry starts from a fresh database; it does not import the
+previous single-migrator SQLx history table.
 
 ### Translations
 

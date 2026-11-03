@@ -3,6 +3,7 @@ mod cli;
 pub mod errors;
 pub mod forms;
 mod i18n;
+mod migrations;
 pub mod models;
 pub mod routes;
 
@@ -36,4 +37,5 @@ pub fn register() -> AppRegistration {
     .with_model_permissions(["user", "group"])
     .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)
     .with_translations(&*i18n::LOCALES)
+    .with_migrations(migrations::AUTH_MIGRATIONS)
 }

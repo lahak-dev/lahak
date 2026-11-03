@@ -1,65 +1,63 @@
-use std::cmp::Reverse;
+use std::collections::HashSet;
 
-use crate::configuration::Settings;
-use crate::db::{get_db_conn, ConnOpts::WithDB, MIGRATOR};
-use sqlx::migrate::{Migrate, Migration, MigrationType};
+use crate::{
+    app::AppRegistration,
+    configuration::Settings,
+    db::{get_db_conn, ConnOpts::WithDB},
+    migrations::{migration_status, run_migrations, MigrationError},
+};
 
-/// Runs the migrations
-pub async fn migrate(settings: &Settings) {
-    tracing::info!("Applying migrations ...");
+/// Apply pending migrations from all registered apps.
+pub async fn migrate(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+) -> Result<(), MigrationError> {
+    tracing::info!("Applying app migrations ...");
     let pool = get_db_conn(&settings.database, WithDB).await;
-    let mut conn = pool.acquire().await.unwrap().detach();
-    // Get applied migrations before running
-    let before = conn.list_applied_migrations().await.unwrap_or_default();
-    let before_versions: Vec<_> = before.iter().map(|m| m.version).collect();
+    let before = migration_status(&pool, registrations).await?;
+    let after = run_migrations(&pool, registrations).await?;
 
-    // Run migrations
-    if let Err(e) = MIGRATOR.run(&pool).await {
-        tracing::error!("Migration failed: {}", e);
-        return;
-    }
-
-    // Get applied migrations after running
-    let after = match conn.list_applied_migrations().await {
-        Ok(m) => m,
-        Err(e) => {
-            tracing::error!("Failed to get applied migrations after running: {}", e);
-            return;
-        }
-    };
-
-    // Find migrations that were newly applied
-    let newly_applied: Vec<_> = after
+    let applied_before = before
         .iter()
-        .filter(|m| !before_versions.contains(&m.version))
-        .collect();
+        .filter(|migration| migration.applied)
+        .map(|migration| (migration.app_id.as_str(), migration.migration_id.as_str()))
+        .collect::<HashSet<_>>();
+    let newly_applied = after
+        .iter()
+        .filter(|migration| {
+            migration.applied
+                && !applied_before
+                    .contains(&(migration.app_id.as_str(), migration.migration_id.as_str()))
+        })
+        .collect::<Vec<_>>();
 
     tracing::info!("Applied {} migrations:", newly_applied.len());
-    for m in newly_applied {
-        tracing::info!("{}", m.version);
+    for migration in newly_applied {
+        tracing::info!(
+            "{}:{} ({})",
+            migration.app_id,
+            migration.migration_id,
+            migration.description
+        );
     }
+    Ok(())
 }
 
-/// Show the migrations
-pub async fn show_migrations(settings: &Settings) {
+/// Display migration state for all registered apps.
+pub async fn show_migrations(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+) -> Result<(), MigrationError> {
     let pool = get_db_conn(&settings.database, WithDB).await;
-    let mut conn = pool.acquire().await.unwrap().detach();
+    let migrations = migration_status(&pool, registrations).await?;
 
-    // Get applied migrations before running
-    let already_applied = conn.list_applied_migrations().await.unwrap_or_default();
-    let mut all_migrations = MIGRATOR
-        .iter()
-        .filter(|m| m.migration_type == MigrationType::ReversibleUp)
-        .collect::<Vec<_>>();
-    all_migrations.sort_by_key(|m| Reverse(m.version));
-    let (pending, applied): (Vec<&Migration>, Vec<&Migration>) = all_migrations
-        .into_iter()
-        .partition(|m| !already_applied.iter().any(|am| am.version == m.version));
     println!("Migrations:\n");
-    for migration in pending {
-        println!("[ ] {} ({})", migration.description, migration.version);
+    for migration in migrations {
+        let status = if migration.applied { "V" } else { " " };
+        println!(
+            "[{status}] {}:{} ({})",
+            migration.app_id, migration.migration_id, migration.description
+        );
     }
-    for migration in applied {
-        println!("[V] {} ({})", migration.description, migration.version);
-    }
+    Ok(())
 }

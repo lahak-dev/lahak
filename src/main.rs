@@ -39,8 +39,18 @@ async fn main() {
             let (listener, app, session_store) = get_listener_and_application(&configuration).await;
             cli::run_server::run_server(&configuration, listener, app, session_store).await
         }
-        Some("migrate") => migrate(&configuration).await,
-        Some("show-migrations") => show_migrations(&configuration).await,
+        Some("migrate") => {
+            if let Err(error) = migrate(&configuration, &registrations).await {
+                eprintln!("Migration failed: {error}");
+                std::process::exit(1);
+            }
+        }
+        Some("show-migrations") => {
+            if let Err(error) = show_migrations(&configuration, &registrations).await {
+                eprintln!("Could not show migrations: {error}");
+                std::process::exit(1);
+            }
+        }
         Some("collect-static") => {
             let matches = args.get_subcommand_matches();
             let destination = matches

@@ -1,4 +1,3 @@
-use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
 
 use super::configuration::settings::DatabaseSettings;
@@ -29,5 +28,3 @@ pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> P
         .await
         .expect("Failed to create database connection pool")
 }
-
-pub static MIGRATOR: Migrator = sqlx::migrate!(); // defaults to "./migrations"

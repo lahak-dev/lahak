@@ -1,0 +1,22 @@
+use crate::common::TestContext;
+use lahak::core::migrations::migration_status;
+use lahak::server::register_apps;
+use test_context::test_context;
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestContext) {
+    let registrations = register_apps(&ctx.settings);
+    let migrations = migration_status(&ctx.db_pool, &registrations)
+        .await
+        .unwrap();
+
+    assert_eq!(migrations.len(), 4);
+    assert!(migrations.iter().all(|migration| migration.applied));
+    assert!(migrations
+        .iter()
+        .all(|migration| migration.app_id == "auth"));
+    assert!(migrations
+        .iter()
+        .any(|migration| migration.migration_id == "0001_create_users_table"));
+}

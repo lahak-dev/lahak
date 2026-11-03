@@ -6,5 +6,6 @@ mod csrf;
 mod health_check;
 mod index;
 mod meta_extractor;
+mod migrations;
 mod owasp_headers;
 mod static_file;

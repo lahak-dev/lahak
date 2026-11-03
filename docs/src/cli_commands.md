@@ -147,6 +147,12 @@ Core commands (defined in `crates/lahak-core/src/cli/args.rs`) include:
 
 These are system-level commands that don't belong to any specific app.
 
+`migrate` collects migration sets from registered apps, validates their
+dependencies, and applies pending migrations in topological order.
+`show-migrations` lists each app-scoped migration ID and its state. See
+[App Migrations](app_registration.md#migrations) for defining app migrations and
+cross-app dependencies.
+
 ### Collecting Static Assets
 
 `collect-static` writes shared and registered app assets to a directory while

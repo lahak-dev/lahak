@@ -10,6 +10,7 @@ use thiserror::Error;
 
 use super::configuration::settings::Settings;
 use super::i18n::AppTranslationContext;
+use super::migrations::AppMigration;
 use super::state::AppState;
 use super::static_assets::AppStaticAssets;
 
@@ -30,6 +31,7 @@ use super::static_assets::AppStaticAssets;
 ///     .with_cli(commands, handler)
 ///     .with_static_assets::<AuthAssets>()
 ///     .with_translations(&*AUTH_LOCALES)
+///     .with_migrations(AUTH_MIGRATIONS)
 /// ```
 pub struct AppRegistration {
     pub(crate) id: String,
@@ -40,6 +42,7 @@ pub struct AppRegistration {
     pub(crate) cli_handler: Option<Arc<dyn CliCommandHandler>>,
     pub(crate) static_assets: Option<AppStaticAssets>,
     pub(crate) translations: Option<&'static (dyn Loader + Send + Sync)>,
+    pub(crate) migrations: Option<&'static [AppMigration]>,
 }
 
 impl AppRegistration {
@@ -62,6 +65,7 @@ impl AppRegistration {
             cli_handler: None,
             static_assets: None,
             translations: None,
+            migrations: None,
         }
     }
 
@@ -167,6 +171,13 @@ impl AppRegistration {
     /// the app's routes; it does not need to prefix Fluent message IDs.
     pub fn with_translations(mut self, translations: &'static (dyn Loader + Send + Sync)) -> Self {
         self.translations = Some(translations);
+        self
+    }
+
+    /// Attach this app's schema migrations. Apps without database schema
+    /// changes omit this call.
+    pub fn with_migrations(mut self, migrations: &'static [AppMigration]) -> Self {
+        self.migrations = Some(migrations);
         self
     }
 }
