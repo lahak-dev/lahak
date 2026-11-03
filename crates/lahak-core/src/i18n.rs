@@ -1,8 +1,63 @@
+use std::{borrow::Cow, collections::HashMap, fmt};
+
+use fluent::FluentValue;
+use fluent_templates::{LanguageIdentifier, Loader};
+
 fluent_templates::static_loader! {
     pub static LOCALES = {
         locales: "./locales",
         fallback_language: "en-US",
     };
+}
+
+/// Translation context attached to requests routed through a registered app.
+/// The app catalog is consulted before the global core catalog.
+#[derive(Clone)]
+pub struct AppTranslationContext {
+    app_id: String,
+    loader: Option<&'static (dyn Loader + Send + Sync)>,
+}
+
+impl AppTranslationContext {
+    pub(crate) fn new(app_id: String, loader: Option<&'static (dyn Loader + Send + Sync)>) -> Self {
+        Self { app_id, loader }
+    }
+
+    /// Stable app ID whose translations are active for this request.
+    pub fn app_id(&self) -> &str {
+        &self.app_id
+    }
+
+    pub(crate) fn try_lookup(
+        &self,
+        language: &LanguageIdentifier,
+        text_id: &str,
+    ) -> Option<String> {
+        self.loader
+            .and_then(|loader| loader.try_lookup(language, text_id))
+            .or_else(|| LOCALES.try_lookup(language, text_id))
+    }
+
+    pub(crate) fn try_lookup_with_args(
+        &self,
+        language: &LanguageIdentifier,
+        text_id: &str,
+        args: &HashMap<Cow<'static, str>, FluentValue>,
+    ) -> Option<String> {
+        self.loader
+            .and_then(|loader| loader.try_lookup_with_args(language, text_id, args))
+            .or_else(|| LOCALES.try_lookup_with_args(language, text_id, args))
+    }
+}
+
+impl fmt::Debug for AppTranslationContext {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("AppTranslationContext")
+            .field("app_id", &self.app_id)
+            .field("has_app_catalog", &self.loader.is_some())
+            .finish()
+    }
 }
 
 /// A helper macro to simplify creation of arguments for i18n translations.

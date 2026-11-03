@@ -102,8 +102,23 @@ for the handler API and examples.
 ## App-owned resources
 
 Templates can be compiled in the crate that defines their Askama template
-structs. Per-app translation catalogs and migrations are not yet part of
-`AppRegistration`; their integration is planned separately.
+structs. Migrations are not yet part of `AppRegistration`; their integration is
+planned separately.
+
+### Translations
+
+An app can attach its own Fluent loader to its registration:
+
+```rust,ignore
+AppRegistration::new("auth-admin", "/admin", routes)
+    .with_translations(&*lahak_admin::LOCALES)
+```
+
+The stable app ID selects the catalog for that app's routes. Message IDs remain
+local to each catalog; they do not need an app-name prefix. Lookups fall back to
+the global core catalog when an app catalog does not define a key. See
+[Internationalization](i18n.md#app-specific-catalogs) for catalog layout and
+lookup behavior.
 
 ### Static assets
 

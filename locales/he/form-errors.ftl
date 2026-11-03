@@ -16,5 +16,3 @@ validate-length-min-max =
 validate-email = נא להזין כתובת דוא"ל חוקית
 validate-user-or-email-already-exists = שם משתמש ו/או כתובת דוא"ל כבר קיימים
 validate-database-error = שגיאת בסיס נתונים
-validate-login-failed = הכניסה נכשלה, שם משתמש או סיסמה שגויים
-validate-disabled-account = החשבון אינו פעיל

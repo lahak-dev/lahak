@@ -57,6 +57,7 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
     assert!(body.contains("alert-error"));
     assert!(body.contains("username"));
     assert!(body.contains("password"));
+    assert!(body.contains("Login failed, wrong username or password"));
 }
 
 #[test_context(TestContext)]

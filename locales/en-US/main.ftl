@@ -7,7 +7,5 @@ password = Password
 password-again = Password (again)
 login = Login
 logout = Logout
-already-logged-in = You're already logged in
-logged-out = You have been logged out
 hello-user = Hello {$user}
 register-success-now-login = Registered successfully! Let's login

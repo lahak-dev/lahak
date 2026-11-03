@@ -20,4 +20,5 @@ pub fn register(settings: &lahak_core::configuration::Settings) -> AppRegistrati
         )),
     )
     .with_static_assets::<lahak_admin::StaticAssets>()
+    .with_translations(&*lahak_admin::LOCALES)
 }

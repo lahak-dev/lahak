@@ -3,6 +3,7 @@ use crate::common::{
     get_login_response, TestContext,
 };
 use lahak::auth::models::Permission;
+use reqwest::header::ACCEPT_LANGUAGE;
 use reqwest::{redirect::Policy, StatusCode};
 use test_context::test_context;
 
@@ -47,6 +48,22 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     let body = resp.text().await.unwrap();
     assert!(&body.contains("/user"));
     assert!(&body.contains("/group"));
+    assert!(
+        body.contains("Admin"),
+        "unexpected admin translation: {body}"
+    );
+    assert!(body.contains("Hello"));
+    assert!(body.contains("Logout"));
+
+    let resp = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap();
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("ניהול"));
+    assert!(body.contains("שלום"));
 }
 
 #[test_context(TestContext)]

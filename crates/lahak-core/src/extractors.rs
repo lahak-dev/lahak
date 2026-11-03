@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::messages::{get_messages, Message};
 
 use super::forms::CsrfProtected;
-use super::i18n::LOCALES;
+use super::i18n::{AppTranslationContext, LOCALES};
 use super::state::AppState;
 
 use axum::extract::{Form, FromRef, FromRequest, FromRequestParts, Request};
@@ -50,7 +50,8 @@ where
     }
 }
 
-/// Metadata for template rendering, including localization and user information.
+/// Metadata for template rendering, including app-scoped localization and user
+/// information.
 ///
 /// This struct is extracted from Axum request parts and provides utilities for
 /// internationalization (i18n) using Fluent templates, as well as authentication state.
@@ -66,6 +67,7 @@ pub struct TemplateMeta {
     pub debug: bool,
     /// Parsed language identifier for Fluent lookups
     parsed_lang: Result<LanguageIdentifier, LanguageIdentifierError>,
+    translation_context: Option<AppTranslationContext>,
     /// The authenticated user, if any
     pub user: Option<TemplateUser>,
     /// The session
@@ -228,7 +230,8 @@ mod language_tests {
 }
 
 impl TemplateMeta {
-    /// Looks up a localized string by its text ID.
+    /// Looks up a localized string by its text ID, trying the current app's
+    /// catalog before the global catalog.
     ///
     /// # Arguments
     ///
@@ -252,9 +255,11 @@ impl TemplateMeta {
         // TODO: handle cases where language could not be parsed
         let lang = self.parsed_lang.as_ref().unwrap();
 
-        LOCALES
-            .try_lookup(lang, text_id)
-            .unwrap_or_else(|| text_id.to_owned())
+        let translation = match &self.translation_context {
+            Some(context) => context.try_lookup(lang, text_id),
+            None => LOCALES.try_lookup(lang, text_id),
+        };
+        translation.unwrap_or_else(|| text_id.to_owned())
     }
 
     /// Looks up a localized string by its text ID with interpolation arguments.
@@ -299,9 +304,11 @@ impl TemplateMeta {
         }
         let lang = self.parsed_lang.as_ref().unwrap();
 
-        LOCALES
-            .try_lookup_with_args(lang, text_id, &args)
-            .unwrap_or_else(|| text_id.to_owned())
+        let translation = match &self.translation_context {
+            Some(context) => context.try_lookup_with_args(lang, text_id, args),
+            None => LOCALES.try_lookup_with_args(lang, text_id, args),
+        };
+        translation.unwrap_or_else(|| text_id.to_owned())
     }
 
     /// Returns whether a user is currently authenticated.
@@ -400,6 +407,7 @@ where
             .get::<Option<TemplateUser>>()
             .cloned()
             .unwrap_or(None);
+        let translation_context = parts.extensions.get::<AppTranslationContext>().cloned();
         let Extension(session) = parts
             .extract::<Extension<Session>>()
             .await
@@ -418,6 +426,7 @@ where
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
             parsed_lang,
+            translation_context,
             user,
             session,
             messages,

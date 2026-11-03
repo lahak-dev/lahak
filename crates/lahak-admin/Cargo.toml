@@ -11,6 +11,7 @@ axum = { version = "0.8.9", features = ["macros"] }
 axum-login = "0.18.0"
 axum_csrf = { version = "0.11.0", features = ["layer"] }
 fluent = "0.17.0"
+fluent-templates = "0.15.1"
 lahak-core = { path = "../lahak-core" }
 lahak-auth = { path = "../lahak-auth" }
 lahak_derive = { path = "../../lahak_derive" }

@@ -4,10 +4,12 @@ use std::sync::Arc;
 
 use axum::Router;
 use clap::Command;
+use fluent_templates::Loader;
 use sqlx::PgPool;
 use thiserror::Error;
 
 use super::configuration::settings::Settings;
+use super::i18n::AppTranslationContext;
 use super::state::AppState;
 use super::static_assets::AppStaticAssets;
 
@@ -27,6 +29,7 @@ use super::static_assets::AppStaticAssets;
 ///     .with_model_permissions(["user"])
 ///     .with_cli(commands, handler)
 ///     .with_static_assets::<AuthAssets>()
+///     .with_translations(&*AUTH_LOCALES)
 /// ```
 pub struct AppRegistration {
     pub(crate) id: String,
@@ -36,6 +39,7 @@ pub struct AppRegistration {
     pub(crate) cli_commands: Vec<Command>,
     pub(crate) cli_handler: Option<Arc<dyn CliCommandHandler>>,
     pub(crate) static_assets: Option<AppStaticAssets>,
+    pub(crate) translations: Option<&'static (dyn Loader + Send + Sync)>,
 }
 
 impl AppRegistration {
@@ -57,6 +61,7 @@ impl AppRegistration {
             cli_commands: vec![],
             cli_handler: None,
             static_assets: None,
+            translations: None,
         }
     }
 
@@ -154,6 +159,16 @@ impl AppRegistration {
         self.static_assets = Some(AppStaticAssets::from_embed::<T>());
         self
     }
+
+    /// Attach this app's Fluent catalog.
+    ///
+    /// Message IDs are resolved in this app's catalog first, then in Lahak's
+    /// global catalog. The stable app ID selects which catalog is active for
+    /// the app's routes; it does not need to prefix Fluent message IDs.
+    pub fn with_translations(mut self, translations: &'static (dyn Loader + Send + Sync)) -> Self {
+        self.translations = Some(translations);
+        self
+    }
 }
 
 /// Errors found when validating a host's registered apps.
@@ -243,10 +258,18 @@ pub trait CliCommandHandler: Send + Sync {
 
 pub fn get_routes(registrations: &[AppRegistration]) -> Router<AppState> {
     registrations.iter().fold(Router::new(), |router, app| {
+        let app_routes = app
+            .routes
+            .clone()
+            .layer(axum::Extension(AppTranslationContext::new(
+                app.id.clone(),
+                app.translations,
+            )));
+
         if app.url_root.is_empty() {
-            router.merge(app.routes.clone())
+            router.merge(app_routes)
         } else {
-            router.nest(&app.url_root, app.routes.clone())
+            router.nest(&app.url_root, app_routes)
         }
     })
 }

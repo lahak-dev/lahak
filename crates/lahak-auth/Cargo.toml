@@ -24,6 +24,7 @@ validator = { version = "0.21.0", features = ["derive"] }
 async-trait = "0.1.92"
 educe = "0.7.6"
 fluent = "0.17.0"
+fluent-templates = "0.15.1"
 rpassword = "7.5.4"
 serde_json = "1.0.151"
 thiserror = "2.0.20"

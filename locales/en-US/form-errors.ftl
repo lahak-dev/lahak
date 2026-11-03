@@ -14,5 +14,3 @@ validate-length-min-max =
 validate-email = Enter a valid email address
 validate-user-or-email-already-exists = Username and/or Email already exists
 validate-database-error = Database Error
-validate-login-failed = Login failed, wrong username or password
-validate-disabled-account = The account is disabled
