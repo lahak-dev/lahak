@@ -69,6 +69,9 @@ pub fn get_tests_configuration() -> Settings {
     c.application.port = 0; // random OS port
     c.application.host = "127.0.0.1".into();
     c.database.database_name = Uuid::new_v4().to_string();
+    c.i18n.language = "en-US".into();
+    c.i18n.direction = "ltr".into();
+    c.i18n.supported_languages = vec!["en-US".into(), "he".into()];
     c
 }
 
