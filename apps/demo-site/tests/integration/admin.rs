@@ -2,7 +2,7 @@ use crate::common::{
     authentication_token_from_body, create_fake_user, get_authentication_token, get_client,
     get_login_response, TestContext,
 };
-use lahak::auth::models::Permission;
+use lahak_demo::auth::models::Permission;
 use reqwest::header::ACCEPT_LANGUAGE;
 use reqwest::{redirect::Policy, StatusCode};
 use test_context::test_context;

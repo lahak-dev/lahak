@@ -1,8 +1,8 @@
-use lahak::core::app::CliCommandRegistry;
-use lahak::core::cli::args::Args;
-use lahak::core::configuration;
-use lahak::core::telemetry::{get_subscriber, init_subscriber};
-use lahak::server::register_apps;
+use lahak_demo::core::app::CliCommandRegistry;
+use lahak_demo::core::cli::args::Args;
+use lahak_demo::core::configuration;
+use lahak_demo::core::telemetry::{get_subscriber, init_subscriber};
+use lahak_demo::server::register_apps;
 
 #[tokio::main]
 async fn main() {
@@ -24,8 +24,8 @@ async fn main() {
     commands
         .register_apps(&registrations)
         .expect("invalid app registrations");
-    lahak::core::cli::commands::register(&mut commands);
-    lahak::server::register_cli_commands(&mut commands);
+    lahak_demo::core::cli::commands::register(&mut commands);
+    lahak_demo::server::register_cli_commands(&mut commands);
     let args = Args::parse(&commands);
 
     let subscriber = get_subscriber("info".into());

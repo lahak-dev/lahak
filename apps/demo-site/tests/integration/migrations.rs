@@ -1,6 +1,6 @@
 use crate::common::TestContext;
-use lahak::core::migrations::migration_status;
-use lahak::server::register_apps;
+use lahak_demo::core::migrations::migration_status;
+use lahak_demo::server::register_apps;
 use test_context::test_context;
 
 #[test_context(TestContext)]

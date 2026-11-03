@@ -15,9 +15,10 @@ fn collect_static_keeps_registered_app_assets_under_the_app_id() {
         .as_nanos();
     let destination =
         std::env::temp_dir().join(format!("lahak-static-{}-{nonce}", std::process::id()));
-    let registrations = lahak::server::register_apps();
+    let registrations = lahak_demo::server::register_apps();
 
-    lahak::core::cli::collect_static::collect_static(&registrations, &destination, false).unwrap();
+    lahak_demo::core::cli::collect_static::collect_static(&registrations, &destination, false)
+        .unwrap();
 
     assert!(destination.join("static/auth/css/admin.min.css").is_file());
     assert!(destination

@@ -139,13 +139,13 @@ Your command is now automatically available:
 
 ```bash
 # See all commands
-cargo run -- --help
+cargo run -p lahak-demo -- --help
 
 # See your command's help
-cargo run -- create-user --help
+cargo run -p lahak-demo -- create-user --help
 
 # Run your command
-cargo run -- create-user --username john --email john@example.com
+cargo run -p lahak-demo -- create-user --username john --email john@example.com
 ```
 
 ## Core vs App Commands
@@ -185,8 +185,8 @@ configured path for one invocation. Use `-n` / `--dry-run` to list the planned
 files without writing anything:
 
 ```bash
-cargo run -- collect-static --dry-run
-cargo run -- collect-static --destination /srv/www
+cargo run -p lahak-demo -- collect-static --dry-run
+cargo run -p lahak-demo -- collect-static --destination /srv/www
 ```
 
 The output includes paths such as `css/main.min.css` and

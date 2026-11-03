@@ -1,0 +1,51 @@
+[package]
+name = "lahak-demo"
+version = "0.1.0"
+edition = "2021"
+description = "Demo website built with Lahak"
+authors = ["Meir Kriheli <mkriheli@gmail.com>"]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+path = "src/main.rs"
+name = "lahak-demo"
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[features]
+default = ["admin"]
+admin = ["lahak-auth/admin", "dep:lahak-admin"]
+
+[dependencies]
+async-trait = "0.1.92"
+askama = { version = "0.16.0" }
+axum = { version = "0.8.9", features = ["macros"] }
+axum-embed = "0.1.0"
+axum-login = "0.18.0"
+axum_csrf = { version = "0.11.0", features = ["layer"] }
+clap = { version = "4.6.6", features = ["derive", "cargo"] }
+fluent = "0.17.0"
+tokio = { version = "1.53.1", features = ["full"] }
+tower-http = { version = "0.7.0", features = ["trace"] }
+tower-sessions = "0.14.0"
+tower-sessions-core = { version = "0.14.0", features = ["axum-core", "deletion-task"] }
+tower-sessions-sqlx-store = { version = "0.15.0", features = ["postgres"] }
+tracing = "0.1.44"
+lahak_derive = { path = "../../crates/lahak_derive" }
+lahak-core = { path = "../../crates/lahak-core" }
+lahak-auth = { path = "../../crates/lahak-auth" }
+lahak-admin = { path = "../../crates/lahak-admin", optional = true }
+tower-livereload = "0.10.3"
+
+[dev-dependencies]
+djangohashers = "1.8.4"
+fake = "5.1.0"
+reqwest = { version = "0.13.4", features = ["cookies", "form"] }
+scraper = "0.27.0"
+sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "migrate", "uuid", "time", "json"] }
+test-context = "0.5.8"
+uuid = { version = "1.25.0", features = ["v4", "serde"] }

@@ -1,11 +1,11 @@
 use fake::faker::internet::en::{Password, SafeEmail, Username};
 use fake::Fake;
-use lahak::auth::models::Permission;
-use lahak::core::configuration::{get_configuration, Settings};
-use lahak::core::db::{get_db_conn, ConnOpts};
-use lahak::core::telemetry::{get_subscriber, init_subscriber};
-use lahak::server::get_listener_and_application;
-use lahak::{auth::models::User, core::configuration::settings::DatabaseSettings};
+use lahak_demo::auth::models::Permission;
+use lahak_demo::core::configuration::{get_configuration, Settings};
+use lahak_demo::core::db::{get_db_conn, ConnOpts};
+use lahak_demo::core::telemetry::{get_subscriber, init_subscriber};
+use lahak_demo::server::get_listener_and_application;
+use lahak_demo::{auth::models::User, core::configuration::settings::DatabaseSettings};
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
 use sqlx::PgPool;
@@ -133,8 +133,8 @@ pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
         .expect("Failed to create database");
 
     let db_conn = get_db_conn(config, ConnOpts::WithDB).await;
-    let registrations = lahak::server::register_apps();
-    lahak::core::migrations::run_migrations(&db_conn, &registrations)
+    let registrations = lahak_demo::server::register_apps();
+    lahak_demo::core::migrations::run_migrations(&db_conn, &registrations)
         .await
         .unwrap();
     let session_store = PostgresStore::new(db_conn.clone());

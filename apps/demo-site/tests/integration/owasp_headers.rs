@@ -1,7 +1,7 @@
 use crate::common::{
     configure_database, drop_test_database, get_tests_configuration, spawn_test_app,
 };
-use lahak::core::http::owasp_headers;
+use lahak_demo::core::http::owasp_headers;
 
 #[tokio::test]
 async fn security_headers_added_in_production() {

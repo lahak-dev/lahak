@@ -2220,38 +2220,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lahak"
-version = "0.1.0"
-dependencies = [
- "askama",
- "async-trait",
- "axum",
- "axum-embed",
- "axum-login",
- "axum_csrf",
- "clap",
- "djangohashers",
- "fake",
- "fluent",
- "lahak-admin",
- "lahak-auth",
- "lahak-core",
- "lahak_derive",
- "reqwest",
- "scraper",
- "sqlx",
- "test-context",
- "tokio",
- "tower-http 0.7.0",
- "tower-livereload",
- "tower-sessions",
- "tower-sessions-core",
- "tower-sessions-sqlx-store",
- "tracing",
- "uuid",
-]
-
-[[package]]
 name = "lahak-admin"
 version = "0.1.0"
 dependencies = [
@@ -2347,6 +2315,38 @@ dependencies = [
  "tracing-subscriber",
  "unic-langid",
  "validator",
+]
+
+[[package]]
+name = "lahak-demo"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum-embed",
+ "axum-login",
+ "axum_csrf",
+ "clap",
+ "djangohashers",
+ "fake",
+ "fluent",
+ "lahak-admin",
+ "lahak-auth",
+ "lahak-core",
+ "lahak_derive",
+ "reqwest",
+ "scraper",
+ "sqlx",
+ "test-context",
+ "tokio",
+ "tower-http 0.7.0",
+ "tower-livereload",
+ "tower-sessions",
+ "tower-sessions-core",
+ "tower-sessions-sqlx-store",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

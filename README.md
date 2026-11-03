@@ -20,13 +20,14 @@ registry.
 The application enables admin by default. Build it without admin routes with:
 
 ```shell
-cargo check -p lahak --no-default-features
+cargo check -p lahak-demo --no-default-features
 ```
 
-To run the project:
+The demo website lives in `apps/demo-site`; the reusable framework components
+are workspace crates under `crates/`. To run the demo website:
 
 ```shell
-cargo watch -x 'run -- run-server'
+cargo watch -x 'run -p lahak-demo -- run-server'
 ```
 
 ## Documentation
