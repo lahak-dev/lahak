@@ -2328,17 +2328,11 @@ dependencies = [
  "axum-login",
  "axum_csrf",
  "clap",
- "djangohashers",
- "fake",
  "fluent",
  "lahak-admin",
  "lahak-auth",
  "lahak-core",
  "lahak_derive",
- "reqwest",
- "scraper",
- "sqlx",
- "test-context",
  "tokio",
  "tower-http 0.7.0",
  "tower-livereload",
@@ -2346,6 +2340,22 @@ dependencies = [
  "tower-sessions-core",
  "tower-sessions-sqlx-store",
  "tracing",
+]
+
+[[package]]
+name = "lahak-integration-tests"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "djangohashers",
+ "fake",
+ "lahak-demo",
+ "reqwest",
+ "scraper",
+ "sqlx",
+ "test-context",
+ "tokio",
+ "tower-sessions-sqlx-store",
  "uuid",
 ]
 

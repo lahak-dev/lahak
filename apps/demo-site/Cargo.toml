@@ -12,10 +12,6 @@ path = "src/lib.rs"
 path = "src/main.rs"
 name = "lahak-demo"
 
-[[test]]
-name = "integration"
-path = "tests/integration/main.rs"
-
 [features]
 default = ["admin"]
 admin = ["lahak-auth/admin", "dep:lahak-admin"]
@@ -40,12 +36,3 @@ lahak-core = { path = "../../crates/lahak-core" }
 lahak-auth = { path = "../../crates/lahak-auth" }
 lahak-admin = { path = "../../crates/lahak-admin", optional = true }
 tower-livereload = "0.10.3"
-
-[dev-dependencies]
-djangohashers = "1.8.4"
-fake = "5.1.0"
-reqwest = { version = "0.13.4", features = ["cookies", "form"] }
-scraper = "0.27.0"
-sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "migrate", "uuid", "time", "json"] }
-test-context = "0.5.8"
-uuid = { version = "1.25.0", features = ["v4", "serde"] }

@@ -76,8 +76,7 @@ pub fn get_tests_configuration() -> Settings {
     c
 }
 
-/// Cargo runs this integration-test binary from the package directory, but
-/// developers commonly set LAHAK_SETTINGS relative to the workspace root.
+/// Developers commonly set LAHAK_SETTINGS relative to the workspace root.
 fn test_config_path() -> Option<PathBuf> {
     let path = std::env::var_os("LAHAK_SETTINGS").map(PathBuf::from)?;
     if path.is_absolute() || path.exists() {
@@ -85,7 +84,7 @@ fn test_config_path() -> Option<PathBuf> {
     }
 
     let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
+        .join("..")
         .join(&path);
     Some(if workspace_path.exists() {
         workspace_path

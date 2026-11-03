@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "apps/demo-site",
+    "integration-tests",
     "crates/lahak_derive",
     "crates/lahak-core",
     "crates/lahak-auth",

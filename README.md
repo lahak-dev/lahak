@@ -34,7 +34,7 @@ cargo watch -x 'run -p lahak-demo -- run-server'
 
 ## Integration tests
 
-Run the demo site's integration suite with:
+Run the workspace tests, including the demo site's integration suite, with:
 
 ```shell
 cargo test
@@ -46,7 +46,8 @@ from the workspace root when needed. Otherwise they use Lahak's defaults
 `LAHAK_DATABASE__USERNAME`, `LAHAK_DATABASE__PASSWORD`, or other
 `LAHAK_DATABASE__*` variables as needed.
 Tests create and drop a temporary database, so the configured database user
-must have permission to create and drop databases.
+must have permission to create and drop databases. The test harness is a
+separate workspace package, outside `apps/demo-site`.
 
 ## Documentation
 
