@@ -48,15 +48,19 @@ are rendered separately.
 
 ## Handling a request
 
-Use Axum's `Form<T>` extractor in a route. Validate the submitted form,
+Use `CsrfProtectedForm<T>` in a route. It decodes the submitted body and
+verifies the CSRF token before the handler runs. Validate the submitted form,
 redisplay it when invalid, and only perform the operation after validation
 succeeds:
 
 ```rust,ignore
-use axum::{extract::Form, response::IntoResponse};
-use crate::core::forms::LahakForm;
+use axum::response::IntoResponse;
+use lahak_core::extractors::CsrfProtectedForm;
+use lahak_core::forms::LahakForm;
 
-pub async fn submit(Form(mut form): Form<LoginForm>) -> impl IntoResponse {
+pub async fn submit(
+    CsrfProtectedForm(mut form): CsrfProtectedForm<LoginForm>,
+) -> impl IntoResponse {
     if !form.is_valid() {
         return render_form(form).into_response();
     }
@@ -65,6 +69,12 @@ pub async fn submit(Form(mut form): Form<LoginForm>) -> impl IntoResponse {
     redirect_after_success().into_response()
 }
 ```
+
+The form type must also implement `CsrfProtected`; see
+[CSRF protection](csrf.md) for the token flow. The extractor decodes with
+`axum-extra`'s `Form`, which is backed by `serde_html_form`. Unlike Axum's
+plain `Form`, repeated keys such as `groups=a&groups=b` deserialize into `Vec`
+fields; scalar forms behave the same way.
 
 `is_valid` runs `Validate::validate`, copies every validation error into the
 form's error map, and returns `false` when the map contains errors. Submitted

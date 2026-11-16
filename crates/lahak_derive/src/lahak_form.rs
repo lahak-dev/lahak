@@ -11,6 +11,12 @@ struct WidgetAttr {
     label: Option<String>,
     skip: Option<bool>,
     required: Option<bool>,
+    /// Name of the field holding the `(value, label)` choices for a
+    /// multiple-choice widget.
+    options: Option<String>,
+    /// Name of the field holding the selected values. Defaults to the field
+    /// the attribute is declared on.
+    selected: Option<String>,
 }
 
 pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
@@ -74,6 +80,8 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 label: None,
                 skip: Some(false),
                 required: None,
+                options: None,
+                selected: None,
             });
 
             let skip = attrs.skip.unwrap_or(false);
@@ -159,6 +167,28 @@ fn map_fields_to_widgets(
             });
 
             let required = attrs.required.unwrap_or_default();
+
+            // Multiple-choice widgets take their choices from another field and
+            // their current selection from this field (unless overridden with
+            // `selected`). They have no scalar value.
+            let (value, choices) = match &attrs.options {
+                Some(options_field) => {
+                    let options_ident = parse_field_name(options_field);
+                    let selected_ident = match &attrs.selected {
+                        Some(selected_field) => parse_field_name(selected_field),
+                        None => ident.clone(),
+                    };
+                    (
+                        quote! { String::new() },
+                        quote! {
+                            options: self.#options_ident.clone(),
+                            selected_values: self.#selected_ident.clone(),
+                        },
+                    )
+                }
+                None => (quote! { self.#ident.clone().to_string() }, quote! {}),
+            };
+
             quote! {
                 lahak_core::widgets::Widget {
                     id: format!("id_{}", #field_name),
@@ -166,11 +196,17 @@ fn map_fields_to_widgets(
                     input_type: #input_type.into(),
                     label: #label.into(),
                     required: #required,
-                    value: self.#ident.clone().to_string(),
+                    #choices
+                    value: #value,
                     errors: self.errors.as_ref().and_then(|e| e.get(#field_name)),
                     ..lahak_core::widgets::Widget::default()
                 },
             }
         })
         .collect()
+}
+
+fn parse_field_name(name: &str) -> syn::Ident {
+    syn::parse_str::<syn::Ident>(name)
+        .unwrap_or_else(|_| panic!("`{name}` is not a valid field name"))
 }

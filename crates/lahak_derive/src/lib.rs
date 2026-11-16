@@ -78,6 +78,10 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// - `#[widget(label = "Custom Label")]` - Set custom label
 /// - `#[widget(required = true)]` - Mark field as required
 /// - `#[widget(skip)]` - Skip field in form generation
+/// - `#[widget(options = "field_name")]` - Populate choices for a multiple-choice
+///   widget from another field
+/// - `#[widget(selected = "field_name")]` - Override the field providing selected
+///   values for a multiple-choice widget (defaults to the widget's own field)
 #[proc_macro_derive(LahakForm, attributes(widget))]
 pub fn lahak_form_derive(input: TokenStream) -> TokenStream {
     lahak_form::lahak_form_impl(input)

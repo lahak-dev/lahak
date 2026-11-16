@@ -4,7 +4,7 @@ use lahak_core::forms::{CsrfProtected, LahakForm};
 #[test]
 fn login_form_decodes_submitted_values() {
     let form: LoginForm =
-        serde_urlencoded::from_str("authentication_token=token&username=alice&password=secret")
+        serde_html_form::from_str("authentication_token=token&username=alice&password=secret")
             .unwrap();
 
     assert_eq!(form.username, "alice");

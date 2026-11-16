@@ -53,7 +53,9 @@ The macro expands to:
 ## Protecting a POST handler
 
 The form type implements `CsrfProtected`, and the route uses
-`CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`:
+`CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`. The extractor decodes
+with `axum-extra`'s `Form` (backed by `serde_html_form`), so repeated keys
+deserialize into `Vec` fields; scalar forms behave the same way.
 
 ```rust,ignore
 use axum::response::IntoResponse;

@@ -177,7 +177,9 @@ impl lahak_admin::admin::module::AdminForm for PostForm {
 The standard handlers validate forms, preserve invalid input when redisplaying
 it, and use `CsrfProtectedForm` for submissions. Load initial choices in
 `get_add_form` and `get_edit_form`; `AdminForm::prepare` can refresh choices or
-other data after validation fails. See [Forms](forms.md) for widgets and
+other data after validation fails. Multiple-choice fields declare their choices
+with `#[widget(input_type = "checkbox-multiple", options = "choices_field")]`;
+see [Widgets](widgets.md#multiple-values). See [Forms](forms.md) for widgets and
 validation details, and
 [CSRF Protection](csrf.md) for the token flow.
 

@@ -115,8 +115,16 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
 async fn test_admin_user_change_password_action_requires_change_permission(ctx: &mut TestContext) {
     let client = get_client(true, Some(Policy::none()));
     let target = create_fake_user(ctx, false, false, None).await;
-    let operator =
-        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let operator = create_fake_user(
+        ctx,
+        true,
+        false,
+        Some(&[
+            Permission::from("user_add"),
+            Permission::from("user_change"),
+        ]),
+    )
+    .await;
     let target_id: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM users WHERE username = $1")
         .bind(&target.username)
         .fetch_one(&ctx.db_pool)
@@ -132,7 +140,19 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     );
     let resp = client.get(ctx.url(&edit_url)).send().await.unwrap();
     assert!(resp.status().is_success());
-    assert!(resp.text().await.unwrap().contains("change-password"));
+    let edit_body = resp.text().await.unwrap();
+    assert!(edit_body.contains("change-password"));
+    assert!(
+        !edit_body.contains("name=\"password\""),
+        "the edit form should not render password fields: {edit_body}"
+    );
+
+    let new_url = format!("{}/user/new", ctx.settings.application.admin_url);
+    let resp = client.get(ctx.url(&new_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let new_body = resp.text().await.unwrap();
+    assert!(new_body.contains("name=\"password\""));
+    assert!(new_body.contains("name=\"password_again\""));
 
     let password_url = format!("{edit_url}/change-password");
     let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
@@ -176,6 +196,76 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let editors: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+            .bind("Editors")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let reviewers: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+            .bind("Reviewers")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!("{}/user/{target_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let editors_id = editors.to_string();
+    let reviewers_id = reviewers.to_string();
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", target.username.as_str()),
+            ("email", target.email.as_str()),
+            ("is_active", "true"),
+            ("groups", editors_id.as_str()),
+            ("groups", reviewers_id.as_str()),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let mut assigned: Vec<uuid::Uuid> =
+        sqlx::query_scalar("SELECT group_id FROM users_groups WHERE user_id = $1")
+            .bind(target_id)
+            .fetch_all(&ctx.db_pool)
+            .await
+            .unwrap();
+    assigned.sort();
+    let mut expected = vec![editors, reviewers];
+    expected.sort();
+    assert_eq!(assigned, expected);
+
+    // Editing the profile must not touch the password.
+    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
+        .bind(target_id)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(djangohashers::check_password_tolerant(
+        &target.password,
+        &password_hash
+    ));
 }
 
 #[test_context(TestContext)]

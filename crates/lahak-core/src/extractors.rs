@@ -6,11 +6,12 @@ use super::forms::CsrfProtected;
 use super::i18n::{AppTranslationContext, LOCALES};
 use super::state::AppState;
 
-use axum::extract::{Form, FromRef, FromRequest, FromRequestParts, Request};
+use axum::extract::{FromRef, FromRequest, FromRequestParts, Request};
 use axum::http::{header, request::Parts, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, RequestPartsExt};
 use axum_csrf::CsrfToken;
+use axum_extra::extract::Form;
 use fluent::FluentValue;
 use fluent_templates::Loader;
 use serde_json::Value as JsonValue;

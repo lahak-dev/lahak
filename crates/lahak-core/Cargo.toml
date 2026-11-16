@@ -8,6 +8,7 @@ description = "Reusable core components for Lahak applications"
 askama = "0.16.0"
 async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros"] }
+axum-extra = { version = "0.12.6", features = ["form"] }
 axum_csrf = { version = "0.11.0", features = ["layer"] }
 clap = { version = "4.6.6", features = ["derive", "cargo"] }
 config = { version = "0.15.25", default-features = false, features = ["toml", "yaml"] }

@@ -1,11 +1,14 @@
 #![cfg(feature = "admin")]
 
-use lahak_auth::admin::forms::{AdminGroupForm, AdminUserFormEdit, AdminUserPasswordForm};
+use lahak_auth::admin::forms::{
+    AdminGroupForm, AdminUserFormEdit, AdminUserFormNew, AdminUserPasswordForm,
+};
 use lahak_core::forms::{CsrfProtected, LahakForm};
+use lahak_core::widgets::InputType;
 
 #[test]
 fn admin_edit_form_decodes_submitted_values() {
-    let form: AdminUserFormEdit = serde_urlencoded::from_str(
+    let form: AdminUserFormEdit = serde_html_form::from_str(
         "username=alice&email=alice%40example.com&is_admin=true&is_active=true",
     )
     .unwrap();
@@ -18,18 +21,68 @@ fn admin_edit_form_decodes_submitted_values() {
 
 #[test]
 fn admin_edit_form_preserves_multiple_groups() {
-    let form: AdminUserFormEdit = serde_urlencoded::from_str(
-        "username=alice&email=alice%40example.com&groups=one&groups=two",
-    )
-    .unwrap();
+    let form: AdminUserFormEdit =
+        serde_html_form::from_str("username=alice&email=alice%40example.com&groups=one&groups=two")
+            .unwrap();
 
     assert_eq!(form.groups, ["one", "two"]);
 }
 
 #[test]
+fn admin_edit_form_ignores_submitted_passwords() {
+    let form: AdminUserFormEdit = serde_html_form::from_str(
+        "username=alice&email=alice%40example.com&password=secret&password_again=secret",
+    )
+    .unwrap();
+
+    assert_eq!(form.username, "alice");
+    assert_eq!(form.email, "alice@example.com");
+}
+
+#[test]
+fn admin_edit_form_does_not_render_password_widgets() {
+    let form = AdminUserFormEdit::default();
+    let widgets = form.get_widgets();
+
+    assert!(widgets.iter().all(|widget| widget.name != "password"));
+    assert!(widgets.iter().all(|widget| widget.name != "password_again"));
+}
+
+#[test]
+fn admin_new_form_renders_password_widgets() {
+    let form = AdminUserFormNew::default();
+    let widgets = form.get_widgets();
+
+    assert!(widgets.iter().any(|widget| widget.name == "password"));
+    assert!(widgets.iter().any(|widget| widget.name == "password_again"));
+}
+
+#[test]
+fn admin_user_form_renders_group_choices() {
+    let form = AdminUserFormEdit {
+        group_options: vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ],
+        groups: vec!["two".to_owned()],
+        ..AdminUserFormEdit::default()
+    };
+
+    let widgets = form.get_widgets();
+    let groups = widgets
+        .iter()
+        .find(|widget| widget.name == "groups")
+        .expect("groups widget should be rendered");
+
+    assert!(matches!(groups.input_type, InputType::CheckboxMultiple));
+    assert_eq!(groups.options, form.group_options);
+    assert_eq!(groups.selected_values, form.groups);
+}
+
+#[test]
 fn password_form_requires_matching_passwords() {
     let mut form: AdminUserPasswordForm =
-        serde_urlencoded::from_str("password=secret&password_again=different").unwrap();
+        serde_html_form::from_str("password=secret&password_again=different").unwrap();
 
     assert!(!form.is_valid());
     assert!(form
@@ -40,7 +93,7 @@ fn password_form_requires_matching_passwords() {
 #[test]
 fn admin_forms_expose_csrf_tokens() {
     let form: AdminGroupForm =
-        serde_urlencoded::from_str("authentication_token=token&name=staff").unwrap();
+        serde_html_form::from_str("authentication_token=token&name=staff").unwrap();
 
     assert_eq!(form.authentication_token(), "token");
 }

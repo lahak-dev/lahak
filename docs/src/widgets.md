@@ -66,27 +66,45 @@ them as display text and populate them from trusted application data.
 
 ## Multiple values
 
-For a multiple select or checkbox group, populate both the choices and current
-selection in a manual widget implementation:
+For a multiple select or checkbox group, point the widget at another field that
+holds the `(value, label)` choices. The field itself provides the selected
+values:
+
+```rust,ignore
+#[widget(
+    input_type = "checkbox-multiple",
+    label = "Groups",
+    options = "group_options"
+)]
+pub groups: Vec<String>,
+
+#[widget(skip)]
+pub group_options: Vec<(String, String)>,
+```
+
+Use `selected = "other_field"` when the selected values live somewhere other
+than the field itself.
+
+The same widget can also be built manually when the built-in derive is not a
+good fit:
 
 ```rust,ignore
 Widget {
     id: "id_groups".into(),
     name: "groups".into(),
-    label: "groups".into(),
+    label: "Groups".into(),
     input_type: InputType::CheckboxMultiple,
-    options: vec![
-        ("editors".into(), "Editors".into()),
-        ("reviewers".into(), "Reviewers".into()),
-    ],
+    options: self.group_options.clone(),
     selected_values: self.groups.clone(),
     errors: self.errors.as_ref().and_then(|e| e.get("groups")),
     ..Widget::default()
 }
 ```
 
-The form decoder must also preserve repeated keys. Lahak's admin forms decode
-`groups=a&groups=b` into `Vec<String>` for this reason.
+The form decoder must also preserve repeated keys. `CsrfProtectedForm` uses
+`axum-extra`'s `Form` extractor (backed by `serde_html_form`), so a derived
+form decodes `groups=a&groups=b` into `Vec<String>` without custom
+deserialization code.
 
 ## Error display and accessibility
 
