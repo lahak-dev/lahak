@@ -4,7 +4,7 @@ use lahak_auth::admin::forms::{
     AdminGroupForm, AdminUserFormEdit, AdminUserFormNew, AdminUserPasswordForm,
 };
 use lahak_core::forms::{CsrfProtected, FormErrors, LahakForm};
-use lahak_core::widgets::InputType;
+use lahak_core::widgets::{InputType, WidgetChoices};
 
 #[test]
 fn admin_edit_form_decodes_submitted_values() {
@@ -60,10 +60,10 @@ fn admin_new_form_renders_password_widgets() {
 #[test]
 fn admin_user_form_renders_group_choices() {
     let form = AdminUserFormEdit {
-        group_options: vec![
+        group_options: WidgetChoices::new(vec![
             ("one".to_owned(), "One".to_owned()),
             ("two".to_owned(), "Two".to_owned()),
-        ],
+        ]),
         groups: vec!["two".to_owned()],
         ..AdminUserFormEdit::default()
     };
@@ -75,8 +75,28 @@ fn admin_user_form_renders_group_choices() {
         .expect("groups widget should be rendered");
 
     assert!(matches!(groups.input_type, InputType::CheckboxMultiple));
-    assert_eq!(groups.options, form.group_options);
+    assert_eq!(groups.options, form.group_options.0);
     assert_eq!(groups.selected_values, form.groups);
+}
+
+#[test]
+fn options_source_is_not_rendered_as_a_widget() {
+    for widgets in [
+        AdminUserFormNew::default().get_widgets(),
+        AdminUserFormEdit::default().get_widgets(),
+    ] {
+        assert!(widgets.iter().all(|widget| widget.name != "group_options"));
+    }
+}
+
+#[test]
+fn submitted_choices_are_ignored() {
+    let form: AdminUserFormEdit = serde_html_form::from_str(
+        "username=alice&email=alice%40example.com&group_options=injected",
+    )
+    .unwrap();
+
+    assert!(form.group_options.0.is_empty());
 }
 
 #[test]
@@ -156,6 +176,31 @@ fn lahak_form_reserved_field_names_are_configurable() {
     assert!(form
         .get_errors()
         .is_some_and(|errors| errors.contains_key("name")));
+}
+
+#[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
+struct VecOptionsForm {
+    #[widget(input_type = "checkbox-multiple", options = "choices")]
+    values: Vec<String>,
+    choices: Vec<(String, String)>,
+    _form_errors: Option<FormErrors>,
+}
+
+#[test]
+fn vec_options_source_still_works() {
+    let form = VecOptionsForm {
+        choices: vec![("one".to_owned(), "One".to_owned())],
+        ..VecOptionsForm::default()
+    };
+
+    let widgets = form.get_widgets();
+    let values = widgets
+        .iter()
+        .find(|widget| widget.name == "values")
+        .expect("values widget should be rendered");
+
+    assert_eq!(values.options, form.choices);
+    assert!(widgets.iter().all(|widget| widget.name != "choices"));
 }
 
 #[test]

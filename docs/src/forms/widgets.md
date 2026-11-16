@@ -78,9 +78,14 @@ values:
 )]
 pub groups: Vec<String>,
 
-#[widget(skip)]
-pub group_options: Vec<(String, String)>,
+pub group_options: WidgetChoices,
 ```
+
+The field named by `options` is excluded from widget generation automatically;
+it only provides choices. Using `WidgetChoices` keeps submitted data from
+supplying those choices, because it always deserializes to an empty list. A
+plain `Vec<(String, String)>` is also accepted, but then the field should carry
+`#[serde(skip)]`.
 
 Use `selected = "other_field"` when the selected values live somewhere other
 than the field itself.
@@ -101,13 +106,11 @@ Widget {
 }
 ```
 
-The form decoder must also preserve repeated keys. `CsrfProtectedForm` uses
-`axum-extra`'s `Form` extractor (backed by `serde_html_form`), so a derived
-form decodes `groups=a&groups=b` into `Vec<String>` without custom
-deserialization code.
-
-The `LahakForm` derive reserves `authentication_token` and `_form_errors` and
-never renders them as widgets. A legitimate field named `errors` is unaffected.
+The form decoder must also preserve repeated keys. `CsrfProtectedForm` does,
+so a derived form decodes `groups=a&groups=b` into `Vec<String>` without custom
+deserialization code. See [Forms](../forms.md#handling-a-request) for the
+extractor and [Reserved fields](../forms.md#reserved-fields) for the fields the
+derive never renders as widgets.
 
 ## Error display and accessibility
 

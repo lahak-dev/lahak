@@ -8,6 +8,6 @@
 - [Admin](admin.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)
+  - [Widgets](forms/widgets.md)
+  - [Validation](forms/validation.md)
 - [CSRF Protection](csrf.md)
-- [Widgets](widgets.md)
-- [Validation](validation.md)

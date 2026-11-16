@@ -103,7 +103,8 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// - `#[widget(required = true)]` - Mark field as required
 /// - `#[widget(skip)]` - Skip field in form generation
 /// - `#[widget(options = "field_name")]` - Populate choices for a multiple-choice
-///   widget from another field
+///   widget from another field. The referenced field is skipped automatically
+///   and may be a `Vec<(String, String)>` or `WidgetChoices`
 /// - `#[widget(selected = "field_name")]` - Override the field providing selected
 ///   values for a multiple-choice widget (defaults to the widget's own field)
 #[proc_macro_derive(LahakForm, attributes(widget, lahak_form, csrf))]

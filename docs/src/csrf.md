@@ -10,7 +10,8 @@ state. The protection has two parts:
 
 The layer does not automatically reject POST requests. State-changing routes
 must use `CsrfProtectedForm` (or explicitly verify a `CsrfToken`) so that the
-submitted token is checked.
+submitted token is checked. See [Forms](forms.md) for the form model that the
+extractor builds on.
 
 ## Rendering a token
 
@@ -53,9 +54,9 @@ The macro expands to:
 ## Protecting a POST handler
 
 The form type derives `CsrfProtected`, and the route uses
-`CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`. The extractor decodes
-with `axum-extra`'s `Form` (backed by `serde_html_form`), so repeated keys
-deserialize into `Vec` fields; scalar forms behave the same way.
+`CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`. See
+[Forms](forms.md#handling-a-request) for the decoding behavior and route
+lifecycle.
 
 ```rust,ignore
 use axum::response::IntoResponse;

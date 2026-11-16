@@ -1,6 +1,7 @@
 use std::fmt::Display;
 
 use askama::Template;
+use serde::{Deserialize, Deserializer};
 use validator::ValidationError;
 
 use super::extractors::TemplateMeta;
@@ -64,6 +65,52 @@ impl Display for InputType {
             InputType::CheckboxMultiple => "checkbox-multiple",
         };
         write!(f, "{val}")
+    }
+}
+
+/// Choices for a multiple-choice widget, populated by the application (usually
+/// from the database), never by submitted form data.
+///
+/// Deserialization always yields an empty list, so the field does not need
+/// `#[serde(skip)]`. The `LahakForm` derive also excludes it from rendering
+/// when it is named by `#[widget(options = "...")]`.
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
+pub struct WidgetChoices(pub Vec<(String, String)>);
+
+impl WidgetChoices {
+    pub fn new(choices: impl Into<Vec<(String, String)>>) -> Self {
+        Self(choices.into())
+    }
+}
+
+impl From<Vec<(String, String)>> for WidgetChoices {
+    fn from(choices: Vec<(String, String)>) -> Self {
+        Self(choices)
+    }
+}
+
+impl<'de> Deserialize<'de> for WidgetChoices {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // Consume and discard whatever the client sent for this key.
+        serde::de::IgnoredAny::deserialize(deserializer)?;
+        Ok(Self::default())
+    }
+}
+
+/// A type usable as the source named by `#[widget(options = "...")]`.
+pub trait WidgetOptionsSource {
+    fn widget_options(&self) -> Vec<(String, String)>;
+}
+
+impl WidgetOptionsSource for Vec<(String, String)> {
+    fn widget_options(&self) -> Vec<(String, String)> {
+        self.clone()
+    }
+}
+
+impl WidgetOptionsSource for WidgetChoices {
+    fn widget_options(&self) -> Vec<(String, String)> {
+        self.0.clone()
     }
 }
 

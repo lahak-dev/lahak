@@ -9,15 +9,6 @@ rather than implement the trait by hand.
 
 ## A derived form
 
-The derive macro reserves two field names:
-
-- `_form_errors` holds the validation error map.
-- `authentication_token` holds the CSRF token.
-
-Both are excluded from generated widgets automatically. The errors field is
-required; the CSRF field is optional for forms that are not submitted through
-`CsrfProtectedForm`.
-
 ```rust,ignore
 use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
@@ -42,9 +33,28 @@ pub struct LoginForm {
 }
 ```
 
-The `_form_errors` map uses a field name as its key. The special key
-`__global__` is used for errors that do not belong to one field, such as an
-invalid login.
+The derive macro generates `get_widgets`, `add_error_to_field`, and
+`get_errors`. It also adds a global-error widget first. Fields are included as
+widgets by default; use `#[widget(skip)]` for other internal values. Choices
+for a multiple-choice widget use `WidgetChoices` and are skipped automatically.
+
+See [Widgets](forms/widgets.md) for the `Widget` model, input types, and
+multiple-choice fields. See [Validation](forms/validation.md) for the rules
+applied by `#[validate]`.
+
+## Reserved fields
+
+The derive reserves two field names:
+
+- `_form_errors` holds the validation error map.
+- `authentication_token` holds the CSRF token.
+
+Both are excluded from generated widgets automatically. The errors field is
+required; the CSRF field is optional for forms that are not submitted through
+`CsrfProtectedForm`.
+
+The error map uses a field name as its key. The special key `__global__` is used
+for errors that do not belong to one field, such as an invalid login.
 
 The default names can be changed when a form needs them:
 
@@ -55,11 +65,6 @@ The default names can be changed when a form needs them:
 
 A legitimate field named `errors` is not reserved; the derive still requires
 the `_form_errors` field unless you configure another errors field.
-
-The derive macro generates `get_widgets`, `add_error_to_field`, and
-`get_errors`. It also adds a global-error widget first. Fields are included as
-widgets by default; use `#[widget(skip)]` for other internal values, such as
-loaded choices.
 
 ## Handling a request
 
@@ -85,19 +90,22 @@ pub async fn submit(
 }
 ```
 
-The form type also derives `CsrfProtected`; the token field is
-`authentication_token` by default and can be configured with
-`#[csrf(field = "field_name")]`. See
-[CSRF protection](csrf.md) for the token flow. The extractor decodes with
-`axum-extra`'s `Form`, which is backed by `serde_html_form`. Unlike Axum's
-plain `Form`, repeated keys such as `groups=a&groups=b` deserialize into `Vec`
-fields; scalar forms behave the same way.
-
 `is_valid` runs `Validate::validate`, copies every validation error into the
 form's error map, and returns `false` when the map contains errors. Submitted
 values remain in the form, so redisplaying it preserves user input. Validate
 again at a business or database boundary when appropriate; model code should
-not assume that every caller used a particular HTTP route.
+not assume that every caller used a particular HTTP route. See
+[Validation](forms/validation.md) for the lifecycle and error-map behavior.
+
+The form type must also derive `CsrfProtected`, because the extractor reads its
+token field. See [CSRF protection](csrf.md) for the token flow and the
+`#[csrf(field = "...")]` override.
+
+The extractor decodes with `axum-extra`'s `Form`, which is backed by
+`serde_html_form`. Unlike Axum's plain `Form`, repeated keys such as
+`groups=a&groups=b` deserialize into `Vec` fields; scalar forms behave the same
+way. See [Widgets](forms/widgets.md#multiple-values) for multiple-choice
+widgets.
 
 ## Rendering a form
 
@@ -116,6 +124,9 @@ the matching Askama partial and returns HTML:
 The `|safe` filter is intentional: `Widget::render` has already rendered and
 escaped the widget through Askama. Do not use `|safe` on untrusted strings
 inserted directly into a template.
+
+See [Widgets](forms/widgets.md) for the rendered controls, labels,
+translations, and error display.
 
 ## Custom forms
 
@@ -143,5 +154,11 @@ impl LahakForm for SearchForm {
 }
 ```
 
-For widget fields and rendering rules, see [Widgets](widgets.md). For
-validation attributes and translated messages, see [Validation](validation.md).
+## Further reading
+
+- [Widgets](forms/widgets.md) documents the `Widget` data model, built-in
+  input types, labels, and multiple-choice controls.
+- [Validation](forms/validation.md) covers `validator` rules, the validation
+  lifecycle, and translated error messages.
+- [CSRF protection](csrf.md) explains how the form token is issued, submitted,
+  and verified.

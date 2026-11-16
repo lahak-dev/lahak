@@ -167,19 +167,19 @@ impl lahak_admin::admin::module::AdminForm for PostForm {
 }
 ```
 
-The derive treats `authentication_token` and `_form_errors` as reserved fields:
-it skips them when generating widgets and uses `_form_errors` for validation
-errors. Rename either field with `#[csrf(field = "...")]` or
-`#[lahak_form(errors = "...")]`.
+The derive treats `authentication_token` and `_form_errors` as reserved fields.
+See [Reserved fields](forms.md#reserved-fields) for the defaults and how to
+rename them.
 
 The standard handlers validate forms, preserve invalid input when redisplaying
 it, and use `CsrfProtectedForm` for submissions. Load initial choices in
 `get_add_form` and `get_edit_form`; `AdminForm::prepare` can refresh choices or
 other data after validation fails. Multiple-choice fields declare their choices
-with `#[widget(input_type = "checkbox-multiple", options = "choices_field")]`;
-see [Widgets](widgets.md#multiple-values). See [Forms](forms.md) for widgets and
-validation details, and
-[CSRF Protection](csrf.md) for the token flow.
+with `#[widget(input_type = "checkbox-multiple", options = "choices_field")]`
+and a `WidgetChoices` field for the choices; the choices field is skipped
+automatically. See [Widgets](forms/widgets.md#multiple-values). See
+[Forms](forms.md) for the form lifecycle and [CSRF Protection](csrf.md) for the
+token flow.
 
 ## Change and delete behavior
 

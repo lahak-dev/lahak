@@ -3,28 +3,23 @@
 Lahak uses the [`validator`](https://docs.rs/validator) crate. Put
 `#[derive(Validate)]` on a form and add `#[validate(...)]` attributes to its
 fields. Lahak's `LahakForm::is_valid` adapts the resulting `ValidationErrors`
-into the form's `FormErrors` map so widgets can display them.
+into the form's `FormErrors` map so widgets can display them. See
+[Forms](../forms.md#a-derived-form) for a complete form definition.
 
 ## Common rules
 
 ```rust,ignore
-#[derive(Default, Deserialize, LahakForm, Validate)]
-pub struct RegistrationForm {
-    #[validate(length(min = 3, max = 250))]
-    pub username: String,
+#[validate(length(min = 3, max = 250))]
+pub username: String,
 
-    #[validate(email)]
-    pub email: String,
+#[validate(email)]
+pub email: String,
 
-    #[validate(length(min = 4))]
-    pub password: String,
+#[validate(length(min = 4))]
+pub password: String,
 
-    #[validate(must_match(other = "password"), length(min = 4))]
-    pub password_again: String,
-
-    #[serde(skip)]
-    pub _form_errors: Option<FormErrors>,
-}
+#[validate(must_match(other = "password"), length(min = 4))]
+pub password_again: String,
 ```
 
 The exact rules available are provided by the installed `validator` version.
@@ -32,8 +27,8 @@ Common rules include `length`, `email`, `url`, `range`, `regex`, `must_match`,
 `contains`, and custom validation functions. Validation is server-side and
 must not be replaced by HTML attributes or client-side checks.
 
-The errors field is named `_form_errors` by default. Rename it with
-`#[lahak_form(errors = "field_name")]` when necessary.
+The errors field is required and can be renamed; see
+[Reserved fields](../forms.md#reserved-fields).
 
 ## The validation lifecycle
 
@@ -93,7 +88,7 @@ validate-login-failed = Invalid username or password.
 
 Validator parameters are passed to Fluent by `TemplateMeta::to_fluent_args`,
 so values such as `min` and `max` can be interpolated. See
-[Internationalization](i18n.md) for locale setup and message lookup behavior.
+[Internationalization](../i18n.md) for locale setup and message lookup behavior.
 
 ## Validate again at trusted boundaries
 

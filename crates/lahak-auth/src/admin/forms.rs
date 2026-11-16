@@ -3,6 +3,7 @@ use serde::Deserialize;
 use validator::Validate;
 
 use lahak_core::forms::FormErrors;
+use lahak_core::widgets::WidgetChoices;
 
 /// Admin form for creating a new user
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Debug, Validate)]
@@ -28,9 +29,7 @@ pub struct AdminUserFormNew {
         options = "group_options"
     )]
     pub groups: Vec<String>,
-    #[widget(skip)]
-    #[serde(skip)]
-    pub group_options: Vec<(String, String)>,
+    pub group_options: WidgetChoices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
@@ -56,9 +55,7 @@ pub struct AdminUserFormEdit {
         options = "group_options"
     )]
     pub groups: Vec<String>,
-    #[widget(skip)]
-    #[serde(skip)]
-    pub group_options: Vec<(String, String)>,
+    pub group_options: WidgetChoices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }

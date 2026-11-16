@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use darling::FromField;
 use heck::ToKebabCase;
 use proc_macro::TokenStream;
@@ -79,34 +81,50 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         .into();
     }
 
-    let fields_and_attrs_without_skipped: Vec<(&Field, WidgetAttr)> = fields
+    // Parse each field's attributes once so the choices sources can be
+    // discovered before deciding which fields become widgets.
+    let fields_and_attrs: Vec<(&Field, WidgetAttr)> = fields
         .named
         .iter()
-        .filter_map(|f| {
-            let ident = f.ident.as_ref()?;
+        .map(|f| {
+            (
+                f,
+                WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
+                    input_type: None,
+                    label: None,
+                    skip: Some(false),
+                    required: None,
+                    options: None,
+                    selected: None,
+                }),
+            )
+        })
+        .collect();
+
+    // A field named by `options` only supplies choices; it is never rendered
+    // as a widget itself.
+    let option_sources: HashSet<String> = fields_and_attrs
+        .iter()
+        .filter_map(|(_, attrs)| attrs.options.as_deref())
+        .map(|name| parse_field_name(name).to_string())
+        .collect();
+
+    let fields_and_attrs_without_skipped: Vec<(&Field, WidgetAttr)> = fields_and_attrs
+        .into_iter()
+        .filter(|(f, attrs)| {
+            let ident = f.ident.as_ref().expect("named field");
 
             // Reserved fields are internal to form handling and are never
             // rendered as widgets.
             if ident == &errors_field || ident == &csrf_field {
-                return None;
+                return false;
             }
 
-            let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
-                input_type: None,
-                label: None,
-                skip: Some(false),
-                required: None,
-                options: None,
-                selected: None,
-            });
-
-            let skip = attrs.skip.unwrap_or(false);
-
-            if skip {
-                return None;
+            if option_sources.contains(&ident.to_string()) {
+                return false;
             }
 
-            Some((f, attrs))
+            !attrs.skip.unwrap_or(false)
         })
         .collect();
 
@@ -198,7 +216,7 @@ fn map_fields_to_widgets(
                     (
                         quote! { String::new() },
                         quote! {
-                            options: self.#options_ident.clone(),
+                            options: lahak_core::widgets::WidgetOptionsSource::widget_options(&self.#options_ident),
                             selected_values: self.#selected_ident.clone(),
                         },
                     )
