@@ -83,6 +83,7 @@ impl CsrfProtected for AdminUserFormEdit {
 #[derive(LahakForm, Deserialize, Default, Debug, Validate)]
 #[serde(default)]
 pub struct AdminUserPasswordForm {
+    #[widget(skip)]
     pub authentication_token: String,
     #[widget(input_type = "password")]
     #[validate(length(min = 4))]

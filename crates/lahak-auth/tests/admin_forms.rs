@@ -91,6 +91,16 @@ fn password_form_requires_matching_passwords() {
 }
 
 #[test]
+fn admin_password_form_does_not_render_csrf_token_as_a_widget() {
+    let form = AdminUserPasswordForm::default();
+
+    assert!(form
+        .get_widgets()
+        .iter()
+        .all(|widget| widget.name != "authentication_token"));
+}
+
+#[test]
 fn admin_forms_expose_csrf_tokens() {
     let form: AdminGroupForm =
         serde_html_form::from_str("authentication_token=token&name=staff").unwrap();

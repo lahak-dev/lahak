@@ -159,6 +159,11 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     assert!(resp.status().is_success());
     let body = resp.text().await.unwrap();
     let authentication_token = authentication_token_from_body(&body);
+    assert_eq!(
+        body.matches("name=\"authentication_token\"").count(),
+        1,
+        "the CSRF token should only be rendered as a hidden field: {body}"
+    );
     assert!(body.contains("name=\"password\""));
     assert!(body.contains("name=\"password_again\""));
     assert!(body.contains(&target.username));
