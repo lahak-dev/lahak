@@ -1,5 +1,7 @@
 use proc_macro::TokenStream;
 
+mod csrf_protected;
+mod form_attrs;
 mod from_row;
 mod lahak_form;
 mod template_response;
@@ -33,26 +35,49 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
     from_row::from_row_impl(input)
 }
 
-/// Derive macro for implementing LahakForm trait.
+/// Derive macro for implementing the `LahakForm` trait.
 ///
-/// This macro generates form functionality for structs, including widget generation,
-/// error handling, and validation integration. The struct must include an `errors`
-/// field of type `FormErrors`.
+/// This macro generates form functionality for structs, including widget
+/// generation, error handling, and validation integration.
 ///
-/// # Required Field
+/// # Reserved fields
 ///
-/// Your struct must include this field:
+/// The form must have an errors field named `_form_errors` by default:
+///
 /// ```ignore
-/// #[widget(skip)]
 /// #[serde(skip)]
-/// pub errors: Option<FormErrors>,
+/// pub _form_errors: Option<lahak_core::forms::FormErrors>,
+/// ```
+///
+/// The CSRF token field is named `authentication_token` by default and is
+/// optional for forms that are not submitted through `CsrfProtectedForm`.
+///
+/// Both reserved fields are excluded from widget generation automatically, so
+/// they do not need `#[widget(skip)]`.
+///
+/// Use container attributes to rename either field:
+///
+/// ```ignore
+/// #[derive(LahakForm, Default, Validate)]
+/// #[lahak_form(errors = "form_errors")]
+/// #[csrf(field = "token")]
+/// struct LoginForm {
+///     #[widget(label = "Username")]
+///     #[validate(length(min = 3))]
+///     username: String,
+///
+///     pub token: String,
+///
+///     #[serde(skip)]
+///     pub form_errors: Option<lahak_core::forms::FormErrors>,
+/// }
 /// ```
 ///
 /// # Example
 ///
 /// ```ignore
 /// use lahak_derive::LahakForm;
-/// use crate::core::forms::FormErrors;
+/// use lahak_core::forms::FormErrors;
 /// use validator::Validate;
 ///
 /// #[derive(LahakForm, Default, Validate)]
@@ -65,9 +90,8 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 ///     #[validate(length(min = 4))]
 ///     password: String,
 ///
-///     #[widget(skip)]
 ///     #[serde(skip)]
-///     pub errors: Option<FormErrors>,
+///     pub _form_errors: Option<FormErrors>,
 /// }
 /// ```
 ///
@@ -82,9 +106,28 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 ///   widget from another field
 /// - `#[widget(selected = "field_name")]` - Override the field providing selected
 ///   values for a multiple-choice widget (defaults to the widget's own field)
-#[proc_macro_derive(LahakForm, attributes(widget))]
+#[proc_macro_derive(LahakForm, attributes(widget, lahak_form, csrf))]
 pub fn lahak_form_derive(input: TokenStream) -> TokenStream {
     lahak_form::lahak_form_impl(input)
+}
+
+/// Derive macro implementing the `CsrfProtected` trait.
+///
+/// The macro reads a field named `authentication_token` by default. Use
+/// `#[csrf(field = "field_name")]` to read a differently named field:
+///
+/// ```ignore
+/// use lahak_derive::CsrfProtected;
+///
+/// #[derive(CsrfProtected)]
+/// #[csrf(field = "token")]
+/// struct UpdateForm {
+///     token: String,
+/// }
+/// ```
+#[proc_macro_derive(CsrfProtected, attributes(csrf))]
+pub fn csrf_protected_derive(input: TokenStream) -> TokenStream {
+    csrf_protected::csrf_protected_impl(input)
 }
 
 /// Implements [IntoResponse] for [askama::Template]. Enables returning a template from am axum

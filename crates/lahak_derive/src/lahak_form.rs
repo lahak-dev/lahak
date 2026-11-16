@@ -4,6 +4,8 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, DeriveInput, Field, Fields};
 
+use crate::form_attrs::form_fields;
+
 #[derive(Debug, FromField)]
 #[darling(attributes(widget))]
 struct WidgetAttr {
@@ -41,33 +43,39 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         }
     };
 
-    // Check that errors field exists and has correct type
-    let errors_field = fields
+    let (errors_field, csrf_field) = match form_fields(&input.attrs) {
+        Ok(fields) => fields,
+        Err(error) => return error.to_compile_error().into(),
+    };
+
+    // Check that the errors field exists.
+    if !fields
         .named
         .iter()
-        .find(|f| f.ident.as_ref().is_some_and(|ident| ident == "errors"));
-
-    if errors_field.is_none() {
-        return quote! {
-            compile_error!(
-                "Missing required 'errors' field for LahakForm.\n\n\
+        .any(|field| field.ident.as_ref() == Some(&errors_field))
+    {
+        return syn::Error::new_spanned(
+            struct_name,
+            format!(
+                "Missing required `{errors_field}` field for LahakForm.\n\n\
                  Add this line to your struct:\n\n\
-                     #[widget(skip)]\n\
                      #[serde(skip)]\n\
-                     pub errors: Option<lahak_core::forms::FormErrors>,\n\n\
+                     pub {errors_field}: Option<lahak_core::forms::FormErrors>,\n\n\
                  Don't forget to add FormErrors to your imports:\n\n\
                      use lahak_core::forms::FormErrors;\n\n\
+                 If your form uses a different field name, configure it with:\n\n\
+                     #[lahak_form(errors = \"field_name\")]\n\n\
                  Full example:\n\
                      #[derive(LahakForm, Default)]\n\
-                     struct MyForm {\n\
+                     struct MyForm {{\n\
                          #[widget]\n\
                          username: String,\n\
-                         #[widget(skip)]\n\
                          #[serde(skip)]\n\
-                         pub errors: Option<lahak_core::forms::FormErrors>,\n\
-                     }"
-            );
-        }
+                         pub {errors_field}: Option<lahak_core::forms::FormErrors>,\n\
+                     }}"
+            ),
+        )
+        .to_compile_error()
         .into();
     }
 
@@ -75,6 +83,14 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         .named
         .iter()
         .filter_map(|f| {
+            let ident = f.ident.as_ref()?;
+
+            // Reserved fields are internal to form handling and are never
+            // rendered as widgets.
+            if ident == &errors_field || ident == &csrf_field {
+                return None;
+            }
+
             let attrs = WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
                 input_type: None,
                 label: None,
@@ -94,7 +110,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         })
         .collect();
 
-    let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped);
+    let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped, &errors_field);
 
     let expanded = quote! {
         impl lahak_core::forms::LahakForm for #struct_name {
@@ -103,7 +119,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                     lahak_core::widgets::Widget {
                         input_type: lahak_core::widgets::InputType::Global,
                         name: "__global__".to_string(),
-                        errors: self.errors.as_ref().and_then(|e| e.get("__global__")),
+                        errors: self.#errors_field.as_ref().and_then(|e| e.get("__global__")),
                         ..lahak_core::widgets::Widget::default()
                     },
                     #(#widgets)*
@@ -112,11 +128,11 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
 
             fn add_error_to_field(&mut self, field: &str, error: &validator::ValidationError) -> Result<(), String> {
                 // Initialize errors HashMap if it doesn't exist
-                if self.errors.is_none() {
-                    self.errors = Some(std::collections::HashMap::new());
+                if self.#errors_field.is_none() {
+                    self.#errors_field = Some(std::collections::HashMap::new());
                 }
 
-                let errors = self.errors.as_mut().unwrap();
+                let errors = self.#errors_field.as_mut().unwrap();
 
                 // Add empty vec for field if it doesn't exist
                 if !errors.contains_key(field) {
@@ -129,7 +145,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
             }
 
             fn get_errors(&self) -> Option<&lahak_core::forms::FormErrors> {
-                self.errors.as_ref()
+                self.#errors_field.as_ref()
             }
 
         }
@@ -141,6 +157,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
 /// Helper function to map struct fields to widgets, should get fields and their attr without skipped
 fn map_fields_to_widgets(
     fields_and_attrs: &[(&Field, WidgetAttr)],
+    errors_field: &syn::Ident,
 ) -> Vec<proc_macro2::TokenStream> {
     fields_and_attrs
         .iter()
@@ -198,7 +215,7 @@ fn map_fields_to_widgets(
                     required: #required,
                     #choices
                     value: #value,
-                    errors: self.errors.as_ref().and_then(|e| e.get(#field_name)),
+                    errors: self.#errors_field.as_ref().and_then(|e| e.get(#field_name)),
                     ..lahak_core::widgets::Widget::default()
                 },
             }

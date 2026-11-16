@@ -52,26 +52,20 @@ The macro expands to:
 
 ## Protecting a POST handler
 
-The form type implements `CsrfProtected`, and the route uses
+The form type derives `CsrfProtected`, and the route uses
 `CsrfProtectedForm<T>` instead of Axum's plain `Form<T>`. The extractor decodes
 with `axum-extra`'s `Form` (backed by `serde_html_form`), so repeated keys
 deserialize into `Vec` fields; scalar forms behave the same way.
 
 ```rust,ignore
 use axum::response::IntoResponse;
-use crate::core::extractors::CsrfProtectedForm;
-use crate::core::forms::CsrfProtected;
+use lahak_core::extractors::CsrfProtectedForm;
+use lahak_derive::CsrfProtected;
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, CsrfProtected)]
 struct UpdateForm {
     authentication_token: String,
     name: String,
-}
-
-impl CsrfProtected for UpdateForm {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
 }
 
 pub async fn update(
@@ -83,6 +77,9 @@ pub async fn update(
 }
 ```
 
+The derive reads `authentication_token` by default. Use
+`#[csrf(field = "field_name")]` when the form uses a different field name.
+
 Invalid or missing tokens are rejected before the handler runs. Invalid tokens
 return `403 Forbidden`; malformed form bodies retain Axum's normal form
 rejection behavior.
@@ -91,9 +88,10 @@ rejection behavior.
 
 The login form, admin create/edit forms, admin delete confirmation, and admin
 password-change form all use this mechanism. A form that uses the extractor
-must have an `authentication_token` field and implement `CsrfProtected`.
-The login form renders its token with the same `csrf::render` macro rather than
-rendering the token as a generated widget.
+derives `CsrfProtected`; the token field is `authentication_token` unless
+configured with `#[csrf(field = "...")]`. The login form renders its token with
+the same `csrf::render` macro; the derive skips the token field instead of
+rendering it as a widget.
 
 Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
 verify the form token for every state-changing request, including administrative

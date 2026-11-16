@@ -96,7 +96,7 @@ Widget {
     input_type: InputType::CheckboxMultiple,
     options: self.group_options.clone(),
     selected_values: self.groups.clone(),
-    errors: self.errors.as_ref().and_then(|e| e.get("groups")),
+    errors: self._form_errors.as_ref().and_then(|e| e.get("groups")),
     ..Widget::default()
 }
 ```
@@ -105,6 +105,9 @@ The form decoder must also preserve repeated keys. `CsrfProtectedForm` uses
 `axum-extra`'s `Form` extractor (backed by `serde_html_form`), so a derived
 form decodes `groups=a&groups=b` into `Vec<String>` without custom
 deserialization code.
+
+The `LahakForm` derive reserves `authentication_token` and `_form_errors` and
+never renders them as widgets. A legitimate field named `errors` is unaffected.
 
 ## Error display and accessibility
 

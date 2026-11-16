@@ -133,31 +133,24 @@ the app remains responsible for queries, persistence, and schema migrations.
 
 Both associated form types must implement `AdminForm` and `DeserializeOwned`.
 `AdminForm` extends Lahak's `LahakForm` and `CsrfProtected` contracts. A typical
-form derives the form, deserialization, and validation implementations, then
-provides the CSRF token and persistence behavior:
+form derives the form, CSRF accessor, deserialization, and validation
+implementations, then provides persistence behavior:
 
 ```rust,ignore
 #[derive(
     Default,
     serde::Deserialize,
+    lahak_derive::CsrfProtected,
     lahak_derive::LahakForm,
     validator::Validate,
 )]
 #[serde(default)]
 pub struct PostForm {
-    #[widget(input_type = "hidden")]
     pub authentication_token: String,
     #[validate(length(min = 1))]
     pub title: String,
-    #[widget(skip)]
     #[serde(skip)]
-    pub errors: Option<lahak_core::forms::FormErrors>,
-}
-
-impl lahak_core::forms::CsrfProtected for PostForm {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
+    pub _form_errors: Option<lahak_core::forms::FormErrors>,
 }
 
 #[async_trait::async_trait]
@@ -173,6 +166,11 @@ impl lahak_admin::admin::module::AdminForm for PostForm {
     }
 }
 ```
+
+The derive treats `authentication_token` and `_form_errors` as reserved fields:
+it skips them when generating widgets and uses `_form_errors` for validation
+errors. Rename either field with `#[csrf(field = "...")]` or
+`#[lahak_form(errors = "...")]`.
 
 The standard handlers validate forms, preserve invalid input when redisplaying
 it, and use `CsrfProtectedForm` for submissions. Load initial choices in

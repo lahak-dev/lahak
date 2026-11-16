@@ -9,19 +9,24 @@ rather than implement the trait by hand.
 
 ## A derived form
 
-The derive macro requires a named `errors` field. It is not submitted by the
-browser, so it must be skipped during deserialization and widget generation:
+The derive macro reserves two field names:
+
+- `_form_errors` holds the validation error map.
+- `authentication_token` holds the CSRF token.
+
+Both are excluded from generated widgets automatically. The errors field is
+required; the CSRF field is optional for forms that are not submitted through
+`CsrfProtectedForm`.
 
 ```rust,ignore
-use lahak_derive::LahakForm;
+use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use crate::core::forms::FormErrors;
+use lahak_core::forms::FormErrors;
 
-#[derive(Default, Deserialize, LahakForm, Validate)]
+#[derive(Default, Deserialize, LahakForm, CsrfProtected, Validate)]
 pub struct LoginForm {
-    #[widget(input_type = "hidden")]
     pub authentication_token: String,
 
     #[widget(required = true, label = "username")]
@@ -32,19 +37,29 @@ pub struct LoginForm {
     #[validate(length(min = 4))]
     pub password: String,
 
-    #[widget(skip)]
     #[serde(skip)]
-    pub errors: Option<FormErrors>,
+    pub _form_errors: Option<FormErrors>,
 }
 ```
 
-The `errors` map uses a field name as its key. The special key `__global__` is
-used for errors that do not belong to one field, such as an invalid login.
+The `_form_errors` map uses a field name as its key. The special key
+`__global__` is used for errors that do not belong to one field, such as an
+invalid login.
+
+The default names can be changed when a form needs them:
+
+```rust,ignore
+#[lahak_form(errors = "form_errors")]
+#[csrf(field = "token")]
+```
+
+A legitimate field named `errors` is not reserved; the derive still requires
+the `_form_errors` field unless you configure another errors field.
 
 The derive macro generates `get_widgets`, `add_error_to_field`, and
 `get_errors`. It also adds a global-error widget first. Fields are included as
-widgets by default; use `#[widget(skip)]` for internal values or values that
-are rendered separately.
+widgets by default; use `#[widget(skip)]` for other internal values, such as
+loaded choices.
 
 ## Handling a request
 
@@ -70,7 +85,9 @@ pub async fn submit(
 }
 ```
 
-The form type must also implement `CsrfProtected`; see
+The form type also derives `CsrfProtected`; the token field is
+`authentication_token` by default and can be configured with
+`#[csrf(field = "field_name")]`. See
 [CSRF protection](csrf.md) for the token flow. The extractor decodes with
 `axum-extra`'s `Form`, which is backed by `serde_html_form`. Unlike Axum's
 plain `Form`, repeated keys such as `groups=a&groups=b` deserialize into `Vec`
@@ -116,12 +133,12 @@ impl LahakForm for SearchForm {
         field: &str,
         error: &validator::ValidationError,
     ) -> Result<(), String> {
-        // Initialize self.errors and append a converted error.
+        // Initialize self._form_errors and append a converted error.
         todo!()
     }
 
     fn get_errors(&self) -> Option<&FormErrors> {
-        self.errors.as_ref()
+        self._form_errors.as_ref()
     }
 }
 ```

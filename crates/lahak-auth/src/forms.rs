@@ -1,8 +1,8 @@
-use lahak_derive::LahakForm;
+use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use lahak_core::forms::{CsrfProtected, FormErrors};
+use lahak_core::forms::FormErrors;
 
 /// Struct for validating and saving new users
 #[derive(Debug, Validate)]
@@ -41,21 +41,13 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[derive(LahakForm, Deserialize, Default, Validate, Debug, Clone)]
+#[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
-    #[widget(skip)]
     pub authentication_token: String,
     #[widget(required = true)]
     pub username: String,
     #[widget(input_type = "password")]
     pub password: String,
-    #[widget(skip)]
     #[serde(skip)]
-    pub errors: Option<FormErrors>,
-}
-
-impl CsrfProtected for LoginForm {
-    fn authentication_token(&self) -> &str {
-        &self.authentication_token
-    }
+    pub _form_errors: Option<FormErrors>,
 }

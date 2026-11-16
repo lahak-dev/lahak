@@ -3,7 +3,7 @@
 use lahak_auth::admin::forms::{
     AdminGroupForm, AdminUserFormEdit, AdminUserFormNew, AdminUserPasswordForm,
 };
-use lahak_core::forms::{CsrfProtected, LahakForm};
+use lahak_core::forms::{CsrfProtected, FormErrors, LahakForm};
 use lahak_core::widgets::InputType;
 
 #[test]
@@ -116,4 +116,56 @@ fn admin_group_form_does_not_render_csrf_token_as_a_widget() {
         .get_widgets()
         .iter()
         .all(|widget| widget.name != "authentication_token"));
+}
+
+#[derive(
+    Debug, Default, lahak_derive::LahakForm, lahak_derive::CsrfProtected, validator::Validate,
+)]
+#[lahak_form(errors = "custom_errors")]
+#[csrf(field = "token")]
+struct CustomReservedFieldsForm {
+    #[widget(required = true)]
+    name: String,
+    token: String,
+    custom_errors: Option<FormErrors>,
+}
+
+#[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
+struct LegitimateErrorsFieldForm {
+    errors: String,
+    _form_errors: Option<FormErrors>,
+}
+
+#[test]
+fn lahak_form_reserved_field_names_are_configurable() {
+    let mut form = CustomReservedFieldsForm {
+        name: "alice".to_owned(),
+        token: "token".to_owned(),
+        custom_errors: None,
+    };
+
+    assert_eq!(form.authentication_token(), "token");
+
+    let widgets = form.get_widgets();
+    assert!(widgets.iter().any(|widget| widget.name == "name"));
+    assert!(widgets.iter().all(|widget| widget.name != "token"));
+    assert!(widgets.iter().all(|widget| widget.name != "custom_errors"));
+
+    form.add_error_to_field("name", &validator::ValidationError::new("required"))
+        .unwrap();
+    assert!(form
+        .get_errors()
+        .is_some_and(|errors| errors.contains_key("name")));
+}
+
+#[test]
+fn lahak_form_only_reserves_the_configured_errors_field() {
+    let form = LegitimateErrorsFieldForm {
+        errors: "a legitimate field".to_owned(),
+        _form_errors: None,
+    };
+
+    let widgets = form.get_widgets();
+    assert!(widgets.iter().any(|widget| widget.name == "errors"));
+    assert!(widgets.iter().all(|widget| widget.name != "_form_errors"));
 }

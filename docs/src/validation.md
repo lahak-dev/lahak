@@ -22,9 +22,8 @@ pub struct RegistrationForm {
     #[validate(must_match(other = "password"), length(min = 4))]
     pub password_again: String,
 
-    #[widget(skip)]
     #[serde(skip)]
-    pub errors: Option<FormErrors>,
+    pub _form_errors: Option<FormErrors>,
 }
 ```
 
@@ -32,6 +31,9 @@ The exact rules available are provided by the installed `validator` version.
 Common rules include `length`, `email`, `url`, `range`, `regex`, `must_match`,
 `contains`, and custom validation functions. Validation is server-side and
 must not be replaced by HTML attributes or client-side checks.
+
+The errors field is named `_form_errors` by default. Rename it with
+`#[lahak_form(errors = "field_name")]` when necessary.
 
 ## The validation lifecycle
 
@@ -63,9 +65,9 @@ form.add_error_to_field(
 )?;
 ```
 
-The derived implementation initializes `errors` when necessary and converts
-the error before storing it. `has_errors()` reports whether any field or global
-errors exist.
+The derived implementation initializes `_form_errors` when necessary and
+converts the error before storing it. `has_errors()` reports whether any field
+or global errors exist.
 
 ## Error codes and Fluent messages
 
