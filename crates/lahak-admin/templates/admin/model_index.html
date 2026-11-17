@@ -109,17 +109,20 @@
             {%- for col in admin_meta.list_columns %}
               <td>
               {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
-              {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}{{ list.next_query }}">{% endif -%}
-              {%- let json_value = row.get(col).unwrap() -%}
-              {%- match json_value -%}
-                {%- when serde_json::Value::String with (value) -%}
-                  {{- value -}}
-                {%- when serde_json::Value::Bool with (value) -%}
-                <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
-                {%- when _ -%}
-                  {{- json_value -}}
-              {%~ endmatch %}
-              {%- if is_link_col %}</a>{% endif -%}
+              {%- let link = admin_meta.link_value(row) -%}
+              {%- let has_link = is_link_col && link.is_some() -%}
+              {%- if has_link %}<a href="{{ link.unwrap_or("") }}{{ list.next_query }}">{% endif -%}
+              {%- if let Some(json_value) = row.get(col) -%}
+                {%- match json_value -%}
+                  {%- when serde_json::Value::String with (value) -%}
+                    {{- value -}}
+                  {%- when serde_json::Value::Bool with (value) -%}
+                  <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
+                  {%- when _ -%}
+                    {{- json_value -}}
+                {%~ endmatch %}
+              {%- endif -%}
+              {%- if has_link %}</a>{% endif -%}
               </td>
             {%- endfor %}
             </tr>

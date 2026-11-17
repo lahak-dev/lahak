@@ -56,6 +56,7 @@ secret_key = "<random secret provided by the environment or secret manager>"
 secret_key_fallbacks = []
 admin_url = "/admin"
 append_slash = true
+max_request_body_bytes = 2097152
 allowed_hosts = ["example.com", "www.example.com"]
 
 [database]
@@ -95,6 +96,7 @@ silenced = []
 | `secret_key_fallbacks` | array of strings | `[]` | Previous master secrets accepted only for verification during rotation. Requires `secret_key`; each entry must be at least 32 bytes. |
 | `admin_url` | string | `"/admin"` | URL prefix where the host mounts the admin site. |
 | `append_slash` | boolean | `true` | Redirect between registered route paths with and without a trailing slash. See [Trailing slashes](app_registration.md#trailing-slashes). |
+| `max_request_body_bytes` | integer | `2097152` | Maximum request body size accepted by body extractors. Must be greater than zero. |
 | `allowed_hosts` | array of strings | `[]` | Host names accepted by the built-in Host validation. Empty disables framework validation and leaves it to the deployment proxy. Ports are ignored for matching. |
 
 ### Secret key and rotation

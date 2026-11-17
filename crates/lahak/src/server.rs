@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use axum::extract::DefaultBodyLimit;
 use axum::{middleware, Extension, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer, SameSite};
 use axum_embed::ServeEmbed;
@@ -98,6 +99,9 @@ pub async fn build_application(
         .merge(lahak_core::static_assets::get_static_routes(registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
+        .layer(DefaultBodyLimit::max(
+            settings.application.max_request_body_bytes,
+        ))
         .layer(middleware::from_fn_with_state(
             slash_middleware,
             trailing_slash::redirect,
@@ -153,11 +157,22 @@ impl HostCliCommandHandler for RunServerCommand {
         registrations: &[AppRegistration],
     ) {
         if !matches.get_flag("skip-checks") {
-            let messages = crate::checks::run_server_checks(settings, registrations).await;
+            let strict = matches.get_flag("strict");
+            let messages = crate::checks::run_server_checks(
+                settings,
+                registrations,
+                strict || settings.application.production,
+            )
+            .await;
             if !messages.is_empty() {
                 crate::checks::print_check_messages(&messages);
             }
-            if fails_at(&messages, CheckLevel::Error) {
+            let fail_level = if strict {
+                CheckLevel::Warning
+            } else {
+                CheckLevel::Error
+            };
+            if fails_at(&messages, fail_level) {
                 std::process::exit(1);
             }
         }
@@ -172,12 +187,20 @@ impl HostCliCommandHandler for RunServerCommand {
 /// Applications using [`crate::run`] do not need to call this directly.
 pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
     registry.register(
-        Command::new("run-server").about("Run the http server").arg(
-            Arg::new("skip-checks")
-                .long("skip-checks")
-                .action(ArgAction::SetTrue)
-                .help("Skip project checks before starting the server"),
-        ),
+        Command::new("run-server")
+            .about("Run the http server")
+            .arg(
+                Arg::new("skip-checks")
+                    .long("skip-checks")
+                    .action(ArgAction::SetTrue)
+                    .help("Skip project checks before starting the server"),
+            )
+            .arg(
+                Arg::new("strict")
+                    .long("strict")
+                    .action(ArgAction::SetTrue)
+                    .help("Run deployment checks and fail on warnings"),
+            ),
         RunServerCommand,
     );
     registry.register(crate::checks::check_command(), crate::checks::CheckCommand);

@@ -64,6 +64,10 @@ impl Settings {
             }
         }
 
+        if self.application.max_request_body_bytes == 0 {
+            return Err("application.max_request_body_bytes must be greater than zero".to_owned());
+        }
+
         for (index, host) in self.application.allowed_hosts.iter().enumerate() {
             if host.trim().is_empty() {
                 return Err(format!(
@@ -121,6 +125,9 @@ pub struct ApplicationSettings {
     /// Redirect requests to the same path with the trailing slash toggled when
     /// the alternate route exists.
     pub append_slash: bool,
+    /// Maximum request body size accepted by body extractors, in bytes.
+    #[serde(default = "default_max_request_body_bytes")]
+    pub max_request_body_bytes: usize,
     /// Host names accepted by the built-in Host header validation.
     ///
     /// Empty disables framework validation and leaves Host checking to the
@@ -128,6 +135,10 @@ pub struct ApplicationSettings {
     /// ignored for matching.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_hosts: Vec<String>,
+}
+
+fn default_max_request_body_bytes() -> usize {
+    2 * 1024 * 1024
 }
 
 impl Default for ApplicationSettings {
@@ -143,6 +154,7 @@ impl Default for ApplicationSettings {
             secret_key_fallbacks: Vec::new(),
             admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
             append_slash: defaults::DEFAULT_APPEND_SLASH,
+            max_request_body_bytes: default_max_request_body_bytes(),
             allowed_hosts: Vec::new(),
         }
     }
@@ -266,6 +278,14 @@ mod tests {
     fn fallbacks_require_a_current_secret() {
         let mut settings = Settings::default();
         settings.application.secret_key_fallbacks = vec!["a".repeat(32)];
+
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn request_body_limit_must_be_positive() {
+        let mut settings = Settings::default();
+        settings.application.max_request_body_bytes = 0;
 
         assert!(settings.validate().is_err());
     }

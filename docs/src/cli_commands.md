@@ -179,7 +179,8 @@ build a custom server can register their own `run-server` instead.
 
 `check` runs project configuration and deployment checks. Use
 `lahak check --deploy` in staging and `lahak check --database` for database and
-pending-migration checks. Use `run-server --skip-checks` only when checks are
+pending-migration checks. Use `run-server --strict` for a deployment that must
+fail on security warnings, and `run-server --skip-checks` only when checks are
 performed separately. See [Project checks](checks.md).
 
 `migrate` collects migration sets from registered apps, validates their

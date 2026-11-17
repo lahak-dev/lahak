@@ -128,8 +128,8 @@ impl AdminMeta {
         }
     }
 
-    pub fn link_value<'a>(&self, row: &'a Value) -> &'a str {
-        row.get(self.id_column_name).unwrap().as_str().unwrap()
+    pub fn link_value<'a>(&self, row: &'a Value) -> Option<&'a str> {
+        row.get(self.id_column_name).and_then(Value::as_str)
     }
 
     /// Return the Fluent message ID for a list column header.

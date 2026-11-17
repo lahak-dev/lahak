@@ -787,15 +787,9 @@ pub fn check_command() -> Command {
 pub async fn run_server_checks(
     settings: &Settings,
     registrations: &[AppRegistration],
+    deploy: bool,
 ) -> Vec<CheckMessage> {
-    run_checks(
-        settings,
-        registrations,
-        settings.application.production,
-        Vec::new(),
-        None,
-    )
-    .await
+    run_checks(settings, registrations, deploy, Vec::new(), None).await
 }
 
 pub fn print_check_messages(messages: &[CheckMessage]) {

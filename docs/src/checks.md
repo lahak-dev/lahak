@@ -14,7 +14,8 @@ lahak check --database
 `check` runs configuration checks by default. `--deploy` adds deployment-only
 security checks. `--database` opts into database connectivity and pending
 migration checks. `run-server` runs non-database checks before binding unless
-`--skip-checks` is supplied.
+`--skip-checks` is supplied. Use `run-server --strict` to run deployment checks
+and fail on warnings as well as errors.
 
 Messages have a stable ID, a severity, and an optional hint:
 
