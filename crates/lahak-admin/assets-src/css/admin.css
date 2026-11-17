@@ -16,11 +16,22 @@ table.admin-listing th[aria-sort="descending"]::after {
     font-size: 0.7em;
 }
 
+/* Put filters on the inline-end side: right in LTR, left in RTL. */
 .admin-list-layout.with-filters {
     display: grid;
-    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+    grid-template-areas: "main filters";
     gap: 1.5rem;
     align-items: start;
+}
+
+.admin-list-layout.with-filters .admin-list-main {
+    grid-area: main;
+    min-width: 0;
+}
+
+.admin-list-layout.with-filters .admin-filters {
+    grid-area: filters;
 }
 
 .admin-filters {
@@ -67,6 +78,9 @@ table.admin-listing th[aria-sort="descending"]::after {
 @media (max-width: 768px) {
     .admin-list-layout.with-filters {
         grid-template-columns: 1fr;
+        grid-template-areas:
+            "filters"
+            "main";
     }
 }
 
