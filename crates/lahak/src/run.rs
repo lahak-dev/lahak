@@ -66,12 +66,8 @@ where
 
     let args = Args::parse(&commands);
 
-    let filter = if settings.application.debug {
-        "debug"
-    } else {
-        "info"
-    };
-    init_subscriber(get_subscriber(filter.to_owned()));
+    // Keep the default at `info`; `RUST_LOG` can still raise or lower it.
+    init_subscriber(get_subscriber("info".to_owned()));
 
     match args.command.as_deref() {
         Some(command_name) => {
