@@ -1,32 +1,46 @@
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 
-/// Denotes errors during user creation.
+/// Errors returned by admin module implementations.
+///
+/// The admin framework intentionally does not depend on a particular storage
+/// backend. Modules map their own database, network, or parsing errors to these
+/// variants.
 #[derive(Debug, thiserror::Error)]
 pub enum AdminError {
-    #[error("Failed fetching records")]
-    DBError(#[from] sqlx::Error),
+    #[error("Not found")]
+    NotFound,
+    #[error("Bad request: {0}")]
+    BadRequest(String),
     #[error("Form error: {0}")]
     FormError(String),
-    #[error("Uuid error: {0}")]
-    UUIDError(#[from] uuid::Error),
-    #[error("Serde error: {0}")]
-    JSONError(#[from] serde_json::Error),
+    #[error("Internal error: {0}")]
+    Internal(String),
     #[error("Error: {0}")]
     Message(String),
 }
 
+impl AdminError {
+    /// Wrap a backend or application error as an internal failure.
+    pub fn internal(error: impl std::fmt::Display) -> Self {
+        Self::Internal(error.to_string())
+    }
+
+    /// Report an invalid identifier or other client-supplied value.
+    pub fn bad_request(error: impl std::fmt::Display) -> Self {
+        Self::BadRequest(error.to_string())
+    }
+}
+
 impl IntoResponse for AdminError {
     fn into_response(self) -> axum::response::Response {
-        match self {
-            AdminError::DBError(sqlx::Error::RowNotFound) => {
-                (StatusCode::NOT_FOUND, "Not Found").into_response()
+        let status = match &self {
+            AdminError::NotFound => StatusCode::NOT_FOUND,
+            AdminError::BadRequest(_) => StatusCode::BAD_REQUEST,
+            AdminError::FormError(_) | AdminError::Internal(_) | AdminError::Message(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
             }
-            _ => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Internal server error: {self}"),
-            )
-                .into_response(),
-        }
+        };
+        (status, self.to_string()).into_response()
     }
 }

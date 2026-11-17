@@ -154,9 +154,10 @@ Implement these methods for the module's data source:
 - **`delete` / `get_delete_item`**: Delete an item and return its display name,
   or load its name for the confirmation page.
 
-`AdminError` converts SQLx and JSON errors into HTTP responses. Lahak supplies
-the forms, routes, validation, permission checks, redirects, and CSRF checks;
-the app remains responsible for queries, persistence, and schema migrations.
+`AdminError` is backend-neutral: use `NotFound`, `BadRequest`, `Internal`, or
+`Message` and map your own storage or service errors to them. Lahak supplies the
+forms, routes, validation, permission checks, redirects, and CSRF checks; the
+app remains responsible for queries, persistence, and schema migrations.
 
 ## Admin forms
 

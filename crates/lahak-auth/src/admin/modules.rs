@@ -30,6 +30,17 @@ use tower_sessions::Session;
 
 use crate::admin::models::{GroupInAdminList, UserInAdminList};
 
+fn database_error(error: sqlx::Error) -> AdminError {
+    match error {
+        sqlx::Error::RowNotFound => AdminError::NotFound,
+        other => AdminError::internal(other),
+    }
+}
+
+fn invalid_id(error: uuid::Error) -> AdminError {
+    AdminError::bad_request(format!("invalid id: {error}"))
+}
+
 pub(crate) struct UserAdmin {}
 
 const USER_META: AdminMeta = AdminMeta::new(
@@ -69,7 +80,7 @@ impl AdminCrudModule for UserAdmin {
             "SELECT id, username, email, is_admin, is_superuser, is_active FROM users ORDER BY username",
         )
         .fetch_all(&state.db_pool)
-        .await?
+        .await.map_err(database_error)?
         .into_iter()
         .map(|row| serde_json::to_value(row).unwrap())
         .collect();
@@ -92,9 +103,9 @@ impl AdminCrudModule for UserAdmin {
         let user: UserInAdminList = sqlx::query_as(
             "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
         )
-        .bind(uuid::Uuid::from_str(id)?)
+        .bind(uuid::Uuid::from_str(id).map_err(invalid_id)?)
         .fetch_one(&state.db_pool)
-        .await?;
+        .await.map_err(database_error)?;
         let mut form = AdminUserFormEdit {
             username: user.username,
             email: user.email,
@@ -109,29 +120,29 @@ impl AdminCrudModule for UserAdmin {
         )
         .bind(user.id)
         .fetch_all(&state.db_pool)
-        .await?;
+        .await.map_err(database_error)?;
         Ok(Some(form))
     }
 
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let user_id = uuid::Uuid::from_str(id)?;
-        let mut tx = state.db_pool.begin().await?;
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let username: String =
             sqlx::query_scalar("DELETE FROM users WHERE id = $1 RETURNING username")
                 .bind(user_id)
                 .fetch_one(&mut *tx)
-                .await?;
-        tx.commit().await?;
+                .await.map_err(database_error)?;
+        tx.commit().await.map_err(database_error)?;
         Ok(username)
     }
 
     async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let user_id = uuid::Uuid::from_str(id)?;
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         Ok(
             sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
                 .bind(user_id)
                 .fetch_one(&state.db_pool)
-                .await?,
+                .await.map_err(database_error)?,
         )
     }
 }
@@ -275,7 +286,7 @@ impl AdminCrudModule for GroupAdmin {
         let rows: Vec<Value> =
             sqlx::query_as::<_, GroupInAdminList>("SELECT id, name FROM groups ORDER BY name")
                 .fetch_all(&state.db_pool)
-                .await?
+                .await.map_err(database_error)?
                 .into_iter()
                 .map(|row| serde_json::to_value(row).unwrap())
                 .collect();
@@ -294,11 +305,11 @@ impl AdminCrudModule for GroupAdmin {
         state: &AppState,
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
-        let group_id = uuid::Uuid::from_str(id)?;
+        let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
             .bind(group_id)
             .fetch_one(&state.db_pool)
-            .await?;
+            .await.map_err(database_error)?;
         let permissions = sqlx::query_scalar(
             "SELECT permissions.name
              FROM groups_permissions
@@ -308,7 +319,7 @@ impl AdminCrudModule for GroupAdmin {
         )
         .bind(group_id)
         .fetch_all(&state.db_pool)
-        .await?;
+        .await.map_err(database_error)?;
         Ok(Some(AdminGroupForm {
             name,
             permissions,
@@ -318,22 +329,22 @@ impl AdminCrudModule for GroupAdmin {
     }
 
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let group_id = uuid::Uuid::from_str(id)?;
-        let mut tx = state.db_pool.begin().await?;
+        let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let name: String = sqlx::query_scalar("DELETE FROM groups WHERE id = $1 RETURNING name")
             .bind(group_id)
             .fetch_one(&mut *tx)
-            .await?;
-        tx.commit().await?;
+            .await.map_err(database_error)?;
+        tx.commit().await.map_err(database_error)?;
         Ok(name)
     }
 
     async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let group_id = uuid::Uuid::from_str(id)?;
+        let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         Ok(sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
             .bind(group_id)
             .fetch_one(&state.db_pool)
-            .await?)
+            .await.map_err(database_error)?)
     }
 }
 
@@ -375,7 +386,7 @@ impl AdminForm for AdminUserFormNew {
 impl AdminForm for AdminUserFormEdit {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let id = id.ok_or_else(|| AdminError::FormError("Missing id for edit".into()))?;
-        let user_id = uuid::Uuid::from_str(id)?;
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let user = User::update(
             &state.db_pool,
             user_id,
@@ -401,7 +412,7 @@ async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminE
     Ok(
         sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM groups ORDER BY name")
             .fetch_all(&state.db_pool)
-            .await?,
+            .await.map_err(database_error)?,
     )
 }
 
@@ -409,7 +420,7 @@ async fn permission_options(state: &AppState) -> Result<Vec<(String, String)>, A
     Ok(
         sqlx::query_scalar::<_, String>("SELECT name FROM permissions ORDER BY name")
             .fetch_all(&state.db_pool)
-            .await?
+            .await.map_err(database_error)?
             .into_iter()
             .map(|name| (name.clone(), name))
             .collect(),
@@ -424,7 +435,7 @@ async fn replace_group_permissions(
     sqlx::query("DELETE FROM groups_permissions WHERE group_id = $1")
         .bind(group_id)
         .execute(&mut *connection)
-        .await?;
+        .await.map_err(database_error)?;
     sqlx::query(
         "INSERT INTO groups_permissions (group_id, permission_id)
          SELECT $1, id FROM permissions WHERE name = ANY($2)
@@ -433,7 +444,7 @@ async fn replace_group_permissions(
     .bind(group_id)
     .bind(permissions)
     .execute(&mut *connection)
-    .await?;
+    .await.map_err(database_error)?;
     Ok(())
 }
 
@@ -444,42 +455,42 @@ async fn set_user_groups(
 ) -> Result<(), AdminError> {
     let group_ids = groups
         .iter()
-        .map(|id| uuid::Uuid::from_str(id))
+        .map(|id| uuid::Uuid::from_str(id).map_err(invalid_id))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut tx = state.db_pool.begin().await?;
+    let mut tx = state.db_pool.begin().await.map_err(database_error)?;
     sqlx::query("DELETE FROM users_groups WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
-        .await?;
+        .await.map_err(database_error)?;
     for group_id in group_ids {
         sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
             .bind(user_id)
             .bind(group_id)
             .execute(&mut *tx)
-            .await?;
+            .await.map_err(database_error)?;
     }
-    tx.commit().await?;
+    tx.commit().await.map_err(database_error)?;
     Ok(())
 }
 
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
-        let mut tx = state.db_pool.begin().await?;
+        let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let (group_id, name): (uuid::Uuid, String) = if let Some(id) = id {
             sqlx::query_as("UPDATE groups SET name = $1 WHERE id = $2 RETURNING id, name")
                 .bind(self.name.trim())
-                .bind(uuid::Uuid::from_str(id)?)
+                .bind(uuid::Uuid::from_str(id).map_err(invalid_id)?)
                 .fetch_one(&mut *tx)
-                .await?
+                .await.map_err(database_error)?
         } else {
             sqlx::query_as("INSERT INTO groups (name) VALUES ($1) RETURNING id, name")
                 .bind(self.name.trim())
                 .fetch_one(&mut *tx)
-                .await?
+                .await.map_err(database_error)?
         };
         replace_group_permissions(&mut tx, group_id, &self.permissions).await?;
-        tx.commit().await?;
+        tx.commit().await.map_err(database_error)?;
         Ok(name)
     }
 
