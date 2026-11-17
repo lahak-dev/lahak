@@ -154,9 +154,10 @@ index. See [Trailing slashes](app_registration.md#trailing-slashes).
 Implement these methods for the module's data source:
 
 - **`get_list`** (required): Return one page of rows and the total matching
-  count as a `ListPage`. The `ListQuery` controls the requested page and
-  server-selected page size; the `Request` is available for request-specific
-  behavior. See [Admin lists](admin_lists.md) for pagination, count/offset
+  count as a `ListPage`. The `ListQuery` carries the requested page, ordering,
+  filters, date selection and search; the `Request` is available for
+  request-specific behavior. Filter and date-option hooks receive request
+  `Parts`. See [Admin lists](admin_lists.md) for pagination, count/offset
   handling and the full contract.
 - **`get_add_form`**: Return the initial add form, or `None` if unavailable.
 - **`get_edit_form`**: Load an item and return its populated edit form, or

@@ -1,8 +1,9 @@
 # Admin lists
 
-Admin list pages are paginated and sortable, and the framework controls the
-page size. There is deliberately no way for a client to request every row or to
-choose a larger page: admin URLs are not a bulk-export mechanism.
+Admin list pages are paginated, and the framework controls the page size.
+Sorting, filters, date hierarchy and search are opt-in. There is deliberately no
+way for a client to request every row or to choose a larger page: admin URLs are
+not a bulk-export mechanism.
 
 `lahak-admin` parses the list state, validates it and renders the list controls.
 It does not touch a database. Modules translate the list request into their own
@@ -261,7 +262,9 @@ source. For example:
 
 ```rust,ignore
 if let Some(search) = query.search.as_deref() {
-    let pattern = format!("%{search}%");
+    // Escape %, _ and \ first, then wrap the escaped term in %...%.
+    let escaped = search.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    let pattern = format!("%{escaped}%");
     builder
         .push(" AND (title ILIKE ")
         .push_bind(&pattern)
@@ -293,6 +296,7 @@ The selected date is sent as `?date=YYYY`, `?date=YYYY-MM`, or
 The module supplies the buckets:
 
 ```rust,ignore
+use axum::http::request::Parts;
 use lahak_admin::admin::list::{
     DateBucket, DateHierarchyOptions, DateSelection,
 };
@@ -373,8 +377,8 @@ The list template renders:
 - the requested rows;
 - an empty-state row when there are no matches;
 - “Showing X–Y of Z”;
-- sortable column headers with `aria-sort` and a direction indicator;
-- a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns;
+- sortable column headers with `aria-sort` and a direction indicator when sorting is enabled;
+- a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns when filters are declared;
 - a date hierarchy above the list when configured;
 - a search box when search columns are declared;
 - previous/next links and a bounded set of page numbers with ellipses;
