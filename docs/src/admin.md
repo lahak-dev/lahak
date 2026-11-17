@@ -104,12 +104,16 @@ const POST_META: AdminMeta = AdminMeta::new(
     &["title", "status"], // keys returned by get_list
 );
 
+const POST_LIST: AdminListConfig = AdminListConfig::new()
+    .sortable(&["title", "status"])
+    .default_ordering(&["title"]);
+
 pub struct PostAdmin;
 
 #[async_trait::async_trait]
 impl AdminCrudModule for PostAdmin {
     const META: &'static AdminMeta = &POST_META;
-    const LIST: AdminListConfig = AdminListConfig::DEFAULT;
+    const LIST: AdminListConfig = POST_LIST;
     type AddForm = PostForm;
     type EditForm = PostForm;
 

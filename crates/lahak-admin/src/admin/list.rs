@@ -1,12 +1,14 @@
 //! Storage-neutral list state and pagination.
 //!
 //! The admin framework knows only how to describe a requested page and how to
-//! render the resulting pagination controls. Modules translate [`ListQuery`]
-//! into their own data-source calls and return a [`ListPage`].
+//! render the resulting list controls. Modules translate [`ListQuery`] into
+//! their own data-source calls and return a [`ListPage`].
 
+use lahak_core::admin::AdminMeta;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::i18n_args;
 use serde_json::Value;
+use url::form_urlencoded;
 
 /// Page size used by admin list pages unless a module overrides it.
 pub const DEFAULT_PAGE_SIZE: usize = 100;
@@ -21,11 +23,15 @@ pub const MAX_PAGE_SIZE: usize = 1_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AdminListConfig {
     pub per_page: usize,
+    pub sortable_columns: &'static [&'static str],
+    pub default_ordering: &'static [&'static str],
 }
 
 impl AdminListConfig {
     pub const DEFAULT: Self = Self {
         per_page: DEFAULT_PAGE_SIZE,
+        sortable_columns: &[],
+        default_ordering: &[],
     };
 
     pub const fn new() -> Self {
@@ -34,6 +40,20 @@ impl AdminListConfig {
 
     pub const fn per_page(mut self, per_page: usize) -> Self {
         self.per_page = per_page;
+        self
+    }
+
+    pub const fn sortable(mut self, sortable_columns: &'static [&'static str]) -> Self {
+        self.sortable_columns = sortable_columns;
+        self
+    }
+
+    /// Set the ordering used when no explicit `sort` parameter is supplied.
+    ///
+    /// Prefix a column with `-` for descending order. Add a unique column such
+    /// as the primary key as a tie-breaker so pagination is stable.
+    pub const fn default_ordering(mut self, default_ordering: &'static [&'static str]) -> Self {
+        self.default_ordering = default_ordering;
         self
     }
 
@@ -49,11 +69,19 @@ impl Default for AdminListConfig {
     }
 }
 
+/// A validated ordering directive for a module's own data source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListOrder {
+    pub column: String,
+    pub descending: bool,
+}
+
 /// A storage-neutral request for one page of admin list rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListQuery {
     pub page: usize,
     pub per_page: usize,
+    pub ordering: Vec<ListOrder>,
 }
 
 impl ListQuery {
@@ -61,7 +89,13 @@ impl ListQuery {
         Self {
             page: page.max(1),
             per_page: per_page.clamp(1, MAX_PAGE_SIZE),
+            ordering: Vec::new(),
         }
+    }
+
+    pub fn with_ordering(mut self, ordering: Vec<ListOrder>) -> Self {
+        self.ordering = ordering;
+        self
     }
 
     /// Zero-based offset for the requested page.
@@ -90,6 +124,7 @@ impl ListPage {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListParams {
     page: Option<usize>,
+    sort: Option<ListOrder>,
 }
 
 impl ListParams {
@@ -99,20 +134,90 @@ impl ListParams {
     /// controlled and an admin list can never request every row.
     pub fn parse(raw_query: Option<&str>) -> Self {
         let mut page = None;
+        let mut sort_column = None;
+        let mut descending = false;
+
         if let Some(raw_query) = raw_query {
-            for pair in raw_query.split('&') {
-                let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-                if key == "page" && !value.is_empty() {
-                    page = value.parse::<usize>().ok();
+            for (key, value) in form_urlencoded::parse(raw_query.as_bytes()) {
+                match key.as_ref() {
+                    "page" if !value.is_empty() => page = value.parse::<usize>().ok(),
+                    "sort" if !value.is_empty() => sort_column = Some(value.into_owned()),
+                    "dir" => descending = value.eq_ignore_ascii_case("desc"),
+                    _ => {}
                 }
             }
         }
-        Self { page }
+
+        let sort = sort_column.map(|column| ListOrder { column, descending });
+        Self { page, sort }
     }
 
     /// Resolve the raw parameters against a module's list configuration.
     pub fn resolve(&self, config: &AdminListConfig) -> ListQuery {
-        ListQuery::new(self.page.unwrap_or(1), config.page_size())
+        let ordering = match &self.sort {
+            Some(sort) if is_sortable(config, &sort.column) => vec![sort.clone()],
+            _ => default_ordering(config.default_ordering),
+        };
+        ListQuery::new(self.page.unwrap_or(1), config.page_size()).with_ordering(ordering)
+    }
+
+    /// Return the explicitly requested sort, if any.
+    pub fn requested_sort(&self) -> Option<&ListOrder> {
+        self.sort.as_ref()
+    }
+}
+
+fn is_sortable(config: &AdminListConfig, column: &str) -> bool {
+    config.sortable_columns.contains(&column)
+}
+
+fn default_ordering(columns: &[&str]) -> Vec<ListOrder> {
+    columns
+        .iter()
+        .filter_map(|column| {
+            let column = column.trim();
+            if column.is_empty() {
+                return None;
+            }
+
+            let (column, descending) = match column.strip_prefix('-') {
+                Some(column) if !column.is_empty() => (column, true),
+                _ => (column, false),
+            };
+            Some(ListOrder {
+                column: column.to_owned(),
+                descending,
+            })
+        })
+        .collect()
+}
+
+/// URL state used to build pagination and sort links.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct ListUrlState {
+    sort: Option<ListOrder>,
+    page: Option<usize>,
+}
+
+impl ListUrlState {
+    fn to_query(&self) -> String {
+        let mut serializer = form_urlencoded::Serializer::new(String::new());
+        if let Some(sort) = &self.sort {
+            serializer.append_pair("sort", &sort.column);
+            if sort.descending {
+                serializer.append_pair("dir", "desc");
+            }
+        }
+        if let Some(page) = self.page.filter(|page| *page > 1) {
+            serializer.append_pair("page", &page.to_string());
+        }
+
+        let query = serializer.finish();
+        if query.is_empty() {
+            "?".to_owned()
+        } else {
+            format!("?{query}")
+        }
     }
 }
 
@@ -125,7 +230,16 @@ pub struct PageLink {
     pub current: bool,
 }
 
-/// Pagination state and translated labels used by the list template.
+/// A prepared list column header.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListColumnView {
+    pub title: String,
+    pub sort_url: Option<String>,
+    pub aria_sort: Option<&'static str>,
+}
+
+/// Pagination and column state plus translated labels used by the list
+/// template.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListView {
     pub page: usize,
@@ -142,10 +256,18 @@ pub struct ListView {
     pub next_url: String,
     pub page_links: Vec<PageLink>,
     pub show_pagination: bool,
+    pub columns: Vec<ListColumnView>,
 }
 
 impl ListView {
-    pub fn new(meta: &TemplateMeta, query: &ListQuery, total: usize) -> Self {
+    pub fn new(
+        meta: &TemplateMeta,
+        admin_meta: &'static AdminMeta,
+        config: &AdminListConfig,
+        params: &ListParams,
+        query: &ListQuery,
+        total: usize,
+    ) -> Self {
         let per_page = query.per_page.max(1);
         let total_pages = total.div_ceil(per_page).max(1);
         let page = query.page.clamp(1, total_pages);
@@ -165,9 +287,53 @@ impl ListView {
                 "total" => total as i64
             ),
         );
-        let page_links = page_links(total_pages, page);
+
+        let explicit_sort = params
+            .requested_sort()
+            .filter(|sort| is_sortable(config, &sort.column))
+            .cloned();
+        let page_links = page_links(total_pages, page, explicit_sort.as_ref());
         let has_previous = page > 1;
         let has_next = page < total_pages;
+
+        let active_order = query.ordering.first();
+        let columns = admin_meta
+            .list_columns
+            .iter()
+            .map(|column| {
+                let sortable = is_sortable(config, column);
+                let active = active_order.is_some_and(|order| order.column.as_str() == *column);
+                let descending = active && active_order.is_some_and(|order| order.descending);
+                let sort_url = sortable.then(|| {
+                    let next_descending = active && !descending;
+                    ListUrlState {
+                        sort: Some(ListOrder {
+                            column: (*column).to_owned(),
+                            descending: next_descending,
+                        }),
+                        page: None,
+                    }
+                    .to_query()
+                });
+                let aria_sort = if active {
+                    Some(if descending {
+                        "descending"
+                    } else {
+                        "ascending"
+                    })
+                } else if sortable {
+                    Some("none")
+                } else {
+                    None
+                };
+
+                ListColumnView {
+                    title: meta.fluent(&admin_meta.column_text_id(column)),
+                    sort_url,
+                    aria_sort,
+                }
+            })
+            .collect();
 
         Self {
             page,
@@ -180,23 +346,24 @@ impl ListView {
             next_label: meta.fluent("next"),
             has_previous,
             has_next,
-            previous_url: page_url(page.saturating_sub(1)),
-            next_url: page_url(page.saturating_add(1)),
+            previous_url: page_url(page.saturating_sub(1), explicit_sort.as_ref()),
+            next_url: page_url(page.saturating_add(1), explicit_sort.as_ref()),
             page_links,
             show_pagination: total_pages > 1,
+            columns,
         }
     }
 }
 
-fn page_url(page: usize) -> String {
-    if page <= 1 {
-        "?".to_owned()
-    } else {
-        format!("?page={page}")
+fn page_url(page: usize, sort: Option<&ListOrder>) -> String {
+    ListUrlState {
+        sort: sort.cloned(),
+        page: Some(page),
     }
+    .to_query()
 }
 
-fn page_links(total_pages: usize, current: usize) -> Vec<PageLink> {
+fn page_links(total_pages: usize, current: usize, sort: Option<&ListOrder>) -> Vec<PageLink> {
     if total_pages <= 1 {
         return Vec::new();
     }
@@ -232,7 +399,7 @@ fn page_links(total_pages: usize, current: usize) -> Vec<PageLink> {
             } else {
                 PageLink {
                     number: Some(number),
-                    url: page_url(number),
+                    url: page_url(number, sort),
                     current: number == current,
                 }
             }
@@ -283,6 +450,71 @@ mod tests {
     }
 
     #[test]
+    fn explicit_sorting_is_validated_against_sortable_columns() {
+        let config = AdminListConfig::new()
+            .sortable(&["username", "email"])
+            .default_ordering(&["username"]);
+
+        let query = ListParams::parse(Some("sort=email&dir=desc")).resolve(&config);
+        assert_eq!(
+            query.ordering,
+            [ListOrder {
+                column: "email".to_owned(),
+                descending: true
+            }]
+        );
+
+        let query = ListParams::parse(Some("sort=password&dir=desc")).resolve(&config);
+        assert_eq!(
+            query.ordering,
+            [ListOrder {
+                column: "username".to_owned(),
+                descending: false
+            }]
+        );
+    }
+
+    #[test]
+    fn an_invalid_direction_falls_back_to_ascending() {
+        let config = AdminListConfig::new().sortable(&["username"]);
+        let query = ListParams::parse(Some("sort=username&dir=sideways")).resolve(&config);
+        assert!(!query.ordering[0].descending);
+    }
+
+    #[test]
+    fn default_ordering_supports_descending_and_multiple_columns() {
+        let config = AdminListConfig::new().default_ordering(&["-created_at", "id"]);
+        let query = ListParams::parse(None).resolve(&config);
+        assert_eq!(
+            query.ordering,
+            [
+                ListOrder {
+                    column: "created_at".to_owned(),
+                    descending: true
+                },
+                ListOrder {
+                    column: "id".to_owned(),
+                    descending: false
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn sort_links_and_page_links_keep_the_url_state() {
+        let descending = ListOrder {
+            column: "username".to_owned(),
+            descending: true,
+        };
+        assert_eq!(
+            page_url(2, Some(&descending)),
+            "?sort=username&dir=desc&page=2"
+        );
+        assert_eq!(page_url(1, Some(&descending)), "?sort=username&dir=desc");
+        assert_eq!(page_url(1, None), "?");
+    }
+
+    #[test]
     fn offset_uses_saturating_arithmetic() {
         assert_eq!(ListQuery::new(1, 100).offset(), 0);
         assert_eq!(ListQuery::new(3, 100).offset(), 200);
@@ -291,14 +523,14 @@ mod tests {
 
     #[test]
     fn small_page_counts_render_every_page() {
-        let links = page_links(5, 3);
+        let links = page_links(5, 3, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(4), Some(5)]);
     }
 
     #[test]
     fn large_page_counts_add_ellipses() {
-        let links = page_links(20, 10);
+        let links = page_links(20, 10, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(
             numbers,
@@ -318,13 +550,13 @@ mod tests {
 
     #[test]
     fn page_links_cover_the_boundaries() {
-        let first: Vec<_> = page_links(20, 1)
+        let first: Vec<_> = page_links(20, 1, None)
             .into_iter()
             .map(|link| link.number)
             .collect();
         assert_eq!(first, [Some(1), Some(2), Some(3), None, Some(20)]);
 
-        let last: Vec<_> = page_links(20, 20)
+        let last: Vec<_> = page_links(20, 20, None)
             .into_iter()
             .map(|link| link.number)
             .collect();

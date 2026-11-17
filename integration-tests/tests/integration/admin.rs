@@ -27,6 +27,56 @@ fn without_bidi_isolates(body: &str) -> String {
     body.replace(['\u{2068}', '\u{2069}'], "")
 }
 
+fn listing_usernames(body: &str) -> Vec<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("table.admin-listing tbody tr td:first-child").unwrap();
+    document
+        .select(&selector)
+        .map(|element| element.text().collect())
+        .collect()
+}
+
+fn listing_header_aria_sort(body: &str, title: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("table.admin-listing thead th").unwrap();
+    document
+        .select(&selector)
+        .find(|element| element.text().collect::<String>() == title)
+        .and_then(|element| element.value().attr("aria-sort").map(str::to_owned))
+}
+
+fn listing_header_link(body: &str, title: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let header_selector = Selector::parse("table.admin-listing thead th").unwrap();
+    let link_selector = Selector::parse("a").unwrap();
+    for header in document.select(&header_selector) {
+        if header.text().collect::<String>() != title {
+            continue;
+        }
+        return header
+            .select(&link_selector)
+            .next()
+            .and_then(|link| link.value().attr("href").map(str::to_owned));
+    }
+    None
+}
+
+fn next_page_href(body: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("nav.admin-pagination a[rel=next]").unwrap();
+    document
+        .select(&selector)
+        .next()
+        .and_then(|link| link.value().attr("href").map(str::to_owned))
+}
+
+fn position(names: &[String], name: &str) -> usize {
+    names
+        .iter()
+        .position(|candidate| candidate == name)
+        .unwrap_or_else(|| panic!("{name} not found in {names:?}"))
+}
+
 async fn get_admin_page(
     client: &reqwest::Client,
     ctx: &TestContext,
@@ -232,6 +282,20 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         .unwrap();
     assert_eq!(listing_row_count(&body), 100);
 
+    // Pagination keeps the requested ordering.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?sort=username&dir=desc")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        next_page_href(&body).as_deref(),
+        Some("?sort=username&dir=desc&page=2")
+    );
+
     let resp = client
         .get(ctx.url(&format!("{user_list_url}?page=999")))
         .send()
@@ -239,6 +303,82 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         .unwrap();
     assert_eq!(resp.status(), StatusCode::SEE_OTHER);
     assert_eq!(resp.headers()[LOCATION], format!("{user_list_url}?page=2"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_sorting(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active)
+         VALUES ('aaa-sort@example.com', 'aaa-sort', 'x', TRUE),
+                ('zzz-sort@example.com', 'zzz-sort', 'x', TRUE)",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+
+    // The configured default ordering is username ascending.
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(position(&names, "aaa-sort") < position(&names, "zzz-sort"));
+    assert_eq!(
+        listing_header_aria_sort(&body, "User name").as_deref(),
+        Some("ascending")
+    );
+    assert_eq!(
+        listing_header_link(&body, "User name").as_deref(),
+        Some("?sort=username&dir=desc")
+    );
+
+    // Clicking the active header toggles the direction.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?sort=username&dir=desc")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(position(&names, "zzz-sort") < position(&names, "aaa-sort"));
+    assert_eq!(
+        listing_header_aria_sort(&body, "User name").as_deref(),
+        Some("descending")
+    );
+    assert_eq!(
+        listing_header_link(&body, "User name").as_deref(),
+        Some("?sort=username")
+    );
+
+    // Unknown columns fall back to the configured default ordering.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?sort=password&dir=desc")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(position(&names, "aaa-sort") < position(&names, "zzz-sort"));
+    assert_eq!(
+        listing_header_aria_sort(&body, "User name").as_deref(),
+        Some("ascending")
+    );
 }
 
 #[test_context(TestContext)]

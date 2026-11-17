@@ -16,8 +16,14 @@
     <table class="admin-listing">
       <thead>
         <tr>
-        {% for col in admin_meta.list_columns -%}
-          <th>{{ admin_meta.column_text_id(col) | i18n::t }}</th>
+        {% for column in list.columns -%}
+          <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
+          {%- if let Some(sort_url) = column.sort_url -%}
+          <a href="{{ sort_url }}">{{ column.title }}</a>
+          {%- else -%}
+          {{ column.title }}
+          {%- endif -%}
+          </th>
         {% endfor -%}
         </tr>
       </thead>

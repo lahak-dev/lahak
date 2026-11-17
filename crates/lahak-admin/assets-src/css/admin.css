@@ -2,6 +2,20 @@ table.admin-listing th {
     text-align: center;
 }
 
+table.admin-listing th a {
+    text-decoration: none;
+}
+
+table.admin-listing th[aria-sort="ascending"]::after {
+    content: " ▲";
+    font-size: 0.7em;
+}
+
+table.admin-listing th[aria-sort="descending"]::after {
+    content: " ▼";
+    font-size: 0.7em;
+}
+
 table.admin-listing td.admin-empty {
     padding-block: 1.5rem;
     text-align: center;

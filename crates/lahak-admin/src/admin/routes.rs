@@ -66,7 +66,8 @@ pub async fn admin_list<M: AdminCrudModule>(
     request: Request,
 ) -> Response {
     let list_config = M::LIST;
-    let query = ListParams::parse(raw_query.as_deref()).resolve(&list_config);
+    let params = ListParams::parse(raw_query.as_deref());
+    let query = params.resolve(&list_config);
     let page = match M::get_list(&state, &query, &request).await {
         Ok(page) => page,
         Err(e) => return e.into_response(),
@@ -86,7 +87,7 @@ pub async fn admin_list<M: AdminCrudModule>(
             meta.fluent(M::META.verbose_name_plural),
         ),
     ];
-    let list = ListView::new(&meta, &query, page.total);
+    let list = ListView::new(&meta, M::META, &list_config, &params, &query, page.total);
     AdminModelIndexTemplate {
         meta,
         admin_meta: M::META,

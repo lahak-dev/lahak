@@ -17,7 +17,7 @@ use crate::admin::forms::{
 use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
-use lahak_admin::admin::list::{ListPage, ListQuery};
+use lahak_admin::admin::list::{AdminListConfig, ListOrder, ListPage, ListQuery};
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::AdminMeta;
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
@@ -42,6 +42,27 @@ fn invalid_id(error: uuid::Error) -> AdminError {
     AdminError::bad_request(format!("invalid id: {error}"))
 }
 
+fn order_by(ordering: &[ListOrder], columns: &[(&str, &str)]) -> String {
+    let mut parts = Vec::new();
+    for order in ordering {
+        if let Some((_, sql)) = columns
+            .iter()
+            .find(|(key, _)| *key == order.column.as_str())
+        {
+            let direction = if order.descending { "DESC" } else { "ASC" };
+            parts.push(format!("{sql} {direction}"));
+        }
+    }
+    if !ordering.iter().any(|order| {
+        columns
+            .iter()
+            .any(|(key, sql)| *key == order.column.as_str() && *sql == "id")
+    }) {
+        parts.push("id ASC".to_owned());
+    }
+    parts.join(", ")
+}
+
 pub(crate) struct UserAdmin {}
 
 const USER_META: AdminMeta = AdminMeta::new(
@@ -52,9 +73,14 @@ const USER_META: AdminMeta = AdminMeta::new(
     &["username", "email", "is_admin", "is_superuser", "is_active"],
 );
 
+const USER_LIST: AdminListConfig = AdminListConfig::new()
+    .sortable(&["username", "email", "is_admin", "is_superuser", "is_active"])
+    .default_ordering(&["username"]);
+
 #[async_trait::async_trait]
 impl AdminCrudModule for UserAdmin {
     const META: &'static AdminMeta = &USER_META;
+    const LIST: AdminListConfig = USER_LIST;
     type AddForm = AdminUserFormNew;
     type EditForm = AdminUserFormEdit;
 
@@ -91,18 +117,32 @@ impl AdminCrudModule for UserAdmin {
             return Ok(ListPage::new(Vec::new(), total));
         }
 
-        let rows: Vec<Value> = sqlx::query_as::<_, UserInAdminList>(
-            "SELECT id, username, email, is_admin, is_superuser, is_active \
-             FROM users ORDER BY username, id LIMIT $1 OFFSET $2",
-        )
-        .bind(query.per_page as i64)
-        .bind(i64::try_from(offset).unwrap_or(i64::MAX))
-        .fetch_all(&state.db_pool)
-        .await
-        .map_err(database_error)?
-        .into_iter()
-        .map(|row| serde_json::to_value(row).unwrap())
-        .collect();
+        let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT id, username, email, is_admin, is_superuser, is_active FROM users",
+        );
+        builder.push(" ORDER BY ").push(order_by(
+            &query.ordering,
+            &[
+                ("username", "username"),
+                ("email", "email"),
+                ("is_admin", "is_admin"),
+                ("is_superuser", "is_superuser"),
+                ("is_active", "is_active"),
+            ],
+        ));
+        builder.push(" LIMIT ").push_bind(query.per_page as i64);
+        builder
+            .push(" OFFSET ")
+            .push_bind(i64::try_from(offset).unwrap_or(i64::MAX));
+
+        let rows: Vec<Value> = builder
+            .build_query_as::<UserInAdminList>()
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(database_error)?
+            .into_iter()
+            .map(|row| serde_json::to_value(row).unwrap())
+            .collect();
 
         Ok(ListPage::new(rows, total))
     }
@@ -288,9 +328,14 @@ const GROUP_META: AdminMeta = AdminMeta::new(
     &["name"],
 );
 
+const GROUP_LIST: AdminListConfig = AdminListConfig::new()
+    .sortable(&["name"])
+    .default_ordering(&["name"]);
+
 #[async_trait::async_trait]
 impl AdminCrudModule for GroupAdmin {
     const META: &'static AdminMeta = &GROUP_META;
+    const LIST: AdminListConfig = GROUP_LIST;
     type AddForm = AdminGroupForm;
     type EditForm = AdminGroupForm;
 
@@ -309,17 +354,23 @@ impl AdminCrudModule for GroupAdmin {
             return Ok(ListPage::new(Vec::new(), total));
         }
 
-        let rows: Vec<Value> = sqlx::query_as::<_, GroupInAdminList>(
-            "SELECT id, name FROM groups ORDER BY name, id LIMIT $1 OFFSET $2",
-        )
-        .bind(query.per_page as i64)
-        .bind(i64::try_from(offset).unwrap_or(i64::MAX))
-        .fetch_all(&state.db_pool)
-        .await
-        .map_err(database_error)?
-        .into_iter()
-        .map(|row| serde_json::to_value(row).unwrap())
-        .collect();
+        let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT id, name FROM groups");
+        builder
+            .push(" ORDER BY ")
+            .push(order_by(&query.ordering, &[("name", "name")]));
+        builder.push(" LIMIT ").push_bind(query.per_page as i64);
+        builder
+            .push(" OFFSET ")
+            .push_bind(i64::try_from(offset).unwrap_or(i64::MAX));
+
+        let rows: Vec<Value> = builder
+            .build_query_as::<GroupInAdminList>()
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(database_error)?
+            .into_iter()
+            .map(|row| serde_json::to_value(row).unwrap())
+            .collect();
 
         Ok(ListPage::new(rows, total))
     }

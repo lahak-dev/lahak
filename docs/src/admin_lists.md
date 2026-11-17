@@ -1,22 +1,25 @@
 # Admin lists
 
-Admin list pages are paginated, and the framework controls the page size. There
-is deliberately no way for a client to request every row or to choose a larger
-page: admin URLs are not a bulk-export mechanism.
+Admin list pages are paginated and sortable, and the framework controls the
+page size. There is deliberately no way for a client to request every row or to
+choose a larger page: admin URLs are not a bulk-export mechanism.
 
-`lahak-admin` parses the list state, validates it and renders the pagination
-controls. It does not touch a database. Modules translate the list request into
-their own data-source calls.
+`lahak-admin` parses the list state, validates it and renders the list controls.
+It does not touch a database. Modules translate the list request into their own
+data-source calls.
 
-## Configure the page size
+## Configure the page size and ordering
 
 Every `AdminCrudModule` has a `LIST` constant. The default page size is 100
-rows. Modules can override it:
+rows. Modules can override it and declare which columns may be sorted:
 
 ```rust,ignore
 use lahak_admin::admin::list::AdminListConfig;
 
-const POST_LIST: AdminListConfig = AdminListConfig::new().per_page(20);
+const POST_LIST: AdminListConfig = AdminListConfig::new()
+    .per_page(20)
+    .sortable(&["title", "status", "created_at"])
+    .default_ordering(&["-created_at", "id"]);
 
 #[async_trait::async_trait]
 impl AdminCrudModule for PostAdmin {
@@ -30,6 +33,14 @@ impl AdminCrudModule for PostAdmin {
 The effective page size is clamped to `1..=1000`. Configuration of `0` falls
 back to a page size of one rather than to an unbounded listing.
 
+`default_ordering` is used when the request has no valid `sort` parameter.
+Prefix a column with `-` for descending order. Include a unique tie-breaker
+(usually the primary key) so rows cannot move between pages when sort values are
+equal.
+
+An explicit sort must name a column from `sortable_columns`; unknown columns are
+ignored and fall back to the default ordering. Sorting always resets to page 1.
+
 ## Return a page of rows
 
 `get_list` returns rows for the requested page and the total number of matching
@@ -37,7 +48,7 @@ rows:
 
 ```rust,ignore
 use axum::extract::Request;
-use lahak_admin::admin::list::{ListPage, ListQuery};
+use lahak_admin::admin::list::{ListOrder, ListPage, ListQuery};
 use lahak_admin::admin::errors::AdminError;
 use lahak_core::state::AppState;
 
@@ -59,22 +70,42 @@ async fn get_list(
         return Ok(ListPage::new(Vec::new(), total));
     }
 
-    let rows = sqlx::query_as::<_, PostRow>(
-        "SELECT id, title, status
-         FROM posts
-         ORDER BY title, id
-         LIMIT $1 OFFSET $2",
-    )
-    .bind(query.per_page as i64)
-    .bind(i64::try_from(offset).unwrap_or(i64::MAX))
-    .fetch_all(&state.db_pool)
-    .await
-    .map_err(AdminError::internal)?
-    .into_iter()
-    .map(|row| serde_json::to_value(row).unwrap())
-    .collect();
+    let mut builder =
+        sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT id, title, status FROM posts");
+    builder
+        .push(" ORDER BY ")
+        .push(order_by(&query.ordering));
+    builder.push(" LIMIT ").push_bind(query.per_page as i64);
+    builder
+        .push(" OFFSET ")
+        .push_bind(i64::try_from(offset).unwrap_or(i64::MAX));
+
+    let rows = builder
+        .build_query_as::<PostRow>()
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(AdminError::internal)?
+        .into_iter()
+        .map(|row| serde_json::to_value(row).unwrap())
+        .collect();
 
     Ok(ListPage::new(rows, total))
+}
+
+fn order_by(ordering: &[ListOrder]) -> String {
+    let mut clauses = Vec::new();
+    for order in ordering {
+        let column = match order.column.as_str() {
+            "title" => "title",
+            "status" => "status",
+            "created_at" => "created_at",
+            _ => continue,
+        };
+        let direction = if order.descending { "DESC" } else { "ASC" };
+        clauses.push(format!("{column} {direction}"));
+    }
+    clauses.push("id ASC".to_owned());
+    clauses.join(", ")
 }
 ```
 
@@ -82,24 +113,35 @@ async fn get_list(
 
 ```rust,ignore
 pub struct ListQuery {
-    pub page: usize,      // 1-based
-    pub per_page: usize,  // always >= 1
+    pub page: usize,                  // 1-based
+    pub per_page: usize,              // always >= 1
+    pub ordering: Vec<ListOrder>,     // validated columns and directions
+}
+
+pub struct ListOrder {
+    pub column: String,
+    pub descending: bool,
 }
 ```
 
 `ListQuery::offset()` uses saturating arithmetic. Modules are responsible for
-counting first and clamping the offset before fetching rows.
+counting first and clamping the offset before fetching rows. The ordering map
+is supplied by the module; `lahak-admin` never sees SQL column names.
 
 Non-SQL modules use exactly the same contract. For example, an in-memory module
-can filter or slice its own collection and return the matching total.
+can sort, filter or slice its own collection and return the matching total.
 
 ## Request behavior
 
-Only `?page=N` affects list pagination. Other parameters are ignored:
+The list parameters are:
 
-- `?all=1` does not show every row;
-- `?per_page=...` cannot change the page size;
-- invalid, zero, or non-numeric page values fall back to page 1.
+| Parameter | Meaning |
+| --- | --- |
+| `page=N` | Requested page; invalid or zero values fall back to page 1 |
+| `sort=column` | Sort by a declared sortable column |
+| `dir=asc\|desc` | Sort direction; defaults to ascending |
+| `all=1` | Ignored |
+| `per_page=...` | Ignored |
 
 If the requested page is past the last page, the admin redirects to the last
 page. For an empty result, page 1 is shown with an empty-state row.
@@ -114,10 +156,12 @@ The list template renders:
 - the requested rows;
 - an empty-state row when there are no matches;
 - “Showing X–Y of Z”;
+- sortable column headers with `aria-sort` and a direction indicator;
 - previous/next links and a bounded set of page numbers with ellipses;
 - translations through the admin catalog.
 
-The following admin message IDs provide the labels:
+Pagination links preserve the selected ordering, and sort links reset to page
+1. The following admin message IDs provide the labels:
 
 | Message ID | Purpose |
 | --- | --- |
@@ -148,6 +192,7 @@ async fn get_list(
 ) -> Result<ListPage, AdminError>
 ```
 
-Existing handlers should add a count query, apply `LIMIT`/`OFFSET`, and return
-the matching total. Add a unique tie-breaker to the ordering (usually the
-primary key) so rows cannot move between pages when sort values are equal.
+Existing handlers should add a count query, apply `LIMIT`/`OFFSET`, map
+`query.ordering` to their own ordering mechanism, and return the matching total.
+Add a unique tie-breaker to the ordering (usually the primary key) so rows
+cannot move between pages when sort values are equal.
