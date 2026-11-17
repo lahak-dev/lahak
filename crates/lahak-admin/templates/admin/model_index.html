@@ -6,7 +6,7 @@
     {{- admin_meta.verbose_name | i18n::t -}}
     {%- endlet %}
     <ul>
-        <li><a href="new" role="button">{{ "add-model" | i18n::t(i18n_args!("model_name" => verbos_name)) }}</a></li>
+        <li><a href="new{{ list.next_query }}" role="button">{{ "add-model" | i18n::t(i18n_args!("model_name" => verbos_name)) }}</a></li>
     </ul>
     {% endif %}
 {% endblock %}
@@ -50,6 +50,18 @@
       </aside>
       {% endif %}
       <div class="admin-list-main">
+        {% if list.search_enabled %}
+        <form method="get" class="admin-search" role="search">
+          {% for (name, value) in list.search_hidden_inputs %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+          {% endfor %}
+          <input type="search" name="q" value="{{ list.search_value }}" placeholder="{{ list.search_placeholder }}" aria-label="{{ list.search_label }}">
+          <button type="submit">{{ list.search_label }}</button>
+          {% if list.has_active_search %}
+          <a href="{{ list.clear_search_url }}" role="button" class="outline secondary">{{ "clear-search" | i18n::t }}</a>
+          {% endif %}
+        </form>
+        {% endif %}
         {% if let Some(date_hierarchy) = list.date_hierarchy %}
         <nav class="admin-date-hierarchy" aria-label="{{ date_hierarchy.label }}">
           {% if date_hierarchy.has_selection %}
@@ -95,7 +107,7 @@
             {%- for col in admin_meta.list_columns %}
               <td>
               {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
-              {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}">{% endif -%}
+              {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}{{ list.next_query }}">{% endif -%}
               {%- let json_value = row.get(col).unwrap() -%}
               {%- match json_value -%}
                 {%- when serde_json::Value::String with (value) -%}

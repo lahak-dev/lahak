@@ -18,6 +18,9 @@ pub const DEFAULT_PAGE_SIZE: usize = 100;
 /// Hard upper bound for a module-configured page size.
 pub const MAX_PAGE_SIZE: usize = 1_000;
 
+/// Maximum number of characters accepted from the search box.
+pub const MAX_SEARCH_LENGTH: usize = 200;
+
 /// Declarative list behavior for an admin module.
 ///
 /// The page size is controlled by the server. There is intentionally no query
@@ -29,6 +32,7 @@ pub struct AdminListConfig {
     pub default_ordering: &'static [&'static str],
     pub filters: &'static [AdminListFilter],
     pub date_hierarchy: Option<&'static str>,
+    pub search_columns: &'static [&'static str],
 }
 
 impl AdminListConfig {
@@ -38,6 +42,7 @@ impl AdminListConfig {
         default_ordering: &[],
         filters: &[],
         date_hierarchy: None,
+        search_columns: &[],
     };
 
     pub const fn new() -> Self {
@@ -72,6 +77,12 @@ impl AdminListConfig {
     /// Show a calendar drill-down for a date field.
     pub const fn date_hierarchy(mut self, field: &'static str) -> Self {
         self.date_hierarchy = Some(field);
+        self
+    }
+
+    /// Enable the search box for the declared searchable fields.
+    pub const fn search(mut self, search_columns: &'static [&'static str]) -> Self {
+        self.search_columns = search_columns;
         self
     }
 
@@ -378,6 +389,7 @@ pub struct ListQuery {
     pub ordering: Vec<ListOrder>,
     pub filters: Vec<ListFilterValue>,
     pub date: Option<DateSelection>,
+    pub search: Option<String>,
 }
 
 impl ListQuery {
@@ -388,6 +400,7 @@ impl ListQuery {
             ordering: Vec::new(),
             filters: Vec::new(),
             date: None,
+            search: None,
         }
     }
 
@@ -403,6 +416,11 @@ impl ListQuery {
 
     pub fn with_date(mut self, date: Option<DateSelection>) -> Self {
         self.date = date;
+        self
+    }
+
+    pub fn with_search(mut self, search: Option<String>) -> Self {
+        self.search = search;
         self
     }
 
@@ -443,6 +461,7 @@ pub struct ListParams {
     sort: Option<ListOrder>,
     filters: BTreeMap<String, String>,
     date: Option<DateSelection>,
+    search: Option<String>,
 }
 
 impl ListParams {
@@ -456,6 +475,7 @@ impl ListParams {
         let mut descending = false;
         let mut filters = BTreeMap::new();
         let mut date = None;
+        let mut search = None;
 
         if let Some(raw_query) = raw_query {
             for (key, value) in form_urlencoded::parse(raw_query.as_bytes()) {
@@ -474,6 +494,11 @@ impl ListParams {
                     "date" if !value.is_empty() => {
                         date = DateSelection::parse(value.as_ref());
                     }
+                    "q" => {
+                        let value = value.trim();
+                        search = (!value.is_empty())
+                            .then(|| value.chars().take(MAX_SEARCH_LENGTH).collect::<String>());
+                    }
                     _ => {}
                 }
             }
@@ -485,6 +510,7 @@ impl ListParams {
             sort,
             filters,
             date,
+            search,
         }
     }
 
@@ -495,9 +521,15 @@ impl ListParams {
             _ => default_ordering(config.default_ordering),
         };
         let date = config.date_hierarchy.and(self.date);
+        let search = if config.search_columns.is_empty() {
+            None
+        } else {
+            self.search.clone()
+        };
         ListQuery::new(self.page.unwrap_or(1), config.page_size())
             .with_ordering(ordering)
             .with_date(date)
+            .with_search(search)
     }
 
     /// Return the explicitly requested sort, if any.
@@ -553,6 +585,7 @@ struct ListUrlState {
     sort: Option<ListOrder>,
     filters: Vec<ListFilterValue>,
     date: Option<DateSelection>,
+    search: Option<String>,
     page: Option<usize>,
 }
 
@@ -570,6 +603,9 @@ impl ListUrlState {
         }
         if let Some(date) = &self.date {
             serializer.append_pair("date", &date.as_query_value());
+        }
+        if let Some(search) = &self.search {
+            serializer.append_pair("q", search);
         }
         if let Some(page) = self.page.filter(|page| *page > 1) {
             serializer.append_pair("page", &page.to_string());
@@ -625,6 +661,14 @@ pub struct ListView {
     pub clear_filters_url: String,
     pub has_active_filters: bool,
     pub date_hierarchy: Option<DateHierarchyView>,
+    pub search_enabled: bool,
+    pub search_value: String,
+    pub search_label: String,
+    pub search_placeholder: String,
+    pub has_active_search: bool,
+    pub clear_search_url: String,
+    pub search_hidden_inputs: Vec<(String, String)>,
+    pub next_query: String,
 }
 
 /// Inputs used to build a [`ListView`].
@@ -637,6 +681,7 @@ pub struct ListViewInput<'a> {
     pub total: usize,
     pub filters: Vec<FilterView>,
     pub date_hierarchy: Option<DateHierarchyOptions>,
+    pub path: &'a str,
 }
 
 impl ListView {
@@ -650,6 +695,7 @@ impl ListView {
             total,
             filters,
             date_hierarchy,
+            path,
         } = input;
         let per_page = query.per_page.max(1);
         let total_pages = total.div_ceil(per_page).max(1);
@@ -674,12 +720,14 @@ impl ListView {
         let explicit_sort = params.validated_sort(config).cloned();
         let active_filters = query.filters.clone();
         let date = query.date;
+        let search = query.search.clone();
         let page_links = page_links(
             total_pages,
             page,
             explicit_sort.as_ref(),
             &active_filters,
             date,
+            search.as_deref(),
         );
         let has_previous = page > 1;
         let has_next = page < total_pages;
@@ -701,6 +749,7 @@ impl ListView {
                         }),
                         filters: active_filters.clone(),
                         date,
+                        search: search.clone(),
                         page: None,
                     }
                     .to_query()
@@ -725,24 +774,62 @@ impl ListView {
             })
             .collect();
 
-        let mut filter_hidden_inputs = Vec::new();
+        let mut non_filter_inputs = Vec::new();
         if let Some(sort) = &explicit_sort {
-            filter_hidden_inputs.push(("sort".to_owned(), sort.column.clone()));
+            non_filter_inputs.push(("sort".to_owned(), sort.column.clone()));
             if sort.descending {
-                filter_hidden_inputs.push(("dir".to_owned(), "desc".to_owned()));
+                non_filter_inputs.push(("dir".to_owned(), "desc".to_owned()));
             }
         }
         if let Some(date) = date {
-            filter_hidden_inputs.push(("date".to_owned(), date.as_query_value()));
+            non_filter_inputs.push(("date".to_owned(), date.as_query_value()));
+        }
+
+        let mut search_hidden_inputs = non_filter_inputs.clone();
+        for filter in &active_filters {
+            search_hidden_inputs.push((format!("filter.{}", filter.key), filter.value.clone()));
+        }
+
+        let mut filter_hidden_inputs = non_filter_inputs;
+        if let Some(search) = &search {
+            filter_hidden_inputs.push(("q".to_owned(), search.clone()));
         }
 
         let clear_filters_url = ListUrlState {
             sort: explicit_sort.clone(),
             filters: Vec::new(),
             date,
+            search: search.clone(),
             page: None,
         }
         .to_query();
+        let clear_search_url = ListUrlState {
+            sort: explicit_sort.clone(),
+            filters: active_filters.clone(),
+            date,
+            search: None,
+            page: None,
+        }
+        .to_query();
+
+        let current_query = ListUrlState {
+            sort: explicit_sort.clone(),
+            filters: active_filters.clone(),
+            date,
+            search: search.clone(),
+            page: Some(page),
+        }
+        .to_query();
+        let current_url = if current_query == "?" {
+            path.to_owned()
+        } else {
+            format!("{path}{current_query}")
+        };
+        let next_query = {
+            let mut serializer = form_urlencoded::Serializer::new(String::new());
+            serializer.append_pair("next", &current_url);
+            format!("?{}", serializer.finish())
+        };
 
         let date_hierarchy = date_hierarchy.and_then(|options| {
             if options.is_empty() {
@@ -765,6 +852,7 @@ impl ListView {
                                 sort: explicit_sort.clone(),
                                 filters: active_filters.clone(),
                                 date: Some(bucket.selection),
+                                search: search.clone(),
                                 page: None,
                             }
                             .to_query(),
@@ -788,6 +876,7 @@ impl ListView {
                     sort: explicit_sort.clone(),
                     filters: active_filters.clone(),
                     date: None,
+                    search: search.clone(),
                     page: None,
                 }
                 .to_query(),
@@ -812,12 +901,14 @@ impl ListView {
                 explicit_sort.as_ref(),
                 &active_filters,
                 date,
+                search.as_deref(),
             ),
             next_url: page_url(
                 page.saturating_add(1),
                 explicit_sort.as_ref(),
                 &active_filters,
                 date,
+                search.as_deref(),
             ),
             page_links,
             show_pagination: total_pages > 1,
@@ -827,6 +918,14 @@ impl ListView {
             clear_filters_url,
             has_active_filters: !active_filters.is_empty(),
             date_hierarchy,
+            search_enabled: !config.search_columns.is_empty(),
+            search_value: search.clone().unwrap_or_default(),
+            search_label: meta.fluent("search"),
+            search_placeholder: meta.fluent("search-placeholder"),
+            has_active_search: search.is_some(),
+            clear_search_url,
+            search_hidden_inputs,
+            next_query,
         }
     }
 }
@@ -836,24 +935,28 @@ fn page_url(
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
     date: Option<DateSelection>,
+    search: Option<&str>,
 ) -> String {
     ListUrlState {
         sort: sort.cloned(),
         filters: filters.to_vec(),
         date,
+        search: search.map(str::to_owned),
         page: Some(page),
     }
     .to_query()
 }
 
-/// Build a list URL query string for a page, preserving sort, filters and date.
+/// Build a list URL query string for a page, preserving sort, filters, date
+/// and search.
 pub fn list_page_url(
     page: usize,
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
     date: Option<DateSelection>,
+    search: Option<&str>,
 ) -> String {
-    page_url(page, sort, filters, date)
+    page_url(page, sort, filters, date, search)
 }
 
 fn page_links(
@@ -862,6 +965,7 @@ fn page_links(
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
     date: Option<DateSelection>,
+    search: Option<&str>,
 ) -> Vec<PageLink> {
     if total_pages <= 1 {
         return Vec::new();
@@ -898,7 +1002,7 @@ fn page_links(
             } else {
                 PageLink {
                     number: Some(number),
-                    url: page_url(number, sort, filters, date),
+                    url: page_url(number, sort, filters, date, search),
                     current: number == current,
                 }
             }
@@ -1006,14 +1110,14 @@ mod tests {
             descending: true,
         };
         assert_eq!(
-            page_url(2, Some(&descending), &[], None),
+            page_url(2, Some(&descending), &[], None, None),
             "?sort=username&dir=desc&page=2"
         );
         assert_eq!(
-            page_url(1, Some(&descending), &[], None),
+            page_url(1, Some(&descending), &[], None, None),
             "?sort=username&dir=desc"
         );
-        assert_eq!(page_url(1, None, &[], None), "?");
+        assert_eq!(page_url(1, None, &[], None, None), "?");
     }
 
     #[test]
@@ -1046,7 +1150,7 @@ mod tests {
             descending: true,
         };
         assert_eq!(
-            page_url(2, Some(&descending), &filters, None),
+            page_url(2, Some(&descending), &filters, None, None),
             "?sort=username&dir=desc&filter.is_active=false&filter.group=abc+def&page=2"
         );
     }
@@ -1095,7 +1199,10 @@ mod tests {
     #[test]
     fn date_values_are_preserved_in_urls() {
         let date = DateSelection::month(2024, 2);
-        assert_eq!(page_url(2, None, &[], Some(date)), "?date=2024-02&page=2");
+        assert_eq!(
+            page_url(2, None, &[], Some(date), None),
+            "?date=2024-02&page=2"
+        );
     }
 
     #[test]
@@ -1111,6 +1218,35 @@ mod tests {
     }
 
     #[test]
+    fn search_is_trimmed_capped_and_requires_search_columns() {
+        let config = AdminListConfig::new().search(&["username"]);
+        let query = ListParams::parse(Some("q=%20alice%20")).resolve(&config);
+        assert_eq!(query.search.as_deref(), Some("alice"));
+
+        let long = "x".repeat(MAX_SEARCH_LENGTH + 10);
+        let query = ListParams::parse(Some(&format!("q={long}"))).resolve(&config);
+        assert_eq!(
+            query.search.as_deref().map(str::len),
+            Some(MAX_SEARCH_LENGTH)
+        );
+
+        assert_eq!(
+            ListParams::parse(Some("q=alice"))
+                .resolve(&AdminListConfig::default())
+                .search,
+            None
+        );
+    }
+
+    #[test]
+    fn search_values_are_preserved_in_urls() {
+        assert_eq!(
+            page_url(2, None, &[], None, Some("alice smith")),
+            "?q=alice+smith&page=2"
+        );
+    }
+
+    #[test]
     fn offset_uses_saturating_arithmetic() {
         assert_eq!(ListQuery::new(1, 100).offset(), 0);
         assert_eq!(ListQuery::new(3, 100).offset(), 200);
@@ -1119,14 +1255,14 @@ mod tests {
 
     #[test]
     fn small_page_counts_render_every_page() {
-        let links = page_links(5, 3, None, &[], None);
+        let links = page_links(5, 3, None, &[], None, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(4), Some(5)]);
     }
 
     #[test]
     fn large_page_counts_add_ellipses() {
-        let links = page_links(20, 10, None, &[], None);
+        let links = page_links(20, 10, None, &[], None, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(
             numbers,
@@ -1146,13 +1282,13 @@ mod tests {
 
     #[test]
     fn page_links_cover_the_boundaries() {
-        let first: Vec<_> = page_links(20, 1, None, &[], None)
+        let first: Vec<_> = page_links(20, 1, None, &[], None, None)
             .into_iter()
             .map(|link| link.number)
             .collect();
         assert_eq!(first, [Some(1), Some(2), Some(3), None, Some(20)]);
 
-        let last: Vec<_> = page_links(20, 20, None, &[], None)
+        let last: Vec<_> = page_links(20, 20, None, &[], None, None)
             .into_iter()
             .map(|link| link.number)
             .collect();

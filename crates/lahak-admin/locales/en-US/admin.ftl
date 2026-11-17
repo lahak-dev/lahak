@@ -30,3 +30,6 @@ apply-filters = Apply
 clear-filters = Clear filters
 date-hierarchy = Date hierarchy
 all-dates = All dates
+search = Search
+search-placeholder = Search…
+clear-search = Clear

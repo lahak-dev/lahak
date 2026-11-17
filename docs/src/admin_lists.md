@@ -19,7 +19,8 @@ use lahak_admin::admin::list::AdminListConfig;
 const POST_LIST: AdminListConfig = AdminListConfig::new()
     .per_page(20)
     .sortable(&["title", "created_at"])
-    .default_ordering(&["-created_at", "id"]);
+    .default_ordering(&["-created_at", "id"])
+    .search(&["title", "content"]);
 
 #[async_trait::async_trait]
 impl AdminCrudModule for PostAdmin {
@@ -120,6 +121,7 @@ pub struct ListQuery {
     pub ordering: Vec<ListOrder>,         // validated columns and directions
     pub filters: Vec<ListFilterValue>,    // validated key/value selections
     pub date: Option<DateSelection>,      // selected date hierarchy bucket
+    pub search: Option<String>,           // trimmed search term
 }
 
 pub struct ListOrder {
@@ -237,6 +239,40 @@ if let Some(group_id) = query.filter("group") {
 
 Apply the same predicates to the count and row queries.
 
+## Search
+
+Declare the fields a module considers searchable:
+
+```rust,ignore
+const POST_LIST: AdminListConfig = AdminListConfig::new()
+    .search(&["title", "content"]);
+```
+
+The box submits `?q=term`. The term is trimmed and limited to 200 characters.
+Search is ignored when the module declares no searchable columns. Searching
+resets to page 1.
+
+The framework only passes the term; the module applies it to its own data
+source. For example:
+
+```rust,ignore
+if let Some(search) = query.search.as_deref() {
+    let pattern = format!("%{search}%");
+    builder
+        .push(" AND (title ILIKE ")
+        .push_bind(&pattern)
+        .push(" OR content ILIKE ")
+        .push_bind(&pattern)
+        .push(")");
+}
+```
+
+Apply the search predicate to both the count and row queries. If using
+`LIKE`/`ILIKE`, escape `%`, `_` and `\` in user input to treat them literally.
+
+The search box preserves the current sort, filters and date selection. The
+filter form and all list links preserve the active search.
+
 ## Date hierarchy
 
 A date hierarchy adds a calendar drill-down above the list:
@@ -305,6 +341,7 @@ The list parameters are:
 | `dir=asc\|desc` | Sort direction; defaults to ascending |
 | `filter.<key>=value` | Single-select filter; unknown values are ignored |
 | `date=YYYY[-MM[-DD]]` | Date hierarchy selection; invalid values are ignored |
+| `q=term` | Search term; ignored when no search columns are declared |
 | `all=1` | Ignored |
 | `per_page=...` | Ignored |
 
@@ -313,6 +350,17 @@ page. For an empty result, page 1 is shown with an empty-state row.
 
 `Request` remains available to module implementations for request-specific
 scoping, such as tenant or permission checks.
+
+## Preserving list state
+
+List pages include a validated `next` parameter on add and edit links. The
+current URL preserves page, sort, filters, date and search state. Add/edit
+forms and delete confirmations keep that parameter, and successful operations
+redirect back to it.
+
+Only local URLs beneath the configured admin URL are accepted. External and
+protocol-relative targets are ignored, and the module's normal list URL is used
+instead.
 
 ## Presentation
 
@@ -324,11 +372,13 @@ The list template renders:
 - sortable column headers with `aria-sort` and a direction indicator;
 - a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns;
 - a date hierarchy above the list when configured;
+- a search box when search columns are declared;
 - previous/next links and a bounded set of page numbers with ellipses;
 - translations through the admin catalog.
 
-Pagination links preserve the selected ordering, and sort links reset to page
-1. The following admin message IDs provide the labels:
+Pagination links preserve ordering, filters, date and search. Changing sort,
+filters, date or search resets to page 1. The following admin message IDs
+provide the labels:
 
 | Message ID | Purpose |
 | --- | --- |
@@ -344,6 +394,8 @@ Pagination links preserve the selected ordering, and sort links reset to page
 | `clear-filters` | Clear-filters action |
 | `date-hierarchy` | Date hierarchy navigation label |
 | `all-dates` | Clear date selection |
+| `search` / `search-placeholder` | Search box |
+| `clear-search` | Clear search action |
 
 ## Migrating a module
 
@@ -367,7 +419,7 @@ async fn get_list(
 ```
 
 Existing handlers should add a count query, apply `LIMIT`/`OFFSET`, map
-`query.ordering` to their own ordering mechanism, apply `query.filters` and
-`query.date` to both the count and row queries, and return the matching total.
-Add a unique tie-breaker to the ordering (usually the primary key) so rows
-cannot move between pages when sort values are equal.
+`query.ordering` to their own ordering mechanism, apply `query.filters`,
+`query.date` and `query.search` to both the count and row queries, and return
+the matching total. Add a unique tie-breaker to the ordering (usually the
+primary key) so rows cannot move between pages when sort values are equal.

@@ -110,6 +110,37 @@ fn date_hierarchy_links(body: &str) -> Vec<String> {
         .collect()
 }
 
+fn add_link_href(body: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse(r#"a[role="button"]"#).unwrap();
+    document
+        .select(&selector)
+        .find(|link| link.text().collect::<String>().starts_with("Add "))
+        .and_then(|link| link.value().attr("href").map(str::to_owned))
+}
+
+fn first_row_link_href(body: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("table.admin-listing tbody td:first-child a").unwrap();
+    document
+        .select(&selector)
+        .next()
+        .and_then(|link| link.value().attr("href").map(str::to_owned))
+}
+
+fn next_value_from_href(href: &str) -> Option<String> {
+    let base = reqwest::Url::parse("http://example.com/").unwrap();
+    let url = base.join(href).ok()?;
+    url.query_pairs()
+        .find_map(|(key, value)| (key == "next").then(|| value.into_owned()))
+}
+
+fn next_query(next: &str) -> String {
+    let mut url = reqwest::Url::parse("http://example.com/").unwrap();
+    url.query_pairs_mut().append_pair("next", next);
+    url.query().unwrap_or_default().to_owned()
+}
+
 fn position(names: &[String], name: &str) -> usize {
     names
         .iter()
@@ -742,6 +773,168 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
             && link.contains("filter.is_active=true")
             && link.contains("sort=username")
     }));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_search(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active)
+         VALUES ('alice@example.com', 'alice-search', 'x', TRUE),
+                ('bob@example.com', 'bob-search', 'x', TRUE),
+                ('alice-other@example.com', 'other-alice', 'x', TRUE)",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?q=alice")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "alice-search"));
+    assert!(names.iter().any(|name| name == "other-alice"));
+    assert!(!names.iter().any(|name| name == "bob-search"));
+    assert!(body.contains(r#"name="q""#), "{body}");
+    assert!(body.contains(r#"value="alice""#), "{body}");
+
+    // Search is case-insensitive and wildcard characters are treated literally.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?q=ALICE")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(listing_usernames(&body)
+        .iter()
+        .any(|name| name == "alice-search"));
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?q=%25")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(!names.iter().any(|name| name == "alice-search"));
+    assert!(!names.iter().any(|name| name == "bob-search"));
+
+    // Search state survives sorting and filters, and vice versa.
+    let body = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?q=alice&filter.is_active=true&sort=username&dir=desc"
+        )))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let header = listing_header_link(&body, "User name").unwrap();
+    assert!(header.contains("q=alice"), "{header}");
+    assert!(header.contains("filter.is_active=true"), "{header}");
+    assert_eq!(hidden_input_value(&body, "q").as_deref(), Some("alice"));
+    assert_eq!(
+        hidden_input_value(&body, "filter.is_active").as_deref(),
+        Some("true")
+    );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_item_links_preserve_state(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active)
+         VALUES ('state-alice@example.com', 'state-alice', 'x', TRUE),
+                ('state-bob@example.com', 'state-bob', 'x', TRUE)",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?filter.is_active=true&sort=username&dir=desc&q=state"
+        )))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+
+    let expected_next =
+        format!("{user_list_url}?sort=username&dir=desc&filter.is_active=true&q=state");
+    let add_href = add_link_href(&body).expect("add link");
+    let row_href = first_row_link_href(&body).expect("row link");
+    assert_eq!(
+        next_value_from_href(&add_href).as_deref(),
+        Some(expected_next.as_str())
+    );
+    assert_eq!(
+        next_value_from_href(&row_href).as_deref(),
+        Some(expected_next.as_str())
+    );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_item_redirects_back_to_list_state(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, true, false, Some(&[Permission::from("group_add")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let next = "/admin/group/?sort=name&q=Editors";
+    let new_url = format!("/admin/group/new?{}", next_query(next));
+    let authentication_token = get_authentication_token(&client, ctx, &new_url).await;
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("name", "State Group"),
+            ("authentication_token", &authentication_token),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    assert_eq!(resp.headers()[LOCATION], next);
+
+    // External or protocol-relative targets are ignored.
+    let unsafe_url = format!("/admin/group/new?{}", next_query("//evil.example/steal"));
+    let authentication_token = get_authentication_token(&client, ctx, &unsafe_url).await;
+    let resp = client
+        .post(ctx.url(&unsafe_url))
+        .form(&[
+            ("name", "Unsafe Group"),
+            ("authentication_token", &authentication_token),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    assert_eq!(resp.headers()[LOCATION], "/admin/group/");
 }
 
 #[test_context(TestContext)]

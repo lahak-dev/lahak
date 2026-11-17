@@ -107,7 +107,8 @@ const POST_META: AdminMeta = AdminMeta::new(
 const POST_LIST: AdminListConfig = AdminListConfig::new()
     .sortable(&["title"])
     .default_ordering(&["title"])
-    .date_hierarchy("created_at");
+    .date_hierarchy("created_at")
+    .search(&["title", "content"]);
 
 pub struct PostAdmin;
 

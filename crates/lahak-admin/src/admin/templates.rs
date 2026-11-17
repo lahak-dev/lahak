@@ -44,6 +44,8 @@ pub struct AdminModelFormTemplate {
     pub actions: Vec<AdminFormAction>,
     pub can_delete: bool,
     pub authentication_token: String,
+    pub cancel_url: String,
+    pub next_query: String,
 }
 
 /// Confirmation page shown before an admin item is deleted.

@@ -30,3 +30,6 @@ apply-filters = החל
 clear-filters = ניקוי סינון
 date-hierarchy = היררכיית תאריכים
 all-dates = כל התאריכים
+search = חיפוש
+search-placeholder = חיפוש…
+clear-search = ניקוי

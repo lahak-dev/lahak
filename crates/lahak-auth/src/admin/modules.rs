@@ -67,6 +67,41 @@ fn order_by(ordering: &[ListOrder], columns: &[(&str, &str)]) -> String {
     parts.join(", ")
 }
 
+fn like_pattern(value: &str) -> String {
+    let mut pattern = String::with_capacity(value.len() + 2);
+    pattern.push('%');
+    for ch in value.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern.push('%');
+    pattern
+}
+
+fn apply_search(
+    builder: &mut sqlx::QueryBuilder<sqlx::Postgres>,
+    search: Option<&str>,
+    columns: &[&str],
+) {
+    let Some(search) = search else {
+        return;
+    };
+    let pattern = like_pattern(search);
+    builder.push(" AND (");
+    for (index, column) in columns.iter().enumerate() {
+        if index > 0 {
+            builder.push(" OR ");
+        }
+        builder
+            .push(*column)
+            .push(" ILIKE ")
+            .push_bind(pattern.clone());
+    }
+    builder.push(")");
+}
+
 fn parse_bool_filter(value: &str) -> Result<bool, AdminError> {
     match value {
         "true" => Ok(true),
@@ -167,7 +202,8 @@ const USER_LIST: AdminListConfig = AdminListConfig::new()
         AdminListFilter::boolean("is_active"),
         AdminListFilter::dynamic("group").title("Group"),
     ])
-    .date_hierarchy("created_at");
+    .date_hierarchy("created_at")
+    .search(&["username", "email"]);
 
 #[async_trait::async_trait]
 impl AdminCrudModule for UserAdmin {
@@ -203,6 +239,11 @@ impl AdminCrudModule for UserAdmin {
             sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM users WHERE TRUE");
         apply_user_filters(&mut count_builder, &query.filters)?;
         apply_date_filter(&mut count_builder, query.date.as_ref())?;
+        apply_search(
+            &mut count_builder,
+            query.search.as_deref(),
+            &["username", "email"],
+        );
         let total: i64 = count_builder
             .build_query_scalar()
             .fetch_one(&state.db_pool)
@@ -220,6 +261,11 @@ impl AdminCrudModule for UserAdmin {
         );
         apply_user_filters(&mut builder, &query.filters)?;
         apply_date_filter(&mut builder, query.date.as_ref())?;
+        apply_search(
+            &mut builder,
+            query.search.as_deref(),
+            &["username", "email"],
+        );
         builder.push(" ORDER BY ").push(order_by(
             &query.ordering,
             &[("username", "username"), ("email", "email")],
@@ -518,7 +564,8 @@ const GROUP_META: AdminMeta = AdminMeta::new(
 
 const GROUP_LIST: AdminListConfig = AdminListConfig::new()
     .sortable(&["name"])
-    .default_ordering(&["name"]);
+    .default_ordering(&["name"])
+    .search(&["name"]);
 
 #[async_trait::async_trait]
 impl AdminCrudModule for GroupAdmin {
@@ -532,7 +579,11 @@ impl AdminCrudModule for GroupAdmin {
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM groups")
+        let mut count_builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM groups WHERE TRUE");
+        apply_search(&mut count_builder, query.search.as_deref(), &["name"]);
+        let total: i64 = count_builder
+            .build_query_scalar()
             .fetch_one(&state.db_pool)
             .await
             .map_err(database_error)?;
@@ -542,7 +593,9 @@ impl AdminCrudModule for GroupAdmin {
             return Ok(ListPage::new(Vec::new(), total));
         }
 
-        let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT id, name FROM groups");
+        let mut builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT id, name FROM groups WHERE TRUE");
+        apply_search(&mut builder, query.search.as_deref(), &["name"]);
         builder
             .push(" ORDER BY ")
             .push(order_by(&query.ordering, &[("name", "name")]));

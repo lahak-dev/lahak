@@ -8,6 +8,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
 use tower_sessions::Session;
+use url::form_urlencoded;
 
 use crate::admin::errors::AdminError;
 use crate::admin::list::{
@@ -103,6 +104,7 @@ pub async fn admin_list<M: AdminCrudModule>(
             params.validated_sort(&list_config),
             &query.filters,
             query.date,
+            query.search.as_deref(),
         );
         return Redirect::to(&location).into_response();
     }
@@ -124,6 +126,7 @@ pub async fn admin_list<M: AdminCrudModule>(
         total: page.total,
         filters: resolved_filters.views,
         date_hierarchy,
+        path: original_uri.path(),
     });
     AdminModelIndexTemplate {
         meta,
@@ -239,8 +242,9 @@ fn list_page_location(
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
     date: Option<DateSelection>,
+    search: Option<&str>,
 ) -> String {
-    let query = list_page_url(page, sort, filters, date);
+    let query = list_page_url(page, sort, filters, date, search);
     if query == "?" {
         path.to_owned()
     } else {
@@ -248,12 +252,47 @@ fn list_page_location(
     }
 }
 
+fn next_param(raw_query: Option<&str>) -> Option<String> {
+    raw_query.and_then(|raw| {
+        form_urlencoded::parse(raw.as_bytes())
+            .find_map(|(key, value)| (key == "next").then(|| value.into_owned()))
+    })
+}
+
+fn valid_next(state: &AppState, next: Option<&str>) -> Option<String> {
+    let admin_prefix = format!(
+        "{}/",
+        state.settings.application.admin_url.trim_end_matches('/')
+    );
+    next.filter(|next| {
+        next.starts_with('/')
+            && !next.starts_with("//")
+            && !next.contains('\\')
+            && !next.contains('\r')
+            && !next.contains('\n')
+            && !next
+                .split('/')
+                .any(|segment| segment == "." || segment == "..")
+            && next.starts_with(&admin_prefix)
+    })
+    .map(str::to_owned)
+}
+
+fn next_query_string(next: &str) -> String {
+    let mut serializer = form_urlencoded::Serializer::new(String::new());
+    serializer.append_pair("next", next);
+    format!("?{}", serializer.finish())
+}
+
 pub async fn admin_item_new<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    RawQuery(raw_query): RawQuery,
     token: CsrfToken,
 ) -> Response {
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
     let form = match M::get_add_form(&state).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
@@ -266,19 +305,24 @@ pub async fn admin_item_new<M: AdminCrudModule>(
         None,
         false,
         token.authenticity_token().unwrap(),
+        next,
     );
     (token, template).into_response()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn admin_item_edit<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     Path(item_id): Path<String>,
+    RawQuery(raw_query): RawQuery,
     token: CsrfToken,
     Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
     request: Request,
 ) -> Response {
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
     let form = match M::get_edit_form(&state, &item_id).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
@@ -301,10 +345,12 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
         Some(item_id),
         can_delete,
         token.authenticity_token().unwrap(),
+        next,
     );
     (token, template).into_response()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_form<M: AdminCrudModule, F: AdminForm>(
     state: &AppState,
     meta: TemplateMeta,
@@ -313,6 +359,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     item_id: Option<String>,
     can_delete: bool,
     authentication_token: String,
+    next: Option<String>,
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
@@ -336,6 +383,8 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
             action_desc.clone(),
         ),
     ];
+    let cancel_url = next.clone().unwrap_or_else(|| breadcrumbs[1].0.clone());
+    let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
     AdminModelFormTemplate {
         meta,
         form: form.map(|form| Box::new(form) as Box<dyn LahakForm>),
@@ -346,6 +395,8 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         actions: M::get_form_actions(item_id.as_deref()),
         can_delete,
         authentication_token,
+        cancel_url,
+        next_query,
     }
 }
 
@@ -354,15 +405,20 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     Path(item_id): Path<String>,
+    RawQuery(raw_query): RawQuery,
     token: CsrfToken,
 ) -> Response {
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
     let item = match M::get_delete_item(&state, &item_id).await {
         Ok(item) => item,
         Err(e) => return e.into_response(),
     };
     let admin_url = state.settings.application.admin_url;
-    let item_url = format!("{admin_url}/{}/{}", M::META.model_name, item_id);
-    let delete_url = format!("{item_url}/delete");
+    let base_item_url = format!("{admin_url}/{}/{}", M::META.model_name, item_id);
+    let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
+    let item_url = format!("{base_item_url}{next_query}");
+    let delete_url = format!("{base_item_url}/delete{next_query}");
     let breadcrumbs = vec![
         (admin_url.clone(), meta.fluent("admin")),
         (
@@ -389,6 +445,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     item_id: Option<&str>,
     is_edit: bool,
     mut form: F,
+    next: Option<&str>,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
 
@@ -408,6 +465,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             item_id.map(str::to_owned),
             false,
             authentication_token,
+            next.map(str::to_owned),
         )
         .into_response();
     }
@@ -420,11 +478,13 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
                 meta.fluent_with_args("model-created", args)
             };
             add_message(session, message, MessageLevel::Success).await;
-            let redirect_url = format!(
-                "{}/{}/",
-                state.settings.application.admin_url,
-                M::META.model_name
-            );
+            let redirect_url = next.map(str::to_owned).unwrap_or_else(|| {
+                format!(
+                    "{}/{}/",
+                    state.settings.application.admin_url,
+                    M::META.model_name
+                )
+            });
             axum::response::Redirect::to(&redirect_url).into_response()
         }
         Err(e) => e.into_response(),
@@ -437,11 +497,14 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
+    RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
     if !M::supports_delete() {
         return StatusCode::NOT_FOUND.into_response();
     }
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
     match M::delete(&state, &item_id).await {
         Ok(item) => {
             add_message(
@@ -453,12 +516,14 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
                 MessageLevel::Success,
             )
             .await;
-            axum::response::Redirect::to(&format!(
-                "{}/{}/",
-                state.settings.application.admin_url,
-                M::META.model_name
-            ))
-            .into_response()
+            let redirect_url = next.unwrap_or_else(|| {
+                format!(
+                    "{}/{}/",
+                    state.settings.application.admin_url,
+                    M::META.model_name
+                )
+            });
+            axum::response::Redirect::to(&redirect_url).into_response()
         }
         Err(e) => e.into_response(),
     }
@@ -469,9 +534,13 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
 ) -> Response {
-    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form).await
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
+    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form, next.as_deref())
+        .await
 }
 
 pub async fn admin_item_edit_post<M: AdminCrudModule>(
@@ -480,7 +549,19 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
     meta: TemplateMeta,
     session: Session,
     Path(item_id): Path<String>,
+    RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
 ) -> Response {
-    submit_admin_form::<M, M::EditForm>(&state, meta, &session, Some(&item_id), true, form).await
+    let requested_next = next_param(raw_query.as_deref());
+    let next = valid_next(&state, requested_next.as_deref());
+    submit_admin_form::<M, M::EditForm>(
+        &state,
+        meta,
+        &session,
+        Some(&item_id),
+        true,
+        form,
+        next.as_deref(),
+    )
+    .await
 }
