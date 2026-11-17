@@ -17,6 +17,7 @@ use crate::admin::forms::{
 use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
+use lahak_admin::admin::list::{ListPage, ListQuery};
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::{AdminMeta, AdminModule};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
@@ -75,17 +76,35 @@ impl AdminCrudModule for UserAdmin {
             .unwrap_or_default()
     }
 
-    async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
+    async fn get_list(
+        state: &AppState,
+        query: &ListQuery,
+        _request: &Request,
+    ) -> Result<ListPage, AdminError> {
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+            .fetch_one(&state.db_pool)
+            .await
+            .map_err(database_error)?;
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let offset = query.offset().min(total);
+        if offset >= total {
+            return Ok(ListPage::new(Vec::new(), total));
+        }
+
         let rows: Vec<Value> = sqlx::query_as::<_, UserInAdminList>(
-            "SELECT id, username, email, is_admin, is_superuser, is_active FROM users ORDER BY username",
+            "SELECT id, username, email, is_admin, is_superuser, is_active \
+             FROM users ORDER BY username, id LIMIT $1 OFFSET $2",
         )
+        .bind(query.per_page as i64)
+        .bind(i64::try_from(offset).unwrap_or(i64::MAX))
         .fetch_all(&state.db_pool)
-        .await.map_err(database_error)?
+        .await
+        .map_err(database_error)?
         .into_iter()
         .map(|row| serde_json::to_value(row).unwrap())
         .collect();
 
-        Ok(rows)
+        Ok(ListPage::new(rows, total))
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
@@ -120,7 +139,8 @@ impl AdminCrudModule for UserAdmin {
         )
         .bind(user.id)
         .fetch_all(&state.db_pool)
-        .await.map_err(database_error)?;
+        .await
+        .map_err(database_error)?;
         Ok(Some(form))
     }
 
@@ -131,7 +151,8 @@ impl AdminCrudModule for UserAdmin {
             sqlx::query_scalar("DELETE FROM users WHERE id = $1 RETURNING username")
                 .bind(user_id)
                 .fetch_one(&mut *tx)
-                .await.map_err(database_error)?;
+                .await
+                .map_err(database_error)?;
         tx.commit().await.map_err(database_error)?;
         Ok(username)
     }
@@ -142,7 +163,8 @@ impl AdminCrudModule for UserAdmin {
             sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
                 .bind(user_id)
                 .fetch_one(&state.db_pool)
-                .await.map_err(database_error)?,
+                .await
+                .map_err(database_error)?,
         )
     }
 }
@@ -282,16 +304,34 @@ impl AdminCrudModule for GroupAdmin {
     type AddForm = AdminGroupForm;
     type EditForm = AdminGroupForm;
 
-    async fn get_list(state: &AppState, _request: &Request) -> Result<Vec<Value>, AdminError> {
-        let rows: Vec<Value> =
-            sqlx::query_as::<_, GroupInAdminList>("SELECT id, name FROM groups ORDER BY name")
-                .fetch_all(&state.db_pool)
-                .await.map_err(database_error)?
-                .into_iter()
-                .map(|row| serde_json::to_value(row).unwrap())
-                .collect();
+    async fn get_list(
+        state: &AppState,
+        query: &ListQuery,
+        _request: &Request,
+    ) -> Result<ListPage, AdminError> {
+        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM groups")
+            .fetch_one(&state.db_pool)
+            .await
+            .map_err(database_error)?;
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let offset = query.offset().min(total);
+        if offset >= total {
+            return Ok(ListPage::new(Vec::new(), total));
+        }
 
-        Ok(rows)
+        let rows: Vec<Value> = sqlx::query_as::<_, GroupInAdminList>(
+            "SELECT id, name FROM groups ORDER BY name, id LIMIT $1 OFFSET $2",
+        )
+        .bind(query.per_page as i64)
+        .bind(i64::try_from(offset).unwrap_or(i64::MAX))
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(database_error)?
+        .into_iter()
+        .map(|row| serde_json::to_value(row).unwrap())
+        .collect();
+
+        Ok(ListPage::new(rows, total))
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
@@ -309,7 +349,8 @@ impl AdminCrudModule for GroupAdmin {
         let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
             .bind(group_id)
             .fetch_one(&state.db_pool)
-            .await.map_err(database_error)?;
+            .await
+            .map_err(database_error)?;
         let permissions = sqlx::query_scalar(
             "SELECT permissions.name
              FROM groups_permissions
@@ -319,7 +360,8 @@ impl AdminCrudModule for GroupAdmin {
         )
         .bind(group_id)
         .fetch_all(&state.db_pool)
-        .await.map_err(database_error)?;
+        .await
+        .map_err(database_error)?;
         Ok(Some(AdminGroupForm {
             name,
             permissions,
@@ -334,7 +376,8 @@ impl AdminCrudModule for GroupAdmin {
         let name: String = sqlx::query_scalar("DELETE FROM groups WHERE id = $1 RETURNING name")
             .bind(group_id)
             .fetch_one(&mut *tx)
-            .await.map_err(database_error)?;
+            .await
+            .map_err(database_error)?;
         tx.commit().await.map_err(database_error)?;
         Ok(name)
     }
@@ -344,7 +387,8 @@ impl AdminCrudModule for GroupAdmin {
         Ok(sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
             .bind(group_id)
             .fetch_one(&state.db_pool)
-            .await.map_err(database_error)?)
+            .await
+            .map_err(database_error)?)
     }
 }
 
@@ -409,18 +453,18 @@ impl AdminForm for AdminUserFormEdit {
 }
 
 async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
-    Ok(
-        sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM groups ORDER BY name")
-            .fetch_all(&state.db_pool)
-            .await.map_err(database_error)?,
-    )
+    sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM groups ORDER BY name")
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(database_error)
 }
 
 async fn permission_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
     Ok(
         sqlx::query_scalar::<_, String>("SELECT name FROM permissions ORDER BY name")
             .fetch_all(&state.db_pool)
-            .await.map_err(database_error)?
+            .await
+            .map_err(database_error)?
             .into_iter()
             .map(|name| (name.clone(), name))
             .collect(),
@@ -435,7 +479,8 @@ async fn replace_group_permissions(
     sqlx::query("DELETE FROM groups_permissions WHERE group_id = $1")
         .bind(group_id)
         .execute(&mut *connection)
-        .await.map_err(database_error)?;
+        .await
+        .map_err(database_error)?;
     sqlx::query(
         "INSERT INTO groups_permissions (group_id, permission_id)
          SELECT $1, id FROM permissions WHERE name = ANY($2)
@@ -444,7 +489,8 @@ async fn replace_group_permissions(
     .bind(group_id)
     .bind(permissions)
     .execute(&mut *connection)
-    .await.map_err(database_error)?;
+    .await
+    .map_err(database_error)?;
     Ok(())
 }
 
@@ -461,13 +507,15 @@ async fn set_user_groups(
     sqlx::query("DELETE FROM users_groups WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
-        .await.map_err(database_error)?;
+        .await
+        .map_err(database_error)?;
     for group_id in group_ids {
         sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
             .bind(user_id)
             .bind(group_id)
             .execute(&mut *tx)
-            .await.map_err(database_error)?;
+            .await
+            .map_err(database_error)?;
     }
     tx.commit().await.map_err(database_error)?;
     Ok(())
@@ -482,12 +530,14 @@ impl AdminForm for AdminGroupForm {
                 .bind(self.name.trim())
                 .bind(uuid::Uuid::from_str(id).map_err(invalid_id)?)
                 .fetch_one(&mut *tx)
-                .await.map_err(database_error)?
+                .await
+                .map_err(database_error)?
         } else {
             sqlx::query_as("INSERT INTO groups (name) VALUES ($1) RETURNING id, name")
                 .bind(self.name.trim())
                 .fetch_one(&mut *tx)
-                .await.map_err(database_error)?
+                .await
+                .map_err(database_error)?
         };
         replace_group_permissions(&mut tx, group_id, &self.permissions).await?;
         tx.commit().await.map_err(database_error)?;

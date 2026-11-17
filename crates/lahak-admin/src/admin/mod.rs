@@ -7,6 +7,7 @@ use lahak_core::{
 
 pub mod errors;
 pub mod extractors;
+pub mod list;
 pub mod module;
 pub mod routes;
 pub mod templates;

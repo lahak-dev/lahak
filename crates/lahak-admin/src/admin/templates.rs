@@ -5,6 +5,7 @@ use askama::Template;
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
+use crate::admin::list::ListView;
 use crate::admin::module::AdminFormAction;
 use lahak_core::i18n;
 use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
@@ -27,6 +28,7 @@ pub struct AdminModelIndexTemplate {
     pub rows: Vec<Value>,
     pub breadcrumbs: Vec<(String, String)>,
     pub can_add: bool,
+    pub list: ListView,
 }
 
 /// Template for admin item form (create/edit)

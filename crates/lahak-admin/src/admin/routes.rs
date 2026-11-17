@@ -2,12 +2,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::extract::{Extension, Path, Request, State};
+use axum::extract::{Extension, OriginalUri, Path, RawQuery, Request, State};
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
 use tower_sessions::Session;
 
+use crate::admin::list::{ListParams, ListView};
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
@@ -60,12 +61,23 @@ pub async fn admin_list<M: AdminCrudModule>(
     AdminListAccess::<M> { can_add, .. }: AdminListAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    RawQuery(raw_query): RawQuery,
+    OriginalUri(original_uri): OriginalUri,
     request: Request,
 ) -> Response {
-    let rows = match M::get_list(&state, &request).await {
-        Ok(rows) => rows,
+    let list_config = M::LIST;
+    let query = ListParams::parse(raw_query.as_deref()).resolve(&list_config);
+    let page = match M::get_list(&state, &query, &request).await {
+        Ok(page) => page,
         Err(e) => return e.into_response(),
     };
+
+    let total_pages = page.total.div_ceil(query.per_page).max(1);
+    if query.page > total_pages {
+        let location = list_page_location(original_uri.path(), total_pages);
+        return Redirect::to(&location).into_response();
+    }
+
     let admin_url = state.settings.application.admin_url;
     let breadcrumbs = vec![
         (admin_url.clone(), meta.fluent("admin")),
@@ -74,14 +86,24 @@ pub async fn admin_list<M: AdminCrudModule>(
             meta.fluent(M::META.verbose_name_plural),
         ),
     ];
+    let list = ListView::new(&meta, &query, page.total);
     AdminModelIndexTemplate {
         meta,
         admin_meta: M::META,
-        rows,
+        rows: page.rows,
         breadcrumbs,
         can_add,
+        list,
     }
     .into_response()
+}
+
+fn list_page_location(path: &str, page: usize) -> String {
+    if page <= 1 {
+        path.to_owned()
+    } else {
+        format!("{path}?page={page}")
+    }
 }
 
 pub async fn admin_item_new<M: AdminCrudModule>(

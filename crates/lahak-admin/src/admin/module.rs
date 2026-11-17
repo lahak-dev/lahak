@@ -2,7 +2,6 @@ use axum::extract::Request;
 use axum::routing::get;
 use axum::Router;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use lahak_core::{
     admin::AdminMeta,
@@ -12,19 +11,11 @@ use lahak_core::{
 };
 
 use super::errors::AdminError;
+use super::list::{AdminListConfig, ListPage, ListQuery};
 use super::routes::{
     admin_item_add_post, admin_item_delete, admin_item_delete_confirm, admin_item_edit,
     admin_item_edit_post, admin_item_new, admin_list,
 };
-
-/// Data passed to the admin index template for rendering the list page.
-pub struct AdminListContext {
-    pub meta: TemplateMeta,
-    pub admin_meta: &'static AdminMeta,
-    pub rows: Vec<Value>,
-    pub breadcrumbs: Vec<(String, String)>,
-    pub can_add: bool,
-}
 
 /// Data passed to form template methods for rendering add/edit pages.
 pub struct AdminFormContext<F: LahakForm> {
@@ -104,6 +95,11 @@ impl AdminForm for NoAdminForm {
 #[async_trait::async_trait]
 pub trait AdminCrudModule: Send + Sync + 'static {
     const META: &'static AdminMeta;
+
+    /// Declarative list behavior. The default page size is used unless a module
+    /// overrides it.
+    const LIST: AdminListConfig = AdminListConfig::DEFAULT;
+
     type AddForm: AdminForm + DeserializeOwned;
     type EditForm: AdminForm + DeserializeOwned;
 
@@ -162,7 +158,17 @@ pub trait AdminCrudModule: Send + Sync + 'static {
         vec![]
     }
 
-    async fn get_list(state: &AppState, request: &Request) -> Result<Vec<Value>, AdminError>;
+    /// Return one page of rows and the total number of matching rows.
+    ///
+    /// Modules should count matching rows first and clamp `query.offset()` to
+    /// the total before fetching, so hostile page numbers cannot trigger a
+    /// huge backend scan. `request` remains available for request-specific
+    /// scoping such as tenant or permission checks.
+    async fn get_list(
+        state: &AppState,
+        query: &ListQuery,
+        request: &Request,
+    ) -> Result<ListPage, AdminError>;
 
     async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
         Ok(None)
