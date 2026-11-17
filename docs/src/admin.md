@@ -93,6 +93,27 @@ superuser cannot be deleted. Modules expose this through `AdminForm::authorize`,
 custom modules that manage privileged objects should override those hooks and
 fail closed.
 
+## Audit events
+
+Administrative mutations and authorization failures emit structured tracing
+events with the target `lahak::audit`. The fields are:
+
+| Field | Meaning |
+| --- | --- |
+| `action` | Stable action name such as `admin.create`, `admin.update`, `admin.delete`, `admin.password_change`, or `admin.authorize.*` |
+| `model` | Admin model name |
+| `target_id` | Item identifier, or `-` for an uncreated item |
+| `actor_id` | Authenticated user ID, or `unknown` when the host did not supply one |
+| `actor_admin` | Whether the actor has the admin flag |
+| `actor_superuser` | Whether the actor is a superuser |
+| `outcome` | `success`, `denied`, or `failure` |
+
+Successful events use `info`; denials and failures use `warn`. Passwords,
+tokens, and password hashes are never included. Enable them with a tracing
+filter such as `RUST_LOG=lahak::audit=info`. Audit records are written through
+the host's tracing subscriber; route them to the host's normal log or audit
+pipeline.
+
 ## Define a module
 
 Core's object-safe `AdminModule` contract exposes metadata and a complete

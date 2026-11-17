@@ -12,6 +12,8 @@ use crate::state::AppState;
 /// that enforce superuser-only operations fail closed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AdminActor {
+    /// Stable identifier for the authenticated user, when known.
+    pub user_id: Option<uuid::Uuid>,
     /// Whether the actor can enter the admin site at all.
     pub is_admin: bool,
     /// Whether the actor is a superuser.
@@ -31,6 +33,69 @@ where
             .copied()
             .unwrap_or_default())
     }
+}
+
+fn audit_actor_id(actor: AdminActor) -> String {
+    actor
+        .user_id
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+fn audit_target_id(target: Option<&str>) -> &str {
+    target.unwrap_or("-")
+}
+
+/// Record a successful administrative mutation.
+///
+/// Events use the `lahak::audit` tracing target. They intentionally contain
+/// identifiers and action metadata only; never log passwords, tokens, or
+/// password hashes here.
+pub fn audit_admin_success(action: &str, model: &str, target: Option<&str>, actor: AdminActor) {
+    let actor_id = audit_actor_id(actor);
+    tracing::info!(
+        target: "lahak::audit",
+        action = %action,
+        model = %model,
+        target_id = %audit_target_id(target),
+        actor_id = %actor_id,
+        actor_admin = actor.is_admin,
+        actor_superuser = actor.is_superuser,
+        outcome = "success",
+        "administrative action"
+    );
+}
+
+/// Record an administrative action rejected by authorization.
+pub fn audit_admin_denied(action: &str, model: &str, target: Option<&str>, actor: AdminActor) {
+    let actor_id = audit_actor_id(actor);
+    tracing::warn!(
+        target: "lahak::audit",
+        action = %action,
+        model = %model,
+        target_id = %audit_target_id(target),
+        actor_id = %actor_id,
+        actor_admin = actor.is_admin,
+        actor_superuser = actor.is_superuser,
+        outcome = "denied",
+        "administrative action denied"
+    );
+}
+
+/// Record an administrative mutation that passed authorization but failed.
+pub fn audit_admin_failure(action: &str, model: &str, target: Option<&str>, actor: AdminActor) {
+    let actor_id = audit_actor_id(actor);
+    tracing::warn!(
+        target: "lahak::audit",
+        action = %action,
+        model = %model,
+        target_id = %audit_target_id(target),
+        actor_id = %actor_id,
+        actor_admin = actor.is_admin,
+        actor_superuser = actor.is_superuser,
+        outcome = "failure",
+        "administrative action failed"
+    );
 }
 
 /// Static metadata for an admin module (URLs, labels, and list columns).
@@ -89,6 +154,30 @@ mod tests {
     );
 
     #[test]
+    fn permission_audit_actions_are_stable() {
+        assert_eq!(
+            super::AdminPermission::Any.audit_action(),
+            "admin.authorize.any"
+        );
+        assert_eq!(
+            super::AdminPermission::Add.audit_action(),
+            "admin.authorize.add"
+        );
+        assert_eq!(
+            super::AdminPermission::Change.audit_action(),
+            "admin.authorize.change"
+        );
+        assert_eq!(
+            super::AdminPermission::Delete.audit_action(),
+            "admin.authorize.delete"
+        );
+        assert_eq!(
+            super::AdminPermission::View.audit_action(),
+            "admin.authorize.view"
+        );
+    }
+
+    #[test]
     fn column_text_ids_use_kebab_case() {
         assert_eq!(META.column_text_id("username"), "username");
         assert_eq!(META.column_text_id("is_active"), "is-active");
@@ -110,6 +199,19 @@ pub enum AdminPermission {
     Change,
     Delete,
     View,
+}
+
+impl AdminPermission {
+    /// Stable audit action name for authorization failures.
+    pub const fn audit_action(self) -> &'static str {
+        match self {
+            Self::Any => "admin.authorize.any",
+            Self::Add => "admin.authorize.add",
+            Self::Change => "admin.authorize.change",
+            Self::Delete => "admin.authorize.delete",
+            Self::View => "admin.authorize.view",
+        }
+    }
 }
 
 /// Host-provided authorization used by the reusable admin CRUD handlers.

@@ -20,7 +20,10 @@ use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
     AdminModelIndexTemplate,
 };
-use lahak_core::admin::{AdminActor, AdminAuthorizer, AdminMeta, AdminPermission};
+use lahak_core::admin::{
+    audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminAuthorizer,
+    AdminMeta, AdminPermission,
+};
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
@@ -362,6 +365,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
     request: Request,
 ) -> Response {
     if let Err(error) = M::authorize_edit(&state, actor, &item_id).await {
+        audit_admin_denied("admin.edit_view", M::META.model_name, Some(&item_id), actor);
         return error.into_response();
     }
     let requested_next = next_param(raw_query.as_deref());
@@ -453,6 +457,12 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     token: CsrfToken,
 ) -> Response {
     if let Err(error) = M::authorize_delete(&state, actor, &item_id).await {
+        audit_admin_denied(
+            "admin.delete_confirm_view",
+            M::META.model_name,
+            Some(&item_id),
+            actor,
+        );
         return error.into_response();
     }
     let requested_next = next_param(raw_query.as_deref());
@@ -497,10 +507,16 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     next: Option<&str>,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
+    let action = if is_edit {
+        "admin.update"
+    } else {
+        "admin.create"
+    };
 
     // Privileged form fields are authorized before validation so a client
     // cannot use a malformed form to probe whether a field would be accepted.
     if let Err(e) = form.authorize(state, actor, item_id).await {
+        audit_admin_denied(action, M::META.model_name, item_id, actor);
         return e.into_response();
     }
 
@@ -526,6 +542,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     }
     match form.submit(state, item_id).await {
         Ok(desc) => {
+            audit_admin_success(action, M::META.model_name, item_id, actor);
             let args = i18n_args!("model_name" => verbose_name, "item" => desc);
             let message = if is_edit {
                 meta.fluent_with_args("model-updated", args)
@@ -542,7 +559,10 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             });
             axum::response::Redirect::to(&redirect_url).into_response()
         }
-        Err(e) => e.into_response(),
+        Err(e) => {
+            audit_admin_failure(action, M::META.model_name, item_id, actor);
+            e.into_response()
+        }
     }
 }
 
@@ -561,12 +581,14 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
         return StatusCode::NOT_FOUND.into_response();
     }
     if let Err(error) = M::authorize_delete(&state, actor, &item_id).await {
+        audit_admin_denied("admin.delete", M::META.model_name, Some(&item_id), actor);
         return error.into_response();
     }
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
     match M::delete(&state, &item_id).await {
         Ok(item) => {
+            audit_admin_success("admin.delete", M::META.model_name, Some(&item_id), actor);
             add_message(
                 &session,
                 meta.fluent_with_args(
@@ -585,7 +607,10 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
             });
             axum::response::Redirect::to(&redirect_url).into_response()
         }
-        Err(e) => e.into_response(),
+        Err(e) => {
+            audit_admin_failure("admin.delete", M::META.model_name, Some(&item_id), actor);
+            e.into_response()
+        }
     }
 }
 

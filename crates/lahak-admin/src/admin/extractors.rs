@@ -3,12 +3,21 @@ use std::marker::PhantomData;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
-use lahak_core::admin::{AdminAuthorizer, AdminPermission};
+use lahak_core::admin::{audit_admin_denied, AdminActor, AdminAuthorizer, AdminPermission};
 use std::sync::Arc;
 
 use lahak_core::state::AppState;
 
 use super::module::AdminCrudModule;
+
+fn audit_denied<M: AdminCrudModule>(parts: &Parts, perm: AdminPermission) {
+    let actor = parts
+        .extensions
+        .get::<AdminActor>()
+        .copied()
+        .unwrap_or_default();
+    audit_admin_denied(perm.audit_action(), M::META.model_name, None, actor);
+}
 
 async fn require_perm<S, M>(
     parts: &mut Parts,
@@ -21,6 +30,7 @@ where
     M: AdminCrudModule,
 {
     if matches!(perm, AdminPermission::Change) && !M::supports_change() {
+        audit_denied::<M>(parts, perm);
         return Err(StatusCode::FORBIDDEN);
     }
     let app_state = AppState::from_ref(state);
@@ -35,6 +45,7 @@ where
     {
         Ok(())
     } else {
+        audit_denied::<M>(parts, perm);
         Err(StatusCode::FORBIDDEN)
     }
 }

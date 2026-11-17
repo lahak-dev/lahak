@@ -23,7 +23,9 @@ use lahak_admin::admin::list::{
     FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
-use lahak_core::admin::{AdminActor, AdminMeta};
+use lahak_core::admin::{
+    audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminMeta,
+};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::Choices;
 use lahak_core::forms::{CsrfProtected, LahakForm};
@@ -558,6 +560,7 @@ async fn change_password(
         Err(status) => return status.into_response(),
     };
     if !can_manage_password(actor, &user) {
+        audit_admin_denied("admin.password_change_view", "user", Some(&item_id), actor);
         return StatusCode::FORBIDDEN.into_response();
     }
     let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
@@ -585,6 +588,7 @@ async fn do_change_password(
         Err(status) => return status.into_response(),
     };
     if !can_manage_password(actor, &user) {
+        audit_admin_denied("admin.password_change", "user", Some(&item_id), actor);
         return StatusCode::FORBIDDEN.into_response();
     }
     if !form.is_valid() {
@@ -607,8 +611,10 @@ async fn do_change_password(
         .await
         .is_err()
     {
+        audit_admin_failure("admin.password_change", "user", Some(&item_id), actor);
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
+    audit_admin_success("admin.password_change", "user", Some(&item_id), actor);
     add_message(
         &session,
         meta.fluent("password-changed"),

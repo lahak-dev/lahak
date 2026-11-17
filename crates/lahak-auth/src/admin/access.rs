@@ -23,6 +23,7 @@ pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
 /// login page.
 pub async fn admin_guard(auth_session: AuthSession, mut request: Request, next: Next) -> Response {
     let actor = AdminActor {
+        user_id: auth_session.user.as_ref().map(|user| user.id),
         is_admin: auth_session.user.as_ref().is_some_and(|user| user.is_admin),
         is_superuser: auth_session
             .user
