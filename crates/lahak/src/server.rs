@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use axum::{middleware, Router};
+use axum::{middleware, Extension, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer, SameSite};
 use axum_embed::ServeEmbed;
 use clap::Command;
@@ -18,6 +18,7 @@ use tracing::Level;
 use lahak_auth::backend::{AuthConfig, DatabaseBackend};
 use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
 use lahak_core::configuration::Settings;
+use lahak_core::csrf::{csrf_cookie_name, derive_csrf_fallbacks, derive_csrf_material};
 use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::http::trailing_slash::{self, TrailingSlash};
@@ -33,6 +34,10 @@ pub async fn build_application(
     settings: &Settings,
     registrations: &[AppRegistration],
 ) -> (TcpListener, Router, PostgresStore) {
+    if let Err(error) = settings.validate() {
+        panic!("invalid application settings: {error}");
+    }
+
     let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
     let session_store = PostgresStore::new(db_pool.clone());
     let session_layer = SessionManagerLayer::new(session_store.clone())
@@ -40,12 +45,25 @@ pub async fn build_application(
     let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 
     let static_assets = ServeEmbed::<CoreAssets>::new();
-    let csrf_layer = CsrfLayer::new(
-        CsrfConfig::default()
-            .with_secure(settings.application.production)
-            .with_cookie_same_site(SameSite::Strict)
-            .with_prefix_with_host(settings.application.production),
-    );
+    let mut csrf_config = CsrfConfig::default()
+        .with_secure(settings.application.production)
+        .with_cookie_same_site(SameSite::Strict)
+        .with_prefix_with_host(settings.application.production);
+
+    if let Some(secret) = settings.application.secret_key.as_deref() {
+        let material = derive_csrf_material(secret)
+            .expect("validated application.secret_key must derive CSRF material");
+        csrf_config = csrf_config
+            .with_key(Some(material.key))
+            .with_salt(material.salt);
+    }
+
+    let csrf_layer = CsrfLayer::new(csrf_config);
+    let csrf_fallbacks = derive_csrf_fallbacks(
+        &settings.application.secret_key_fallbacks,
+        &csrf_cookie_name(settings.application.production),
+    )
+    .expect("validated application.secret_key_fallbacks must derive CSRF material");
 
     let app_state = AppState {
         settings: settings.clone(),
@@ -83,6 +101,10 @@ pub async fn build_application(
         ))
         .layer(session_layer)
         .layer(csrf_layer);
+
+    if !csrf_fallbacks.is_empty() {
+        app = app.layer(Extension(Arc::new(csrf_fallbacks)));
+    }
 
     if settings.application.debug && !settings.application.production {
         app = app.layer(LiveReloadLayer::new());

@@ -2,6 +2,7 @@ pub mod admin;
 pub mod app;
 pub mod cli;
 pub mod configuration;
+pub mod csrf;
 pub mod db;
 pub mod extractors;
 pub mod forms;

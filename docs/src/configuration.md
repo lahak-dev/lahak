@@ -34,6 +34,7 @@ double underscore, so `application.port` becomes
 LAHAK_APPLICATION__HOST=0.0.0.0
 LAHAK_APPLICATION__PORT=3000
 LAHAK_APPLICATION__APPEND_SLASH=false
+LAHAK_APPLICATION__SECRET_KEY=<random secret>
 LAHAK_DATABASE__USERNAME=postgres
 LAHAK_DATABASE__PASSWORD=secret
 ```
@@ -51,6 +52,8 @@ base_url = "https://example.com"
 site_name = "Example"
 debug = false
 production = true
+secret_key = "<random secret provided by the environment or secret manager>"
+secret_key_fallbacks = []
 admin_url = "/admin"
 append_slash = true
 
@@ -83,8 +86,33 @@ output_dir = "public"
 | `site_name` | string | `"Lahak"` | Site name exposed to templates through `TemplateMeta`. |
 | `debug` | boolean | `true` | Debug flag exposed to templates through `TemplateMeta`. |
 | `production` | boolean | `false` | Marks the host as running in production. The demo and site scaffolds use it to add production-only security headers. |
+| `secret_key` | string | unset | Master signing secret for CSRF and future signed values. Required in production; must be at least 32 bytes. Development uses a random per-process value when unset. |
+| `secret_key_fallbacks` | array of strings | `[]` | Previous master secrets accepted only for verification during rotation. Requires `secret_key`; each entry must be at least 32 bytes. |
 | `admin_url` | string | `"/admin"` | URL prefix where the host mounts the admin site. |
 | `append_slash` | boolean | `true` | Redirect between registered route paths with and without a trailing slash. See [Trailing slashes](app_registration.md#trailing-slashes). |
+
+### Secret key and rotation
+
+`application.secret_key` is the master signing secret. Lahak derives
+purpose-specific values from it with HKDF and distinct labels; CSRF currently
+uses a derived cookie encryption/signing key and a derived form-token HMAC salt.
+Production startup fails if the key is missing or shorter than 32 bytes.
+
+Use a CSPRNG to generate at least 32 bytes and provide the value through the
+environment or a secret manager. Do not commit it to a TOML file in the
+repository. `dump-config` masks the key and fallbacks.
+
+To rotate:
+
+1. Add the old key to `secret_key_fallbacks` on every instance while keeping it
+   as `secret_key`.
+2. Deploy the new key as `secret_key` everywhere.
+3. Keep the old key in fallbacks until the longest outstanding token lifetime
+   has passed, then remove it.
+
+All instances must share the same primary key and fallback set. CSRF fallback
+verification is supported for outstanding CSRF forms; future signed values
+should follow the same current-signs/fallbacks-verify rule.
 
 ### `[database]`
 

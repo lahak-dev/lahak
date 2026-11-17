@@ -18,6 +18,46 @@ pub struct Settings {
     pub staticfiles: StaticFilesSettings,
 }
 
+impl Settings {
+    /// Validate security-sensitive configuration.
+    ///
+    /// A production deployment must provide a stable master signing secret so
+    /// CSRF tokens and future signed values work across instances and restarts.
+    pub fn validate(&self) -> Result<(), String> {
+        const MIN_SECRET_LENGTH: usize = 32;
+
+        match self.application.secret_key.as_deref() {
+            Some(secret) if secret.len() < MIN_SECRET_LENGTH => {
+                return Err(format!(
+                    "application.secret_key must be at least {MIN_SECRET_LENGTH} bytes"
+                ));
+            }
+            None if self.application.production => {
+                return Err(
+                    "application.secret_key is required when application.production is true"
+                        .to_owned(),
+                );
+            }
+            None if !self.application.secret_key_fallbacks.is_empty() => {
+                return Err(
+                    "application.secret_key_fallbacks requires application.secret_key".to_owned(),
+                );
+            }
+            _ => {}
+        }
+
+        for (index, fallback) in self.application.secret_key_fallbacks.iter().enumerate() {
+            if fallback.len() < MIN_SECRET_LENGTH {
+                return Err(format!(
+                    "application.secret_key_fallbacks[{index}] must be at least {MIN_SECRET_LENGTH} bytes"
+                ));
+            }
+        }
+
+        Ok(())
+    }
+}
+
 /// Settings for collecting embedded static assets.
 #[derive(Deserialize, Serialize, Clone, Default)]
 #[serde(default)]
@@ -48,6 +88,16 @@ pub struct ApplicationSettings {
     /// Hosts and scaffolds can use this to enable production-only behavior,
     /// such as additional security headers.
     pub production: bool,
+    /// Master signing secret for CSRF and other application tokens.
+    ///
+    /// Production must provide at least 32 bytes of cryptographically random
+    /// data. Development falls back to a random per-process secret when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret_key: Option<String>,
+    /// Previous master secrets used only to verify existing values during
+    /// rotation. The current `secret_key` is always used for new values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secret_key_fallbacks: Vec<String>,
     /// URL prefix where the host mounts the admin site.
     pub admin_url: String,
     /// Redirect requests to the same path with the trailing slash toggled when
@@ -64,6 +114,8 @@ impl Default for ApplicationSettings {
             site_name: defaults::DEFAULT_SITE_NAME.to_string(),
             debug: defaults::DEFAULT_DEBUG,
             production: defaults::DEFAULT_PRODUCTION,
+            secret_key: None,
+            secret_key_fallbacks: Vec::new(),
             admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
             append_slash: defaults::DEFAULT_APPEND_SLASH,
         }
@@ -155,5 +207,35 @@ mod tests {
         let configuration = toml::to_string(&Settings::default()).unwrap();
 
         assert!(!configuration.contains("output_dir"));
+    }
+
+    #[test]
+    fn production_requires_a_secret_key() {
+        let mut settings = Settings::default();
+        settings.application.production = true;
+
+        assert!(settings.validate().is_err());
+
+        settings.application.secret_key = Some("a".repeat(32));
+        assert!(settings.validate().is_ok());
+    }
+
+    #[test]
+    fn secret_keys_have_a_minimum_length() {
+        let mut settings = Settings::default();
+        settings.application.secret_key = Some("short".to_owned());
+        assert!(settings.validate().is_err());
+
+        settings.application.secret_key = Some("a".repeat(32));
+        settings.application.secret_key_fallbacks = vec!["short".to_owned()];
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn fallbacks_require_a_current_secret() {
+        let mut settings = Settings::default();
+        settings.application.secret_key_fallbacks = vec!["a".repeat(32)];
+
+        assert!(settings.validate().is_err());
     }
 }

@@ -11,11 +11,15 @@ async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros"] }
 axum-extra = { version = "0.12.6", features = ["form"] }
 axum_csrf = { version = "0.11.0", features = ["layer"] }
+base64ct = "1.6.0"
 clap = { version = "4.6.6", features = ["derive", "cargo"] }
 config = { version = "0.15.25", default-features = false, features = ["toml"] }
+cookie = { version = "0.18.1", features = ["percent-encode", "private"] }
 fluent = "0.17.0"
 fluent-templates = "0.15.1"
 heck = "0.5.0"
+hkdf = "0.12.4"
+hmac = "0.12.1"
 httpdate = "1.0.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"

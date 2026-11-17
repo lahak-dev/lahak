@@ -1,5 +1,7 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use crate::csrf::{verify_fallback, CsrfFallbacks};
 use crate::messages::{get_messages, Message};
 
 use super::forms::CsrfProtected;
@@ -41,12 +43,18 @@ where
         let token = CsrfToken::from_request_parts(&mut parts, state)
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())?;
+        let fallbacks = parts.extensions.get::<Arc<CsrfFallbacks>>().cloned();
+        let headers = parts.headers.clone();
         let Form(form) = Form::<T>::from_request(Request::from_parts(parts, body), state)
             .await
             .map_err(|rejection| rejection.into_response())?;
-        token
-            .verify(form.authentication_token())
-            .map_err(|_| StatusCode::FORBIDDEN.into_response())?;
+        if token.verify(form.authentication_token()).is_err()
+            && !fallbacks.is_some_and(|fallbacks| {
+                verify_fallback(&headers, &fallbacks, form.authentication_token())
+            })
+        {
+            return Err(StatusCode::FORBIDDEN.into_response());
+        }
         Ok(Self(form))
     }
 }

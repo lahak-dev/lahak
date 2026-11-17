@@ -98,6 +98,21 @@ Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
 verify the form token for every state-changing request, including administrative
 actions.
 
+## Signing material and multiple instances
+
+The default server derives the CSRF cookie key and form-token salt from
+`application.secret_key` using HKDF with distinct labels. This keeps CSRF
+tokens valid across instances and restarts when every instance is configured
+with the same secret. Without `application.secret_key`, each process generates
+its own random material, which is suitable only for a single development
+process.
+
+`application.secret_key_fallbacks` contains previous master secrets that are
+accepted for verification during rotation. New CSRF cookies and form tokens are
+always issued with the current `secret_key`. All instances must share the same
+primary key and fallback set. See [Configuration](configuration.md#secret-key-and-rotation)
+for the rotation sequence.
+
 The default server marks the CSRF cookie `Secure` and uses the `__Host-` prefix
 when `application.production` is enabled, and sets `SameSite=Strict`. Session
 cookies use `Secure`, `HttpOnly`, and `SameSite=Strict` by default. `Clear-Site-Data`

@@ -56,6 +56,7 @@ where
     let config_path = config_path_from_args();
     let settings = configuration::get_configuration(&config_path)
         .map_err(|error| Error::Configuration(error.to_string()))?;
+    settings.validate().map_err(Error::Configuration)?;
 
     let registrations = register_apps(&settings);
 
