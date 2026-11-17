@@ -1247,6 +1247,20 @@ mod tests {
     }
 
     #[test]
+    fn list_features_are_opt_in() {
+        let config = AdminListConfig::default();
+        let query = ListParams::parse(Some(
+            "sort=username&filter.is_active=true&date=2024&q=alice",
+        ))
+        .resolve(&config);
+        assert!(query.ordering.is_empty());
+        assert!(query.filters.is_empty());
+        assert_eq!(query.date, None);
+        assert_eq!(query.search, None);
+        assert_eq!(query.per_page, DEFAULT_PAGE_SIZE);
+    }
+
+    #[test]
     fn offset_uses_saturating_arithmetic() {
         assert_eq!(ListQuery::new(1, 100).offset(), 0);
         assert_eq!(ListQuery::new(3, 100).offset(), 200);

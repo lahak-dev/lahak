@@ -8,6 +8,10 @@ choose a larger page: admin URLs are not a bulk-export mechanism.
 It does not touch a database. Modules translate the list request into their own
 data-source calls.
 
+Sorting, filters, date hierarchy and search are opt-in. Unset features are not
+rendered, their hooks are not called, and their query parameters are ignored.
+Pagination is always enabled; only the page size is configurable.
+
 ## Configure the page size and ordering
 
 Every `AdminCrudModule` has a `LIST` constant. The default page size is 100
