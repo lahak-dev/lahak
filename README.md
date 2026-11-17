@@ -2,6 +2,10 @@
 
 Opinionated web development framework
 
+## Requirements
+
+Lahak requires Rust 1.94.0 or newer.
+
 ## Workspace crates
 
 The reusable pieces are split into workspace crates:

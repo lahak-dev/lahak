@@ -10,10 +10,13 @@ use sha2::{Digest, Sha256};
 use sqlx::{
     migrate::{Migrate, Migration, MigrationType, Migrator},
     postgres::PgPool,
+    AssertSqlSafe, SqlSafeStr,
 };
 use thiserror::Error;
 
 use crate::app::{validate_registrations, AppRegistration};
+
+const MIGRATIONS_TABLE: &str = "_sqlx_migrations";
 
 /// A dependency on one migration from any registered app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -295,7 +298,7 @@ fn build_sqlx_migrator(
             migration.version,
             Cow::Owned(description.clone()),
             migration_type,
-            Cow::Owned(up_sql),
+            AssertSqlSafe(up_sql).into_sql_str(),
             false,
         );
         migration.checksum = up.checksum.to_vec();
@@ -306,7 +309,7 @@ fn build_sqlx_migrator(
                 migration.version,
                 Cow::Owned(description),
                 MigrationType::ReversibleDown,
-                Cow::Owned(format!("{metadata_comment}\n{down_sql}")),
+                AssertSqlSafe(format!("{metadata_comment}\n{down_sql}")).into_sql_str(),
                 false,
             ));
         }
@@ -350,13 +353,13 @@ async fn migration_status_for_plan(
     plan: &[PlannedMigration],
 ) -> Result<Vec<MigrationStatus>, MigrationError> {
     let mut connection = pool.acquire().await?;
-    connection.ensure_migrations_table().await?;
-    if let Some(version) = connection.dirty_version().await? {
+    connection.ensure_migrations_table(MIGRATIONS_TABLE).await?;
+    if let Some(version) = connection.dirty_version(MIGRATIONS_TABLE).await? {
         return Err(MigrationError::Migrator(
             sqlx::migrate::MigrateError::Dirty(version),
         ));
     }
-    let applied = connection.list_applied_migrations().await?;
+    let applied = connection.list_applied_migrations(MIGRATIONS_TABLE).await?;
     let known_versions = plan
         .iter()
         .map(|migration| migration.version)

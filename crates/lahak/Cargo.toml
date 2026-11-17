@@ -2,6 +2,7 @@
 name = "lahak"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.94.0"
 description = "Opinionated entry point for Lahak applications"
 
 [features]
@@ -25,5 +26,5 @@ tower-http = { version = "0.7.0", features = ["trace"] }
 tower-livereload = "0.10.3"
 tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
-tower-sessions-sqlx-store = { version = "0.15.1", features = ["postgres"] }
+tower-sessions-sqlx-store = { version = "0.16.0", features = ["postgres"] }
 tracing = "0.1.44"

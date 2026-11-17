@@ -2,6 +2,7 @@
 name = "lahak-core"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.94.0"
 description = "Reusable core components for Lahak applications"
 
 [dependencies]
@@ -20,7 +21,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 serde_yaml = "0.9.34"
 sha2 = "0.10.9"
-sqlx = { version = "0.8.6", features = ["runtime-tokio", "postgres", "migrate", "uuid", "time", "json", "tls-rustls-ring-native-roots"] }
+sqlx = { version = "0.9.0", features = ["runtime-tokio", "postgres", "migrate", "uuid", "time", "json", "tls-rustls-ring-native-roots"] }
 thiserror = "2.0.20"
 time = "0.3.55"
 tokio = { version = "1.53.1", features = ["full"] }
@@ -28,7 +29,7 @@ toml = "1.1.4"
 tower = "0.5.3"
 tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["deletion-task"] }
-tower-sessions-sqlx-store = { version = "0.15.1", features = ["postgres"] }
+tower-sessions-sqlx-store = { version = "0.16.0", features = ["postgres"] }
 tracing = "0.1.44"
 tracing-log = "0.2.0"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

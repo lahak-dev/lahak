@@ -21,6 +21,8 @@ The template uses Lahak dependencies by crates.io version, not local paths. Set
 the Lahak crate version when prompted; it defaults to `0.1.0`. The crates must
 be published before a generated site can resolve them from crates.io.
 
+The generated site requires Rust 1.94.0 or newer.
+
 The generated site includes a homepage, authentication, and the admin site by
 default. Its `main.rs` delegates to `lahak::run`, which loads configuration,
 initializes tracing, registers the core, app, and `run-server` commands, and

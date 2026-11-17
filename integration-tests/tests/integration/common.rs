@@ -135,7 +135,7 @@ pub async fn drop_test_database(
     .expect("Failed to close database connections");
 
     let sql = format!(r#"DROP DATABASE "{}""#, config.database_name);
-    sqlx::query(&sql)
+    sqlx::query(sqlx::AssertSqlSafe(sql))
         .execute(&db_conn)
         .await
         .expect("Failed to drop database");
@@ -148,7 +148,7 @@ pub async fn configure_database(settings: &Settings) -> PgPool {
     let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
 
     let sql = format!(r#"CREATE DATABASE "{}""#, config.database_name);
-    sqlx::query(&sql)
+    sqlx::query(sqlx::AssertSqlSafe(sql))
         .execute(&db_conn)
         .await
         .expect("Failed to create database");

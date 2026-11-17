@@ -68,7 +68,7 @@ impl User {
             "#,
             User::fields_to_select(),
         );
-        let user = sqlx::query_as(&query)
+        let user = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(username)
             .bind(email)
             .bind(make_password(password))
@@ -110,7 +110,7 @@ impl User {
             "#,
             User::fields_to_select(),
         );
-        let user = sqlx::query_as(&query)
+        let user = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(username)
             .bind(email)
             .bind(is_admin)

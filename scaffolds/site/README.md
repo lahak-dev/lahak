@@ -2,6 +2,8 @@
 
 A website built with Lahak.
 
+Requires Rust 1.94.0 or newer.
+
 ## Run locally
 
 The default settings connect to PostgreSQL at `localhost:5432`, using the
