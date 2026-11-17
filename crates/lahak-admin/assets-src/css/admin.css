@@ -116,26 +116,58 @@ table.admin-listing th[aria-sort="descending"]::after {
     color: var(--pico-primary-inverse);
 }
 
-.admin-search {
+.admin-search-form {
     display: flex;
     flex-wrap: wrap;
+    align-items: stretch;
     gap: 0.5rem;
     margin-block-end: 1rem;
-    width: auto;
 }
 
-.admin-search input[type="search"] {
-    flex: 1 1 14rem;
+.admin-search-form > .admin-search {
+    flex: 1 1 18rem;
     min-width: 0;
-    margin-block: 0;
-    border-radius: 0.25rem;
+    width: auto;
+    margin: 0;
 }
 
-.admin-search button {
+.admin-search > input[type="search"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.admin-search > button {
     flex: 0 0 auto;
     width: auto;
     margin: 0;
-    border-radius: 0.25rem;
+    white-space: nowrap;
+}
+
+/* Pico's group corners are physical; use logical corners so RTL flips them. */
+.admin-search > :first-child {
+    border-start-start-radius: var(--pico-border-radius);
+    border-end-start-radius: var(--pico-border-radius);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+.admin-search > :last-child {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    border-start-end-radius: var(--pico-border-radius);
+    border-end-end-radius: var(--pico-border-radius);
+}
+
+.admin-search > :not(:first-child) {
+    margin-left: 0;
+    margin-right: 0;
+    margin-inline-start: calc(var(--pico-border-width) * -1);
+}
+
+.admin-search-form > [role="button"] {
+    flex: 0 0 auto;
+    margin: 0;
 }
 
 @media (max-width: 768px) {

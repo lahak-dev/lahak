@@ -51,18 +51,18 @@
       {% endif %}
       <div class="admin-list-main">
         {% if list.search_enabled %}
-        <search>
-          <form method="get" class="admin-search" aria-label="{{ list.search_label }}">
-            {% for (name, value) in list.search_hidden_inputs %}
-            <input type="hidden" name="{{ name }}" value="{{ value }}">
-            {% endfor %}
+        <form method="get" class="admin-search-form">
+          {% for (name, value) in list.search_hidden_inputs %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+          {% endfor %}
+          <div role="search" class="admin-search" aria-label="{{ list.search_label }}">
             <input type="search" name="q" value="{{ list.search_value }}" placeholder="{{ list.search_placeholder }}" aria-label="{{ list.search_label }}">
             <button type="submit">{{ list.search_label }}</button>
-            {% if list.has_active_search %}
-            <a href="{{ list.clear_search_url }}" role="button" class="outline secondary">{{ "clear-search" | i18n::t }}</a>
-            {% endif %}
-          </form>
-        </search>
+          </div>
+          {% if list.has_active_search %}
+          <a href="{{ list.clear_search_url }}" role="button" class="outline secondary">{{ "clear-search" | i18n::t }}</a>
+          {% endif %}
+        </form>
         {% endif %}
         {% if let Some(date_hierarchy) = list.date_hierarchy %}
         <nav class="admin-date-hierarchy" aria-label="{{ date_hierarchy.label }}">
