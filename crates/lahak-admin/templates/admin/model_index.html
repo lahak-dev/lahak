@@ -22,6 +22,11 @@
         </tr>
       </thead>
       <tbody>
+    {% if rows.is_empty() %}
+        <tr>
+          <td class="admin-empty" colspan="{{ admin_meta.list_columns.len() }}">{{ "no-items" | i18n::t }}</td>
+        </tr>
+    {% endif %}
     {% for row in rows %}
         <tr>
         {%- for col in admin_meta.list_columns %}
@@ -44,4 +49,36 @@
     {% endfor %}
       </tbody>
     </table>
+    {% if list.total > 0 %}
+    <footer class="admin-list-footer">
+      <p class="admin-list-count">{{ list.showing_text }}</p>
+      {% if list.show_pagination %}
+      <nav class="admin-pagination" aria-label="{{ list.pagination_label }}">
+        <ul>
+          {% if list.has_previous %}
+          <li><a href="{{ list.previous_url }}" rel="prev">{{ list.previous_label }}</a></li>
+          {% else %}
+          <li><span aria-disabled="true">{{ list.previous_label }}</span></li>
+          {% endif %}
+          {% for link in list.page_links %}
+            {% if let Some(number) = link.number %}
+              {% if link.current %}
+              <li><span aria-current="page">{{ number }}</span></li>
+              {% else %}
+              <li><a href="{{ link.url }}">{{ number }}</a></li>
+              {% endif %}
+            {% else %}
+              <li><span aria-hidden="true">…</span></li>
+            {% endif %}
+          {% endfor %}
+          {% if list.has_next %}
+          <li><a href="{{ list.next_url }}" rel="next">{{ list.next_label }}</a></li>
+          {% else %}
+          <li><span aria-disabled="true">{{ list.next_label }}</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
+    </footer>
+    {% endif %}
 {% endblock %}

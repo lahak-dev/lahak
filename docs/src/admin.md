@@ -88,6 +88,7 @@ plural labels, the index grouping, and the keys to show in each list row:
 
 ```rust,ignore
 use axum::Router;
+use lahak_admin::admin::list::AdminListConfig;
 use lahak_admin::admin::module::AdminCrudModule;
 use lahak::core::{admin::{AdminMeta, AdminModule}, state::AppState};
 
@@ -104,6 +105,7 @@ pub struct PostAdmin;
 #[async_trait::async_trait]
 impl AdminCrudModule for PostAdmin {
     const META: &'static AdminMeta = &POST_META;
+    const LIST: AdminListConfig = AdminListConfig::DEFAULT;
     type AddForm = PostForm;
     type EditForm = PostForm;
 
@@ -118,10 +120,10 @@ impl AdminModule for PostAdmin {
 }
 ```
 
-For each row returned by `get_list`, include the item's ID (by default, a
-string-valued `id` key) and the keys named by `list_columns`. The first list
-column links to the edit page by default. `AdminMeta::new` defaults the ID key
-to `id` and the linked column to index zero; use `id_column_name` and
+For each row in the `ListPage` returned by `get_list`, include the item's ID (by
+default, a string-valued `id` key) and the keys named by `list_columns`. The
+first list column links to the edit page by default. `AdminMeta::new` defaults
+the ID key to `id` and the linked column to index zero; use `id_column_name` and
 `link_column_indexes` if your row shape needs different settings.
 
 List column headers use the column key with underscores replaced by hyphens as
@@ -144,8 +146,11 @@ index. See [Trailing slashes](app_registration.md#trailing-slashes).
 
 Implement these methods for the module's data source:
 
-- **`get_list`** (required): Return `Vec<serde_json::Value>` rows. The
-  `Request` is available for filtering or request-specific behavior.
+- **`get_list`** (required): Return one page of rows and the total matching
+  count as a `ListPage`. The `ListQuery` controls the requested page and
+  server-selected page size; the `Request` is available for request-specific
+  behavior. See [Admin lists](admin_lists.md) for pagination, count/offset
+  handling and the full contract.
 - **`get_add_form`**: Return the initial add form, or `None` if unavailable.
 - **`get_edit_form`**: Load an item and return its populated edit form, or
   `None` if unavailable.

@@ -7,6 +7,7 @@
 - [App Registration](app_registration.md)
 - [Scaffolding](scaffolding.md)
 - [Admin](admin.md)
+  - [Admin lists](admin_lists.md)
 - [Authentication](auth.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)

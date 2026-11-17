@@ -1,3 +1,59 @@
 table.admin-listing th {
     text-align: center;
 }
+
+table.admin-listing td.admin-empty {
+    padding-block: 1.5rem;
+    text-align: center;
+    color: var(--pico-muted-color);
+}
+
+.admin-list-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-block-start: 1rem;
+}
+
+.admin-list-count {
+    margin: 0;
+    color: var(--pico-muted-color);
+    font-size: 0.875rem;
+}
+
+.admin-pagination ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-pagination li {
+    margin: 0;
+}
+
+.admin-pagination a,
+.admin-pagination span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--pico-border-radius);
+    text-decoration: none;
+}
+
+.admin-pagination [aria-current="page"] {
+    background: var(--pico-primary);
+    color: var(--pico-primary-inverse);
+}
+
+.admin-pagination [aria-disabled="true"] {
+    opacity: 0.5;
+}

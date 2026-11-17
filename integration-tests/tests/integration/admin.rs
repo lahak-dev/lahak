@@ -3,7 +3,7 @@ use crate::common::{
     get_login_response, TestContext,
 };
 use lahak_demo::auth::models::Permission;
-use reqwest::header::ACCEPT_LANGUAGE;
+use reqwest::header::{ACCEPT_LANGUAGE, LOCATION};
 use reqwest::{redirect::Policy, StatusCode};
 use scraper::{Html, Selector};
 use test_context::test_context;
@@ -15,6 +15,16 @@ fn listing_headers(body: &str) -> Vec<String> {
         .select(&selector)
         .map(|element| element.text().collect())
         .collect()
+}
+
+fn listing_row_count(body: &str) -> usize {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("table.admin-listing tbody tr").unwrap();
+    document.select(&selector).count()
+}
+
+fn without_bidi_isolates(body: &str) -> String {
+    body.replace(['\u{2068}', '\u{2069}'], "")
 }
 
 async fn get_admin_page(
@@ -160,6 +170,96 @@ async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) 
         .await
         .unwrap();
     assert_eq!(listing_headers(&body), ["שם"]);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active)
+         SELECT 'bulk-' || i || '@example.com',
+                'bulk-' || lpad(i::text, 3, '0'),
+                'x',
+                TRUE
+         FROM generate_series(1, 100) AS i",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(listing_row_count(&body), 100);
+    let text = without_bidi_isolates(&body);
+    assert!(text.contains("Showing 1–100 of 101"), "{body}");
+    assert!(body.contains("?page=2"), "{body}");
+    assert!(!body.to_lowercase().contains("show all"), "{body}");
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?page=2")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(listing_row_count(&body), 1);
+    assert!(
+        without_bidi_isolates(&body).contains("Showing 101–101 of 101"),
+        "{body}"
+    );
+
+    // Page size is server-controlled and there is no show-all mode.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?all=1&per_page=5")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(listing_row_count(&body), 100);
+
+    let resp = client
+        .get(ctx.url(&format!("{user_list_url}?page=999")))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers()[LOCATION], format!("{user_list_url}?page=2"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_empty_state(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let group_list_url = format!("{}/group/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&group_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("No items found"), "{body}");
+    assert_eq!(listing_row_count(&body), 1);
 }
 
 #[test_context(TestContext)]
