@@ -137,6 +137,55 @@ fn admin_group_form_does_not_render_csrf_token_as_a_widget() {
         .all(|field| field.name != "authentication_token"));
 }
 
+#[test]
+fn admin_group_form_renders_permission_choices() {
+    let form = AdminGroupForm {
+        permission_options: Choices::new(vec![
+            ("group_view".to_owned(), "group_view".to_owned()),
+            ("user_view".to_owned(), "user_view".to_owned()),
+        ]),
+        permissions: vec!["user_view".to_owned()],
+        ..AdminGroupForm::default()
+    };
+
+    let fields = form.fields();
+    let permissions = fields
+        .iter()
+        .find(|field| field.name == "permissions")
+        .expect("permissions field should be rendered");
+
+    assert_eq!(permissions.widget.name(), "CheckboxSelectMultiple");
+    assert_eq!(permissions.options, form.permission_options.0);
+    assert_eq!(permissions.selected_values, form.permissions);
+    assert!(fields
+        .iter()
+        .all(|field| field.name != "permission_options"));
+}
+
+#[test]
+fn admin_group_form_preserves_multiple_permissions() {
+    let form: AdminGroupForm =
+        serde_html_form::from_str("name=staff&permissions=group_view&permissions=user_view")
+            .unwrap();
+
+    assert_eq!(form.permissions, ["group_view", "user_view"]);
+}
+
+#[test]
+fn admin_group_form_rejects_unknown_permissions() {
+    let mut form = AdminGroupForm {
+        name: "staff".to_owned(),
+        permission_options: Choices::new(vec![("group_view".to_owned(), "group_view".to_owned())]),
+        permissions: vec!["user_delete".to_owned()],
+        ..AdminGroupForm::default()
+    };
+
+    assert!(!form.is_valid());
+    assert!(form
+        .errors()
+        .is_some_and(|errors| errors.contains_key("permissions")));
+}
+
 #[derive(
     Debug, Default, lahak_derive::LahakForm, lahak_derive::CsrfProtected, validator::Validate,
 )]

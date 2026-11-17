@@ -535,6 +535,13 @@ impl Widget for CheckboxSelectMultiple {
         let control = self.render_control(field, meta);
         render_group_layout(field, control, meta)
     }
+
+    fn use_required_attribute(&self) -> bool {
+        // `required` on same-named checkboxes requires every checkbox to be
+        // checked. A checkbox group cannot express "select at least one" with
+        // the attribute, so it is never emitted for this widget.
+        false
+    }
 }
 
 fn render_field_layout(field: &BoundField<'_>, control: String, meta: &TemplateMeta) -> String {
@@ -742,6 +749,19 @@ mod tests {
         assert!(html.contains("value=\"one\""));
         assert!(html.contains("value=\"two\""));
         assert!(html.contains("checked"));
+    }
+
+    #[test]
+    fn checkbox_multiple_does_not_mark_each_checkbox_required() {
+        let mut field = field(CheckboxSelectMultiple::new());
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+
+        let html = field.render(&test_meta());
+
+        assert!(!html.contains("required"));
     }
 
     #[test]

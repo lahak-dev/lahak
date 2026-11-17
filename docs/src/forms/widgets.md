@@ -86,6 +86,10 @@ pub account_id: String,
 - `disabled` and `readonly` are emitted by the built-in widgets.
 - `skip` excludes the field from rendering.
 
+`CheckboxSelectMultiple` never emits the HTML `required` attribute. On
+same-named checkboxes the attribute would require every checkbox to be checked,
+not at least one. Validate a minimum selection in form validation instead.
+
 ## Widget inference
 
 When no widget expression is supplied, the derive chooses one from the Rust

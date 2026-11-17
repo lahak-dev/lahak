@@ -4,6 +4,7 @@ Users = Users
 User = User
 Groups = Groups
 Group = Group
+Permissions = Permissions
 no-form-available = No form available for this model
 add-model = Add {$model_name}
 edit-model = Edit {$model_name}

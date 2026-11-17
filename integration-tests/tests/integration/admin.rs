@@ -410,6 +410,7 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .post(ctx.url(&new_url))
         .form(&[
             ("name", "Editors"),
+            ("permissions", "group_view"),
             ("authentication_token", &authentication_token),
         ])
         .send()
@@ -422,36 +423,48 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .fetch_one(&ctx.db_pool)
         .await
         .unwrap();
+    let group_permissions: Vec<String> = sqlx::query_scalar(
+        "SELECT permissions.name
+         FROM groups_permissions
+         JOIN permissions ON permissions.id = groups_permissions.permission_id
+         WHERE groups_permissions.group_id = $1
+         ORDER BY permissions.name",
+    )
+    .bind(group_id)
+    .fetch_all(&ctx.db_pool)
+    .await
+    .unwrap();
+    assert_eq!(group_permissions, ["group_view"]);
+
     let member_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
         .bind(&member.username)
         .fetch_one(&ctx.db_pool)
         .await
         .unwrap();
-    let permission_id: uuid::Uuid =
-        sqlx::query_scalar("SELECT id FROM permissions WHERE name = $1")
-            .bind("group_view")
-            .fetch_one(&ctx.db_pool)
-            .await
-            .unwrap();
     sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
         .bind(member_id)
         .bind(group_id)
         .execute(&ctx.db_pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO groups_permissions (group_id, permission_id) VALUES ($1, $2)")
-        .bind(group_id)
-        .bind(permission_id)
-        .execute(&ctx.db_pool)
-        .await
-        .unwrap();
 
     let edit_url = format!("{}/group/{group_id}", ctx.settings.application.admin_url);
+    let edit_body = client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(edit_body.contains("name=\"permissions\""));
+    assert!(edit_body.contains("value=\"group_view\" checked"));
     let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
     let resp = client
         .post(ctx.url(&edit_url))
         .form(&[
             ("name", "Content Editors"),
+            ("permissions", "user_view"),
             ("authentication_token", &authentication_token),
         ])
         .send()
@@ -464,6 +477,18 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .await
         .unwrap();
     assert_eq!(name, "Content Editors");
+    let group_permissions: Vec<String> = sqlx::query_scalar(
+        "SELECT permissions.name
+         FROM groups_permissions
+         JOIN permissions ON permissions.id = groups_permissions.permission_id
+         WHERE groups_permissions.group_id = $1
+         ORDER BY permissions.name",
+    )
+    .bind(group_id)
+    .fetch_all(&ctx.db_pool)
+    .await
+    .unwrap();
+    assert_eq!(group_permissions, ["user_view"]);
 
     let delete_url = format!("{edit_url}/delete");
     let confirmation_body = client

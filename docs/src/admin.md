@@ -233,3 +233,8 @@ lookups use the registered app catalog and then the global catalog. See
 For a working example of the built-in user and group modules, see
 `crates/lahak-auth/src/admin/modules.rs` and the integration coverage in
 `tests/integration/admin.rs`.
+
+The built-in group form assigns permissions with a checkbox list populated from
+the `permissions` table and sorted by name. Saving a group replaces its
+`groups_permissions` rows with the selected permissions, so clearing the
+selection removes all permissions from the group.

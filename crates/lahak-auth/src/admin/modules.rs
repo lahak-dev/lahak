@@ -283,8 +283,11 @@ impl AdminCrudModule for GroupAdmin {
         Ok(rows)
     }
 
-    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
-        Ok(Some(AdminGroupForm::default()))
+    async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(Some(AdminGroupForm {
+            permission_options: Choices::new(permission_options(state).await?),
+            ..AdminGroupForm::default()
+        }))
     }
 
     async fn get_edit_form(
@@ -296,8 +299,20 @@ impl AdminCrudModule for GroupAdmin {
             .bind(group_id)
             .fetch_one(&state.db_pool)
             .await?;
+        let permissions = sqlx::query_scalar(
+            "SELECT permissions.name
+             FROM groups_permissions
+             JOIN permissions ON permissions.id = groups_permissions.permission_id
+             WHERE groups_permissions.group_id = $1
+             ORDER BY permissions.name",
+        )
+        .bind(group_id)
+        .fetch_all(&state.db_pool)
+        .await?;
         Ok(Some(AdminGroupForm {
             name,
+            permissions,
+            permission_options: Choices::new(permission_options(state).await?),
             ..AdminGroupForm::default()
         }))
     }
@@ -390,6 +405,38 @@ async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminE
     )
 }
 
+async fn permission_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
+    Ok(
+        sqlx::query_scalar::<_, String>("SELECT name FROM permissions ORDER BY name")
+            .fetch_all(&state.db_pool)
+            .await?
+            .into_iter()
+            .map(|name| (name.clone(), name))
+            .collect(),
+    )
+}
+
+async fn replace_group_permissions(
+    connection: &mut sqlx::PgConnection,
+    group_id: uuid::Uuid,
+    permissions: &[String],
+) -> Result<(), AdminError> {
+    sqlx::query("DELETE FROM groups_permissions WHERE group_id = $1")
+        .bind(group_id)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query(
+        "INSERT INTO groups_permissions (group_id, permission_id)
+         SELECT $1, id FROM permissions WHERE name = ANY($2)
+         ON CONFLICT (group_id, permission_id) DO NOTHING",
+    )
+    .bind(group_id)
+    .bind(permissions)
+    .execute(&mut *connection)
+    .await?;
+    Ok(())
+}
+
 async fn set_user_groups(
     state: &AppState,
     user_id: uuid::Uuid,
@@ -418,23 +465,26 @@ async fn set_user_groups(
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
-        let name = self.name.trim();
-        if let Some(id) = id {
-            let group_id = uuid::Uuid::from_str(id)?;
-            Ok(
-                sqlx::query_scalar("UPDATE groups SET name = $1 WHERE id = $2 RETURNING name")
-                    .bind(name)
-                    .bind(group_id)
-                    .fetch_one(&state.db_pool)
-                    .await?,
-            )
+        let mut tx = state.db_pool.begin().await?;
+        let (group_id, name): (uuid::Uuid, String) = if let Some(id) = id {
+            sqlx::query_as("UPDATE groups SET name = $1 WHERE id = $2 RETURNING id, name")
+                .bind(self.name.trim())
+                .bind(uuid::Uuid::from_str(id)?)
+                .fetch_one(&mut *tx)
+                .await?
         } else {
-            Ok(
-                sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING name")
-                    .bind(name)
-                    .fetch_one(&state.db_pool)
-                    .await?,
-            )
-        }
+            sqlx::query_as("INSERT INTO groups (name) VALUES ($1) RETURNING id, name")
+                .bind(self.name.trim())
+                .fetch_one(&mut *tx)
+                .await?
+        };
+        replace_group_permissions(&mut tx, group_id, &self.permissions).await?;
+        tx.commit().await?;
+        Ok(name)
+    }
+
+    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
+        self.permission_options = Choices::new(permission_options(state).await?);
+        Ok(())
     }
 }

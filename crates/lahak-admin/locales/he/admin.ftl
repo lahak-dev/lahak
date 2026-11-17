@@ -2,6 +2,7 @@ admin = ניהול
 authentication-and-permissions = אימות והרשאות
 Users = משתמשים
 Groups = קבוצות
+Permissions = הרשאות
 User = משתמש
 Group = קבוצה
 no-form-available = אין טופס זמין למודל זה

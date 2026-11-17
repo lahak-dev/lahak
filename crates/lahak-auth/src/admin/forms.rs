@@ -25,7 +25,8 @@ pub struct AdminUserFormNew {
     #[widget(
         CheckboxSelectMultiple::new(),
         label = "Groups",
-        options = "group_options"
+        options = "group_options",
+        required = false
     )]
     pub groups: Vec<String>,
     pub group_options: Choices,
@@ -51,7 +52,8 @@ pub struct AdminUserFormEdit {
     #[widget(
         CheckboxSelectMultiple::new(),
         label = "Groups",
-        options = "group_options"
+        options = "group_options",
+        required = false
     )]
     pub groups: Vec<String>,
     pub group_options: Choices,
@@ -81,6 +83,14 @@ pub struct AdminGroupForm {
     pub authentication_token: String,
     #[validate(length(min = 1, max = 250))]
     pub name: String,
+    #[widget(
+        CheckboxSelectMultiple::new(),
+        label = "Permissions",
+        options = "permission_options",
+        required = false
+    )]
+    pub permissions: Vec<String>,
+    pub permission_options: Choices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
