@@ -113,6 +113,11 @@ The built-in routes are mounted below `/{model_name}/`:
 - `GET /{item_id}` and `POST /{item_id}` edit an item.
 - `GET /{item_id}/delete` confirms deletion; `POST` performs it.
 
+Admin URLs follow the host's trailing-slash policy. With the default
+`application.append_slash = true`, the alternate slash form redirects to the
+registered form; for example, `/admin/` redirects to the registered `/admin`
+index. See [Trailing slashes](app_registration.md#trailing-slashes).
+
 Implement these methods for the module's data source:
 
 - **`get_list`** (required): Return `Vec<serde_json::Value>` rows. The

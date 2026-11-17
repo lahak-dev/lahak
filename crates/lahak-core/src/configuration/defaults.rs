@@ -8,6 +8,7 @@ pub(crate) const DEFAULT_LANGUAGE: &str = "en-US";
 pub(crate) const DEFAULT_SUPPORTED_LANGUAGES: &[&str] = &["en-US", "he"];
 pub(crate) const DEFAULT_DIRECTION: &str = "ltr";
 pub(crate) const DEFAULT_SITE_NAME: &str = "Lahak";
+pub(crate) const DEFAULT_APPEND_SLASH: bool = true;
 
 // Database settings
 pub(crate) const DEFAULT_DB_USER: &str = "postgres";

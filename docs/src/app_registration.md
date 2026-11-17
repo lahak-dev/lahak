@@ -40,6 +40,54 @@ An empty URL root merges the app's routes at the top level. Otherwise the host
 nests the router below the specified root. For example, the route `"/"` above
 is served at `/blog/`.
 
+### Trailing slashes
+
+Routes may be declared with or without a trailing slash. Hosts install Lahak's
+trailing-slash middleware so that requests using the other form are redirected
+to the registered path. For example, if an app declares `/posts`, then `/posts/`
+redirects to `/posts`; if it declares `/posts/`, then `/posts` redirects to
+`/posts/`. Exact matches are served directly, query strings are preserved, and
+paths that match no route still return `404`.
+
+The behavior is controlled by `application.append_slash`, which defaults to
+`true`:
+
+```toml
+[application]
+append_slash = false
+```
+
+or with an environment variable:
+
+```shell
+LAHAK_APPLICATION__APPEND_SLASH=false
+```
+
+Disabling it restores exact path matching. Static file requests are not
+rewritten.
+
+Hosts install the middleware around the complete route tree before merging the
+static-file fallback:
+
+```rust,ignore
+use axum::middleware;
+use lahak_core::http::trailing_slash::{self, TrailingSlash};
+
+let slash_middleware = TrailingSlash::from_routes(
+    routes.clone(),
+    app_state.clone(),
+    settings.application.append_slash,
+);
+
+let app = Router::new()
+    .merge(routes)
+    .with_state(app_state)
+    .layer(middleware::from_fn_with_state(
+        slash_middleware,
+        trailing_slash::redirect,
+    ));
+```
+
 ## Register apps with the host
 
 The host calls each app's `register` function and passes the resulting values

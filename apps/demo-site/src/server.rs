@@ -20,6 +20,7 @@ use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler
 use lahak_core::configuration::Settings;
 use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::middleware::add_owasp_headers;
+use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
 
@@ -71,11 +72,21 @@ pub async fn get_listener_and_application(
     #[cfg(feature = "admin")]
     let routes = routes.merge(get_admin_routes(settings, &registrations));
 
+    let slash_middleware = TrailingSlash::from_routes(
+        routes.clone(),
+        app_state.clone(),
+        settings.application.append_slash,
+    );
+
     let mut app = Router::new()
         .merge(routes)
         .merge(lahak_core::static_assets::get_static_routes(&registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
+        .layer(middleware::from_fn_with_state(
+            slash_middleware,
+            trailing_slash::redirect,
+        ))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(trace::DefaultMakeSpan::new().level(Level::INFO))

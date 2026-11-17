@@ -29,6 +29,9 @@ pub struct ApplicationSettings {
     pub debug: bool,
     pub production: bool,
     pub admin_url: String,
+    /// Redirect requests to the same path with the trailing slash toggled when
+    /// the alternate route exists.
+    pub append_slash: bool,
 }
 
 impl Default for ApplicationSettings {
@@ -41,6 +44,7 @@ impl Default for ApplicationSettings {
             debug: defaults::DEFAULT_DEBUG,
             production: defaults::DEFAULT_PRODUCTION,
             admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
+            append_slash: defaults::DEFAULT_APPEND_SLASH,
         }
     }
 }
@@ -92,7 +96,12 @@ impl Default for DatabaseSettings {
 
 #[cfg(test)]
 mod tests {
-    use super::{Settings, StaticFilesSettings};
+    use super::{ApplicationSettings, Settings, StaticFilesSettings};
+
+    #[test]
+    fn append_slash_is_enabled_by_default() {
+        assert!(ApplicationSettings::default().append_slash);
+    }
 
     #[test]
     fn static_files_output_directory_is_optional_by_default() {

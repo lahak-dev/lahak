@@ -9,3 +9,4 @@ mod meta_extractor;
 mod migrations;
 mod owasp_headers;
 mod static_file;
+mod trailing_slash;
