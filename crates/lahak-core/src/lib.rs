@@ -12,6 +12,5 @@ pub mod migrations;
 pub mod state;
 pub mod static_assets;
 pub mod telemetry;
-pub mod widgets;
 
 pub use i18n::LOCALES;

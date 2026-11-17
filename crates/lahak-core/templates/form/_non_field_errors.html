@@ -1,0 +1,5 @@
+<div class="alert alert-error" role="alert">
+    {%- for error in errors %}
+    <p>{{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}</p>
+    {%- endfor %}
+</div>

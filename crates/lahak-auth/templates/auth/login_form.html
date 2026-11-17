@@ -1,9 +1,10 @@
 {% import "csrf.html" as csrf %}
-<form method="post" action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
+<form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %} action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
   <h1>{{ "login" | i18n::t }}</h1>
   {{ csrf::render(form.authentication_token) }}
-  {% for widget in form.get_widgets() -%}
-  {{widget.render(&meta)|safe}}
+  {{ form.render_non_field_errors(&meta)|safe }}
+  {% for field in form.fields() -%}
+  {{ field.render(&meta)|safe }}
   {%- endfor %}
   <button type="submit">{{ "login" | i18n::t }}</button>
 </form>

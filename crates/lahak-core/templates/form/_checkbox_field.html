@@ -1,0 +1,10 @@
+<fieldset{% if field.has_errors() %} aria-invalid="true"{% endif %}>
+    <label>
+        {{ control | safe }}
+        {{ field.label | i18n::t }}
+    </label>
+    {%- if let Some(help_text) = field.help_text() %}
+    <small class="help-text">{{ help_text | i18n::t }}</small>
+    {%- endif %}
+    {%- include "form/_errors.html" %}
+</fieldset>

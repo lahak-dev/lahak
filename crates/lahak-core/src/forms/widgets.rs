@@ -1,0 +1,864 @@
+use std::any::Any;
+use std::fmt::Debug;
+use std::sync::Arc;
+
+use askama::Template;
+use serde::{Deserialize, Deserializer};
+use validator::ValidationError;
+
+use crate::extractors::TemplateMeta;
+use crate::i18n;
+
+/// Choices for a multiple-choice field, populated by the application (usually
+/// from the database), never by submitted form data.
+///
+/// Deserialization always yields an empty list, so the field does not need
+/// `#[serde(skip)]`. The `LahakForm` derive also excludes it from rendering
+/// when it is named by `#[widget(options = "...")]`.
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
+pub struct Choices(pub Vec<(String, String)>);
+
+impl Choices {
+    pub fn new(choices: impl Into<Vec<(String, String)>>) -> Self {
+        Self(choices.into())
+    }
+}
+
+impl From<Vec<(String, String)>> for Choices {
+    fn from(choices: Vec<(String, String)>) -> Self {
+        Self(choices)
+    }
+}
+
+impl<'de> Deserialize<'de> for Choices {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        // Consume and discard whatever the client sent for this key.
+        serde::de::IgnoredAny::deserialize(deserializer)?;
+        Ok(Self::default())
+    }
+}
+
+/// A type usable as the source named by `#[widget(options = "...")]`.
+pub trait ChoicesSource {
+    fn choices(&self) -> Vec<(String, String)>;
+}
+
+impl ChoicesSource for Vec<(String, String)> {
+    fn choices(&self) -> Vec<(String, String)> {
+        self.clone()
+    }
+}
+
+impl ChoicesSource for Choices {
+    fn choices(&self) -> Vec<(String, String)> {
+        self.0.clone()
+    }
+}
+
+/// HTML attributes rendered by a widget.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Attrs {
+    pairs: Vec<(String, String)>,
+}
+
+impl Attrs {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set an attribute, replacing an existing value with the same name.
+    pub fn set(&mut self, name: impl Into<String>, value: impl Into<String>) {
+        let name = name.into();
+        let value = value.into();
+        if let Some((_, existing)) = self.pairs.iter_mut().find(|(key, _)| *key == name) {
+            *existing = value;
+        } else {
+            self.pairs.push((name, value));
+        }
+    }
+
+    pub fn pairs(&self) -> &[(String, String)] {
+        &self.pairs
+    }
+
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.pairs
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
+    pub fn extend<I, K, V>(&mut self, attrs: I)
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        for (name, value) in attrs {
+            self.set(name, value);
+        }
+    }
+}
+
+/// CSS and JavaScript assets declared by a widget.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Media {
+    pub css: Vec<String>,
+    pub js: Vec<String>,
+}
+
+impl Media {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_css(mut self, path: impl Into<String>) -> Self {
+        self.css.push(path.into());
+        self
+    }
+
+    pub fn with_js(mut self, path: impl Into<String>) -> Self {
+        self.js.push(path.into());
+        self
+    }
+
+    pub fn merge(mut self, other: Media) -> Self {
+        self.css.extend(other.css);
+        self.js.extend(other.js);
+        self
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.css.is_empty() && self.js.is_empty()
+    }
+}
+
+/// The widget instance attached to one form field.
+///
+/// A widget is presentation configuration. Values, errors, generated IDs, and
+/// choices are supplied at render time through [`BoundField`].
+pub trait Widget: Debug + Send + Sync + 'static {
+    /// Stable widget name, useful for diagnostics and tests.
+    fn name(&self) -> &'static str;
+
+    /// Render only the HTML control (input, select, textarea, ...).
+    fn render_control(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String;
+
+    /// Render the complete field, including its label, help text, and errors.
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_field_layout(field, control, meta)
+    }
+
+    fn media(&self) -> Media {
+        Media::default()
+    }
+
+    fn needs_multipart(&self) -> bool {
+        false
+    }
+
+    fn use_required_attribute(&self) -> bool {
+        true
+    }
+}
+
+/// One field bound to the form data and validation errors for a request.
+///
+/// This is the render context passed to [`Widget::render_control`]. It mirrors
+/// Django's `BoundField`: the widget describes presentation, while this type
+/// carries the current value, selected choices, and errors.
+#[derive(Clone, Debug)]
+pub struct BoundField<'a> {
+    pub widget: Arc<dyn Widget>,
+    pub id: String,
+    pub name: String,
+    pub label: String,
+    pub help_text: Option<String>,
+    pub value: String,
+    pub checked: bool,
+    pub required: bool,
+    pub disabled: bool,
+    pub readonly: bool,
+    pub options: Vec<(String, String)>,
+    pub selected_values: Vec<String>,
+    pub errors: Option<&'a [ValidationError]>,
+}
+
+impl<'a> BoundField<'a> {
+    pub fn has_errors(&self) -> bool {
+        self.errors.is_some_and(|errors| !errors.is_empty())
+    }
+
+    pub fn get_errors(&self) -> Option<&'a [ValidationError]> {
+        self.errors.filter(|errors| !errors.is_empty())
+    }
+
+    pub fn help_text(&self) -> Option<&str> {
+        self.help_text.as_deref()
+    }
+
+    pub fn render(&self, meta: &TemplateMeta) -> String {
+        self.widget.render(self, meta)
+    }
+
+    pub fn render_control(&self, meta: &TemplateMeta) -> String {
+        self.widget.render_control(self, meta)
+    }
+
+    pub fn media(&self) -> Media {
+        self.widget.media()
+    }
+
+    /// Returns one translated message per validation error.
+    pub fn error_messages(&self, meta: &TemplateMeta) -> Vec<String> {
+        self.get_errors()
+            .map(|errors| {
+                errors
+                    .iter()
+                    .map(|error| {
+                        meta.fluent_with_args(&error.code, meta.to_fluent_args(&error.params))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn is_selected(&self, value: &str) -> bool {
+        self.selected_values
+            .iter()
+            .any(|selected| selected == value)
+            || self.value == value
+    }
+
+    pub fn is_multipart(&self) -> bool {
+        self.widget.needs_multipart()
+    }
+
+    pub fn use_required_attribute(&self) -> bool {
+        self.required && self.widget.use_required_attribute()
+    }
+}
+
+macro_rules! impl_widget_attrs {
+    ($name:ident) => {
+        impl $name {
+            pub fn new() -> Self {
+                Self::default()
+            }
+
+            pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+                self.attrs.set(name, value);
+                self
+            }
+
+            pub fn attrs<I, K, V>(mut self, attrs: I) -> Self
+            where
+                I: IntoIterator<Item = (K, V)>,
+                K: Into<String>,
+                V: Into<String>,
+            {
+                self.attrs.extend(attrs);
+                self
+            }
+        }
+    };
+}
+
+macro_rules! input_widget {
+    ($name:ident, $input_type:literal) => {
+        #[derive(Clone, Debug, Default)]
+        pub struct $name {
+            attrs: Attrs,
+        }
+
+        impl_widget_attrs!($name);
+
+        impl Widget for $name {
+            fn name(&self) -> &'static str {
+                stringify!($name)
+            }
+
+            fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+                InputTemplate {
+                    field,
+                    input_type: $input_type,
+                    attrs: &self.attrs,
+                }
+                .render()
+                .expect("input widget template")
+            }
+        }
+    };
+}
+
+input_widget!(TextInput, "text");
+input_widget!(PasswordInput, "password");
+input_widget!(EmailInput, "email");
+input_widget!(URLInput, "url");
+input_widget!(NumberInput, "number");
+input_widget!(SearchInput, "search");
+input_widget!(TelInput, "tel");
+input_widget!(ColorInput, "color");
+input_widget!(RangeInput, "range");
+input_widget!(DateInput, "date");
+input_widget!(DateTimeInput, "datetime-local");
+input_widget!(TimeInput, "time");
+
+#[derive(Clone, Debug, Default)]
+pub struct HiddenInput {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(HiddenInput);
+
+impl Widget for HiddenInput {
+    fn name(&self) -> &'static str {
+        "HiddenInput"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        HiddenTemplate {
+            field,
+            attrs: &self.attrs,
+        }
+        .render()
+        .expect("hidden widget template")
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        self.render_control(field, meta)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct FileInput {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(FileInput);
+
+impl Widget for FileInput {
+    fn name(&self) -> &'static str {
+        "FileInput"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        FileInputTemplate {
+            field,
+            attrs: &self.attrs,
+        }
+        .render()
+        .expect("file input widget template")
+    }
+
+    fn needs_multipart(&self) -> bool {
+        true
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CheckboxInput {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(CheckboxInput);
+
+impl Widget for CheckboxInput {
+    fn name(&self) -> &'static str {
+        "CheckboxInput"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        CheckboxTemplate {
+            field,
+            attrs: &self.attrs,
+        }
+        .render()
+        .expect("checkbox widget template")
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_checkbox_layout(field, control, meta)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Textarea {
+    attrs: Attrs,
+    rows: Option<u32>,
+    cols: Option<u32>,
+}
+
+impl_widget_attrs!(Textarea);
+
+impl Textarea {
+    pub fn rows(mut self, rows: u32) -> Self {
+        self.rows = Some(rows);
+        self
+    }
+
+    pub fn cols(mut self, cols: u32) -> Self {
+        self.cols = Some(cols);
+        self
+    }
+}
+
+impl Widget for Textarea {
+    fn name(&self) -> &'static str {
+        "Textarea"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        TextareaTemplate {
+            field,
+            attrs: &self.attrs,
+            rows: self.rows,
+            cols: self.cols,
+        }
+        .render()
+        .expect("textarea widget template")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Select {
+    attrs: Attrs,
+    empty_label: Option<String>,
+}
+
+impl_widget_attrs!(Select);
+
+impl Select {
+    /// Add a leading empty option, typically used with an optional choice.
+    pub fn empty_label(mut self, label: impl Into<String>) -> Self {
+        self.empty_label = Some(label.into());
+        self
+    }
+}
+
+impl Widget for Select {
+    fn name(&self) -> &'static str {
+        "Select"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        SelectTemplate {
+            field,
+            attrs: &self.attrs,
+            multiple: false,
+            empty_label: self.empty_label.as_deref(),
+        }
+        .render()
+        .expect("select widget template")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SelectMultiple {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(SelectMultiple);
+
+impl Widget for SelectMultiple {
+    fn name(&self) -> &'static str {
+        "SelectMultiple"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        SelectTemplate {
+            field,
+            attrs: &self.attrs,
+            multiple: true,
+            empty_label: None,
+        }
+        .render()
+        .expect("select multiple widget template")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct RadioSelect {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(RadioSelect);
+
+impl Widget for RadioSelect {
+    fn name(&self) -> &'static str {
+        "RadioSelect"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        RadioTemplate {
+            field,
+            attrs: &self.attrs,
+        }
+        .render()
+        .expect("radio widget template")
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_group_layout(field, control, meta)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CheckboxSelectMultiple {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(CheckboxSelectMultiple);
+
+impl Widget for CheckboxSelectMultiple {
+    fn name(&self) -> &'static str {
+        "CheckboxSelectMultiple"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+        CheckboxMultipleTemplate {
+            field,
+            attrs: &self.attrs,
+        }
+        .render()
+        .expect("checkbox multiple widget template")
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_group_layout(field, control, meta)
+    }
+}
+
+fn render_field_layout(field: &BoundField<'_>, control: String, meta: &TemplateMeta) -> String {
+    render_with_meta(
+        &FieldTemplate {
+            field,
+            control,
+            meta,
+        },
+        meta,
+    )
+}
+
+fn render_checkbox_layout(field: &BoundField<'_>, control: String, meta: &TemplateMeta) -> String {
+    render_with_meta(
+        &CheckboxFieldTemplate {
+            field,
+            control,
+            meta,
+        },
+        meta,
+    )
+}
+
+fn render_group_layout(field: &BoundField<'_>, control: String, meta: &TemplateMeta) -> String {
+    render_with_meta(
+        &GroupFieldTemplate {
+            field,
+            control,
+            meta,
+        },
+        meta,
+    )
+}
+
+fn render_with_meta<T: Template>(template: &T, meta: &TemplateMeta) -> String {
+    let values = [("meta", meta as &dyn Any)];
+    template
+        .render_with_values(&values)
+        .expect("widget template render")
+}
+
+/// Render a standalone non-field error block.
+pub fn render_non_field_errors(errors: &[ValidationError], meta: &TemplateMeta) -> String {
+    if errors.is_empty() {
+        return String::new();
+    }
+
+    render_with_meta(&NonFieldErrorsTemplate { errors, meta }, meta)
+}
+
+#[derive(Template)]
+#[template(path = "form/_input.html")]
+struct InputTemplate<'a> {
+    field: &'a BoundField<'a>,
+    input_type: &'static str,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_textarea.html")]
+struct TextareaTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+    rows: Option<u32>,
+    cols: Option<u32>,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox.html")]
+struct CheckboxTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_select.html")]
+struct SelectTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+    multiple: bool,
+    empty_label: Option<&'a str>,
+}
+
+#[derive(Template)]
+#[template(path = "form/_radio.html")]
+struct RadioTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox_multiple.html")]
+struct CheckboxMultipleTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_hidden.html")]
+struct HiddenTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_file_input.html")]
+struct FileInputTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_field.html")]
+struct FieldTemplate<'a> {
+    field: &'a BoundField<'a>,
+    control: String,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_checkbox_field.html")]
+struct CheckboxFieldTemplate<'a> {
+    field: &'a BoundField<'a>,
+    control: String,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_group_field.html")]
+struct GroupFieldTemplate<'a> {
+    field: &'a BoundField<'a>,
+    control: String,
+    meta: &'a TemplateMeta,
+}
+
+#[derive(Template)]
+#[template(path = "form/_non_field_errors.html")]
+struct NonFieldErrorsTemplate<'a> {
+    errors: &'a [ValidationError],
+    meta: &'a TemplateMeta,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::extractors::test_meta;
+
+    fn field<'a>(widget: impl Widget) -> BoundField<'a> {
+        BoundField {
+            widget: Arc::new(widget) as Arc<dyn Widget>,
+            id: "id_name".to_owned(),
+            name: "name".to_owned(),
+            label: "name".to_owned(),
+            help_text: None,
+            value: "alice".to_owned(),
+            checked: false,
+            required: true,
+            disabled: false,
+            readonly: false,
+            options: Vec::new(),
+            selected_values: Vec::new(),
+            errors: None,
+        }
+    }
+
+    #[test]
+    fn text_input_renders_value_attributes_and_wrapper() {
+        let field = field(TextInput::new().attr("autocomplete", "username"));
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("id=\"id_name\""));
+        assert!(html.contains("name=\"name\""));
+        assert!(html.contains("value=\"alice\""));
+        assert!(html.contains("type=\"text\""));
+        assert!(html.contains("autocomplete=\"username\""));
+        assert!(html.contains("<label for=\"id_name\">name</label>"));
+        assert!(html.contains("required"));
+    }
+
+    #[test]
+    fn checkbox_renders_checked_state_with_wrapping_label() {
+        let mut field = field(CheckboxInput::new());
+        field.value = "true".to_owned();
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("type=\"checkbox\""));
+        assert!(html.contains("checked"));
+        assert!(html.contains("<label>"));
+    }
+
+    #[test]
+    fn checkbox_multiple_renders_options_and_selected_values() {
+        let mut field = field(CheckboxSelectMultiple::new());
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+        field.selected_values = vec!["two".to_owned()];
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<legend>name</legend>"));
+        assert!(html.contains("value=\"one\""));
+        assert!(html.contains("value=\"two\""));
+        assert!(html.contains("checked"));
+    }
+
+    #[test]
+    fn select_multiple_marks_selected_values() {
+        let mut field = field(SelectMultiple::new());
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+        field.selected_values = vec!["two".to_owned()];
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<select"));
+        assert!(html.contains("multiple"));
+        assert!(html.contains("value=\"two\" selected"));
+    }
+
+    #[test]
+    fn field_errors_are_translated_by_the_default_wrapper() {
+        let errors = vec![ValidationError::new("validate-email")];
+        let mut field = field(TextInput::new());
+        field.errors = Some(&errors);
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("aria-invalid=\"true\""));
+        assert!(html.contains("Enter a valid email address"));
+    }
+
+    #[test]
+    fn non_field_errors_render_an_alert() {
+        let errors = vec![ValidationError::new("validate-email")];
+        let html = render_non_field_errors(&errors, &test_meta());
+
+        assert!(html.contains("role=\"alert\""));
+        assert!(html.contains("Enter a valid email address"));
+    }
+
+    #[derive(Debug)]
+    struct CustomWidget;
+
+    impl Widget for CustomWidget {
+        fn name(&self) -> &'static str {
+            "CustomWidget"
+        }
+
+        fn render_control(&self, field: &BoundField<'_>, _meta: &TemplateMeta) -> String {
+            format!("<div class=\"custom\">{}</div>", field.value)
+        }
+    }
+
+    #[test]
+    fn custom_widgets_use_the_default_field_layout() {
+        let field = field(CustomWidget);
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<div class=\"custom\">alice</div>"));
+        assert!(html.contains("<fieldset>"));
+        assert!(html.contains("<label for=\"id_name\">name</label>"));
+    }
+
+    #[test]
+    fn select_marks_the_scalar_value_as_selected() {
+        let mut field = field(Select::new());
+        field.value = "two".to_owned();
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<select"));
+        assert!(html.contains("value=\"two\" selected"));
+    }
+
+    #[test]
+    fn radio_select_marks_the_selected_option() {
+        let mut field = field(RadioSelect::new());
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+        field.selected_values = vec!["two".to_owned()];
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("type=\"radio\""));
+        assert!(html.contains("value=\"two\" checked"));
+    }
+
+    #[test]
+    fn hidden_input_has_no_field_wrapper() {
+        let field = field(HiddenInput::new());
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("type=\"hidden\""));
+        assert!(!html.contains("<fieldset"));
+    }
+
+    #[test]
+    fn file_input_requires_multipart() {
+        let field = field(FileInput::new());
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("type=\"file\""));
+        assert!(field.is_multipart());
+    }
+
+    #[test]
+    fn help_text_is_rendered() {
+        let mut field = field(TextInput::new());
+        field.help_text = Some("name-help".to_owned());
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("class=\"help-text\">name-help</small>"));
+    }
+}

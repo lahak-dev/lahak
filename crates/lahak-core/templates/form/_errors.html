@@ -1,0 +1,7 @@
+{% if let Some(errors) = field.get_errors() %}
+<small class="field-errors">
+    {%- for error in errors %}
+    <p>{{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}</p>
+    {%- endfor %}
+</small>
+{% endif %}

@@ -1,0 +1,11 @@
+<textarea
+    id="{{ field.id }}"
+    name="{{ field.name }}"
+    {%- if let Some(rows) = rows %} rows="{{ rows }}"{%- endif %}
+    {%- if let Some(cols) = cols %} cols="{{ cols }}"{%- endif %}
+    {%- if field.use_required_attribute() %} required{%- endif %}
+    {%- if field.disabled %} disabled{%- endif %}
+    {%- if field.readonly %} readonly{%- endif %}
+    {%- if field.has_errors() %} aria-invalid="true"{%- endif %}
+    {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+>{{ field.value }}</textarea>

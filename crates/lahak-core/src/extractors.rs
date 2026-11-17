@@ -172,61 +172,21 @@ fn language_direction(language: &str, default_language: &str, default_direction:
 }
 
 #[cfg(test)]
-mod language_tests {
-    use super::{language_direction, language_from_request};
-    use axum::http::{header, HeaderMap, HeaderValue};
-    use unic_langid::LanguageIdentifier;
+pub(crate) fn test_meta() -> TemplateMeta {
+    use std::sync::Arc;
 
-    fn supported() -> Vec<(String, LanguageIdentifier)> {
-        ["en-US", "he", "fr"]
-            .into_iter()
-            .map(|language| {
-                (
-                    language.to_owned(),
-                    language.parse::<LanguageIdentifier>().unwrap(),
-                )
-            })
-            .collect()
-    }
+    use tower_sessions::{MemoryStore, Session};
 
-    #[test]
-    fn cookie_takes_precedence_over_accept_language() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::COOKIE,
-            HeaderValue::from_static("lahak_language=he"),
-        );
-        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("fr;q=1"));
-
-        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
-    }
-
-    #[test]
-    fn accept_language_uses_quality_and_regional_fallback() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::ACCEPT_LANGUAGE,
-            HeaderValue::from_static("de, he-IL;q=0.8, en;q=0.5"),
-        );
-
-        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
-    }
-
-    #[test]
-    fn unsupported_values_fall_back_to_configured_language() {
-        let mut headers = HeaderMap::new();
-        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("de"));
-
-        assert_eq!(
-            language_from_request(&headers, "en-US", &supported()),
-            "en-US"
-        );
-    }
-
-    #[test]
-    fn direction_follows_selected_language() {
-        assert_eq!(language_direction("he", "en-US", "ltr"), "rtl");
-        assert_eq!(language_direction("en-US", "en-US", "ltr"), "ltr");
+    TemplateMeta {
+        language: "en-US".to_owned(),
+        direction: "ltr".to_owned(),
+        site_name: "Test".to_owned(),
+        debug: false,
+        parsed_lang: "en-US".parse(),
+        translation_context: None,
+        user: None,
+        session: Session::new(None, Arc::new(MemoryStore::default()), None),
+        messages: None,
     }
 }
 
@@ -432,5 +392,64 @@ where
             session,
             messages,
         })
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::{language_direction, language_from_request};
+    use axum::http::{header, HeaderMap, HeaderValue};
+    use unic_langid::LanguageIdentifier;
+
+    fn supported() -> Vec<(String, LanguageIdentifier)> {
+        ["en-US", "he", "fr"]
+            .into_iter()
+            .map(|language| {
+                (
+                    language.to_owned(),
+                    language.parse::<LanguageIdentifier>().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn cookie_takes_precedence_over_accept_language() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("lahak_language=he"),
+        );
+        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("fr;q=1"));
+
+        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
+    }
+
+    #[test]
+    fn accept_language_uses_quality_and_regional_fallback() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ACCEPT_LANGUAGE,
+            HeaderValue::from_static("de, he-IL;q=0.8, en;q=0.5"),
+        );
+
+        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
+    }
+
+    #[test]
+    fn unsupported_values_fall_back_to_configured_language() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("de"));
+
+        assert_eq!(
+            language_from_request(&headers, "en-US", &supported()),
+            "en-US"
+        );
+    }
+
+    #[test]
+    fn direction_follows_selected_language() {
+        assert_eq!(language_direction("he", "en-US", "ltr"), "rtl");
+        assert_eq!(language_direction("en-US", "en-US", "ltr"), "ltr");
     }
 }

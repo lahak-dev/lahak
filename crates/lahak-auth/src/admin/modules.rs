@@ -20,12 +20,12 @@ use lahak_admin::admin::extractors::AdminChangeAccess;
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::{AdminMeta, AdminModule};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
+use lahak_core::forms::Choices;
 use lahak_core::forms::{CsrfProtected, LahakForm};
 use lahak_core::i18n;
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
-use lahak_core::widgets::WidgetChoices;
 use tower_sessions::Session;
 
 use crate::admin::models::{GroupInAdminList, UserInAdminList};
@@ -79,7 +79,7 @@ impl AdminCrudModule for UserAdmin {
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
         let form = AdminUserFormNew {
-            group_options: WidgetChoices::new(group_options(state).await?),
+            group_options: Choices::new(group_options(state).await?),
             ..AdminUserFormNew::default()
         };
         Ok(Some(form))
@@ -103,7 +103,7 @@ impl AdminCrudModule for UserAdmin {
             is_active: user.is_active,
             ..AdminUserFormEdit::default()
         };
-        form.group_options = WidgetChoices::new(group_options(state).await?);
+        form.group_options = Choices::new(group_options(state).await?);
         form.groups = sqlx::query_scalar(
             "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
         )
@@ -351,7 +351,7 @@ impl AdminForm for AdminUserFormNew {
     }
 
     async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
-        self.group_options = WidgetChoices::new(group_options(state).await?);
+        self.group_options = Choices::new(group_options(state).await?);
         Ok(())
     }
 }
@@ -377,7 +377,7 @@ impl AdminForm for AdminUserFormEdit {
     }
 
     async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
-        self.group_options = WidgetChoices::new(group_options(state).await?);
+        self.group_options = Choices::new(group_options(state).await?);
         Ok(())
     }
 }

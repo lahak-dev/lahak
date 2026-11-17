@@ -7,9 +7,8 @@ use serde_json::Value;
 use lahak_core::{
     admin::AdminMeta,
     extractors::TemplateMeta,
-    forms::{CsrfProtected, LahakForm},
+    forms::{BoundField, CsrfProtected, LahakForm},
     state::AppState,
-    widgets::Widget,
 };
 
 use super::errors::AdminError;
@@ -70,7 +69,7 @@ pub struct NoAdminForm {
 }
 
 impl LahakForm for NoAdminForm {
-    fn get_widgets(&self) -> Vec<Widget<'_>> {
+    fn fields(&self) -> Vec<BoundField<'_>> {
         vec![]
     }
 
@@ -82,7 +81,7 @@ impl LahakForm for NoAdminForm {
         Err("NoAdminForm has no fields".into())
     }
 
-    fn get_errors(&self) -> Option<&lahak_core::forms::FormErrors> {
+    fn errors(&self) -> Option<&lahak_core::forms::FormErrors> {
         None
     }
 }

@@ -1,0 +1,17 @@
+<div class="grid radio-grid">
+    {%- for (value, label) in field.options %}
+    <label>
+        <input
+            type="radio"
+            name="{{ field.name }}"
+            value="{{ value }}"
+            {%- if field.is_selected(value) %} checked{%- endif %}
+            {%- if field.use_required_attribute() %} required{%- endif %}
+            {%- if field.disabled %} disabled{%- endif %}
+            {%- if field.readonly %} readonly{%- endif %}
+            {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+        >
+        {{ label }}
+    </label>
+    {%- endfor %}
+</div>

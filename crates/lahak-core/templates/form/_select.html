@@ -1,0 +1,17 @@
+<select
+    id="{{ field.id }}"
+    name="{{ field.name }}"
+    {%- if multiple %} multiple{%- endif %}
+    {%- if field.use_required_attribute() %} required{%- endif %}
+    {%- if field.disabled %} disabled{%- endif %}
+    {%- if field.readonly %} readonly{%- endif %}
+    {%- if field.has_errors() %} aria-invalid="true"{%- endif %}
+    {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+>
+    {%- if let Some(empty_label) = empty_label %}
+    <option value="">{{ empty_label | i18n::t }}</option>
+    {%- endif %}
+    {%- for (value, label) in field.options %}
+    <option value="{{ value }}"{% if field.is_selected(value) %} selected{% endif %}>{{ label }}</option>
+    {%- endfor %}
+</select>

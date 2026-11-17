@@ -227,11 +227,14 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     mut form: F,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
+
+    // Populate dynamic choices and other application data before validation,
+    // mirroring Django's Form.__init__ + ChoiceField.clean ordering.
+    if let Err(e) = form.prepare(state).await {
+        return e.into_response();
+    }
+
     if !form.is_valid() {
-        let mut form = form;
-        if let Err(e) = form.prepare(state).await {
-            return e.into_response();
-        }
         let authentication_token = form.authentication_token().to_owned();
         return render_form::<M, F>(
             state,

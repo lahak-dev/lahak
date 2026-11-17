@@ -1,27 +1,14 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use darling::FromField;
 use heck::ToKebabCase;
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput, Field, Fields};
+use syn::{
+    parse_macro_input, parse_quote, DeriveInput, Expr, Field, Fields, GenericArgument,
+    PathArguments, Type,
+};
 
-use crate::form_attrs::form_fields;
-
-#[derive(Debug, FromField)]
-#[darling(attributes(widget))]
-struct WidgetAttr {
-    input_type: Option<String>,
-    label: Option<String>,
-    skip: Option<bool>,
-    required: Option<bool>,
-    /// Name of the field holding the `(value, label)` choices for a
-    /// multiple-choice widget.
-    options: Option<String>,
-    /// Name of the field holding the selected values. Defaults to the field
-    /// the attribute is declared on.
-    selected: Option<String>,
-}
+use crate::form_attrs::{form_fields, widget_attrs, WidgetAttrs};
 
 pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -82,40 +69,43 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     }
 
     // Parse each field's attributes once so the choices sources can be
-    // discovered before deciding which fields become widgets.
-    let fields_and_attrs: Vec<(&Field, WidgetAttr)> = fields
+    // discovered before deciding which fields become bound fields.
+    let fields_and_attrs: Vec<(&Field, WidgetAttrs)> = match fields
         .named
         .iter()
-        .map(|f| {
-            (
-                f,
-                WidgetAttr::from_field(f).unwrap_or(WidgetAttr {
-                    input_type: None,
-                    label: None,
-                    skip: Some(false),
-                    required: None,
-                    options: None,
-                    selected: None,
-                }),
-            )
-        })
-        .collect();
+        .map(|field| widget_attrs(field).map(|attrs| (field, attrs)))
+        .collect::<syn::Result<Vec<_>>>()
+    {
+        Ok(fields) => fields,
+        Err(error) => return error.to_compile_error().into(),
+    };
 
     // A field named by `options` only supplies choices; it is never rendered
-    // as a widget itself.
+    // as a field itself.
     let option_sources: HashSet<String> = fields_and_attrs
         .iter()
         .filter_map(|(_, attrs)| attrs.options.as_deref())
         .map(|name| parse_field_name(name).to_string())
         .collect();
 
-    let fields_and_attrs_without_skipped: Vec<(&Field, WidgetAttr)> = fields_and_attrs
+    let field_types: HashMap<String, Type> = fields
+        .named
+        .iter()
+        .filter_map(|field| {
+            field
+                .ident
+                .as_ref()
+                .map(|ident| (ident.to_string(), field.ty.clone()))
+        })
+        .collect();
+
+    let fields_and_attrs_without_skipped: Vec<(&Field, WidgetAttrs)> = fields_and_attrs
         .into_iter()
-        .filter(|(f, attrs)| {
-            let ident = f.ident.as_ref().expect("named field");
+        .filter(|(field, attrs)| {
+            let ident = field.ident.as_ref().expect("named field");
 
             // Reserved fields are internal to form handling and are never
-            // rendered as widgets.
+            // rendered as bound fields.
             if ident == &errors_field || ident == &csrf_field {
                 return false;
             }
@@ -124,23 +114,24 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 return false;
             }
 
-            !attrs.skip.unwrap_or(false)
+            !attrs.skip
         })
         .collect();
 
-    let widgets = map_fields_to_widgets(&fields_and_attrs_without_skipped, &errors_field);
+    let (bound_fields, choice_validations) = match build_bound_fields(
+        &fields_and_attrs_without_skipped,
+        &errors_field,
+        &field_types,
+    ) {
+        Ok(result) => result,
+        Err(error) => return error.to_compile_error().into(),
+    };
 
     let expanded = quote! {
         impl lahak_core::forms::LahakForm for #struct_name {
-            fn get_widgets(&self) -> Vec<lahak_core::widgets::Widget<'_>> {
+            fn fields(&self) -> Vec<lahak_core::forms::BoundField<'_>> {
                 vec![
-                    lahak_core::widgets::Widget {
-                        input_type: lahak_core::widgets::InputType::Global,
-                        name: "__global__".to_string(),
-                        errors: self.#errors_field.as_ref().and_then(|e| e.get("__global__")),
-                        ..lahak_core::widgets::Widget::default()
-                    },
-                    #(#widgets)*
+                    #(#bound_fields),*
                 ]
             }
 
@@ -162,83 +153,312 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 Ok(())
             }
 
-            fn get_errors(&self) -> Option<&lahak_core::forms::FormErrors> {
+            fn errors(&self) -> Option<&lahak_core::forms::FormErrors> {
                 self.#errors_field.as_ref()
             }
 
+            fn validate_choices(&self) -> Vec<(&'static str, validator::ValidationError)> {
+                let mut errors = Vec::new();
+                #(#choice_validations)*
+                errors
+            }
         }
     };
 
     TokenStream::from(expanded)
 }
 
-/// Helper function to map struct fields to widgets, should get fields and their attr without skipped
-fn map_fields_to_widgets(
-    fields_and_attrs: &[(&Field, WidgetAttr)],
+/// Build one `BoundField` expression per rendered field plus choice validation
+/// blocks for fields that declare an `options` source.
+fn build_bound_fields(
+    fields_and_attrs: &[(&Field, WidgetAttrs)],
     errors_field: &syn::Ident,
-) -> Vec<proc_macro2::TokenStream> {
-    fields_and_attrs
-        .iter()
-        .map(|(f, attrs)| {
-            let ident = f.ident.as_ref().unwrap();
-            let field_name = ident.to_string();
+    field_types: &HashMap<String, Type>,
+) -> syn::Result<(Vec<proc_macro2::TokenStream>, Vec<proc_macro2::TokenStream>)> {
+    let mut bound_fields = Vec::new();
+    let mut choice_validations = Vec::new();
 
-            let label = attrs
-                .label
-                .clone()
-                .unwrap_or_else(|| field_name.to_kebab_case());
+    for (field, attrs) in fields_and_attrs {
+        let ident = field.ident.as_ref().expect("named field");
+        let field_name = ident.to_string();
 
-            // Determine input type based on field type if not explicitly set
-            let input_type = attrs.input_type.as_deref().unwrap_or_else(|| {
-                // Check if field type is bool
-                if let syn::Type::Path(type_path) = &f.ty {
-                    if let Some(segment) = type_path.path.segments.last() {
-                        if segment.ident == "bool" {
-                            return "checkbox";
+        let label = attrs
+            .label
+            .clone()
+            .unwrap_or_else(|| field_name.to_kebab_case());
+
+        let widget_expr = match attrs.widget.clone() {
+            Some(widget) => widget,
+            None => default_widget_expr(&field.ty, attrs.options.is_some())?,
+        };
+
+        let required = attrs.required.unwrap_or_else(|| !is_option_type(&field.ty));
+        let disabled = attrs.disabled.unwrap_or(false);
+        let readonly = attrs.readonly.unwrap_or(false);
+
+        let help_text = match &attrs.help_text {
+            Some(help_text) => quote! { Some(#help_text.to_owned()) },
+            None => quote! { None },
+        };
+
+        let (value, options, selected_values) = match &attrs.options {
+            Some(options_field) => {
+                let options_ident = parse_field_name(options_field);
+                let selected_name = attrs.selected.as_deref().unwrap_or(field_name.as_str());
+                let selected_ident = parse_field_name(selected_name);
+                let selected_ty = field_types.get(selected_name).unwrap_or(&field.ty);
+
+                let options = quote! {
+                    lahak_core::forms::ChoicesSource::choices(&self.#options_ident)
+                };
+
+                if is_vec_type(unwrap_option(selected_ty)) {
+                    let selected = if is_option_type(selected_ty) {
+                        quote! {
+                            self.#selected_ident
+                                .as_ref()
+                                .map(|values| values.iter().map(|value| value.to_string()).collect())
+                                .unwrap_or_default()
+                        }
+                    } else {
+                        quote! {
+                            self.#selected_ident
+                                .iter()
+                                .map(|value| value.to_string())
+                                .collect()
+                        }
+                    };
+
+                    (quote! { String::new() }, options, selected)
+                } else {
+                    let value = scalar_value_expr(selected_ident, selected_ty);
+                    (value, options, quote! { Vec::new() })
+                }
+            }
+            None => {
+                let value = scalar_value_expr(ident.clone(), &field.ty);
+                (value, quote! { Vec::new() }, quote! { Vec::new() })
+            }
+        };
+
+        if let Some(options_field) = &attrs.options {
+            choice_validations.push(choice_validation(
+                field,
+                ident,
+                attrs.selected.as_ref(),
+                options_field,
+                field_types,
+            )?);
+        }
+
+        bound_fields.push(quote! {
+            lahak_core::forms::BoundField {
+                widget: std::sync::Arc::new(#widget_expr),
+                id: format!("id_{}", #field_name),
+                name: #field_name.to_string(),
+                label: #label.to_string(),
+                help_text: #help_text,
+                value: #value,
+                checked: false,
+                required: #required,
+                disabled: #disabled,
+                readonly: #readonly,
+                options: #options,
+                selected_values: #selected_values,
+                errors: self.#errors_field
+                    .as_ref()
+                    .and_then(|errors| errors.get(#field_name))
+                    .map(Vec::as_slice),
+            }
+        });
+    }
+
+    Ok((bound_fields, choice_validations))
+}
+
+fn choice_validation(
+    field: &Field,
+    ident: &syn::Ident,
+    selected: Option<&String>,
+    options_field: &str,
+    field_types: &HashMap<String, Type>,
+) -> syn::Result<proc_macro2::TokenStream> {
+    let field_name = ident.to_string();
+    let options_ident = parse_field_name(options_field);
+    let selected_name = selected.map(String::as_str).unwrap_or(field_name.as_str());
+    let selected_ident = parse_field_name(selected_name);
+    let selected_ty = field_types.get(selected_name).unwrap_or(&field.ty);
+
+    let check_value = quote! {
+        if !value.is_empty()
+            && !choices.iter().any(|(choice, _)| choice == &value)
+        {
+            let mut error = validator::ValidationError::new("invalid-choice");
+            error.add_param(std::borrow::Cow::Borrowed("value"), &value);
+            errors.push((#field_name, error));
+        }
+    };
+
+    let body = if is_vec_type(unwrap_option(selected_ty)) {
+        if is_option_type(selected_ty) {
+            quote! {
+                {
+                    let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                    if let Some(values) = &self.#selected_ident {
+                        for selected_value in values {
+                            let value = selected_value.to_string();
+                            #check_value
                         }
                     }
                 }
-                "text"
-            });
-
-            let required = attrs.required.unwrap_or_default();
-
-            // Multiple-choice widgets take their choices from another field and
-            // their current selection from this field (unless overridden with
-            // `selected`). They have no scalar value.
-            let (value, choices) = match &attrs.options {
-                Some(options_field) => {
-                    let options_ident = parse_field_name(options_field);
-                    let selected_ident = match &attrs.selected {
-                        Some(selected_field) => parse_field_name(selected_field),
-                        None => ident.clone(),
-                    };
-                    (
-                        quote! { String::new() },
-                        quote! {
-                            options: lahak_core::widgets::WidgetOptionsSource::widget_options(&self.#options_ident),
-                            selected_values: self.#selected_ident.clone(),
-                        },
-                    )
-                }
-                None => (quote! { self.#ident.clone().to_string() }, quote! {}),
-            };
-
-            quote! {
-                lahak_core::widgets::Widget {
-                    id: format!("id_{}", #field_name),
-                    name: #field_name.to_string(),
-                    input_type: #input_type.into(),
-                    label: #label.into(),
-                    required: #required,
-                    #choices
-                    value: #value,
-                    errors: self.#errors_field.as_ref().and_then(|e| e.get(#field_name)),
-                    ..lahak_core::widgets::Widget::default()
-                },
             }
-        })
-        .collect()
+        } else {
+            quote! {
+                {
+                    let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                    for selected_value in &self.#selected_ident {
+                        let value = selected_value.to_string();
+                        #check_value
+                    }
+                }
+            }
+        }
+    } else if is_option_type(selected_ty) {
+        quote! {
+            {
+                let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                let value = self.#selected_ident
+                    .as_ref()
+                    .map(|value| value.to_string())
+                    .unwrap_or_default();
+                #check_value
+            }
+        }
+    } else {
+        quote! {
+            {
+                let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                let value = self.#selected_ident.to_string();
+                #check_value
+            }
+        }
+    };
+
+    Ok(body)
+}
+
+fn scalar_value_expr(ident: syn::Ident, ty: &Type) -> proc_macro2::TokenStream {
+    let effective = unwrap_option(ty);
+
+    if is_vec_type(effective) {
+        // A `Vec` used without options cannot be rendered by a scalar widget.
+        // This branch is only reachable when an explicit widget was supplied.
+        let values = quote! {
+            self.#ident
+                .iter()
+                .map(|value| value.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+
+        if is_option_type(ty) {
+            quote! {
+                self.#ident
+                    .as_ref()
+                    .map(|values| {
+                        values
+                            .iter()
+                            .map(|value| value.to_string())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    })
+                    .unwrap_or_default()
+            }
+        } else {
+            values
+        }
+    } else if is_option_type(ty) {
+        quote! {
+            self.#ident
+                .as_ref()
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        }
+    } else {
+        quote! { self.#ident.to_string() }
+    }
+}
+
+fn default_widget_expr(ty: &Type, has_options: bool) -> syn::Result<Expr> {
+    let effective = unwrap_option(ty);
+
+    if is_vec_type(effective) {
+        if has_options {
+            return Ok(parse_quote!(lahak_core::forms::SelectMultiple::new()));
+        }
+
+        return Err(syn::Error::new_spanned(
+            ty,
+            "a `Vec` field needs either `options = \"field_name\"` or an explicit \
+             `#[widget(...)]` expression",
+        ));
+    }
+
+    if has_options {
+        return Ok(parse_quote!(lahak_core::forms::Select::new()));
+    }
+
+    if let Some(ident) = last_type_ident(effective) {
+        match ident.to_string().as_str() {
+            "bool" => return Ok(parse_quote!(lahak_core::forms::CheckboxInput::new())),
+            "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
+            | "u128" | "usize" | "f32" | "f64" => {
+                return Ok(parse_quote!(lahak_core::forms::NumberInput::new()));
+            }
+            _ => {}
+        }
+    }
+
+    Ok(parse_quote!(lahak_core::forms::TextInput::new()))
+}
+
+fn last_type_ident(ty: &Type) -> Option<&syn::Ident> {
+    match ty {
+        Type::Path(type_path) => type_path.path.segments.last().map(|segment| &segment.ident),
+        Type::Reference(reference) => last_type_ident(&reference.elem),
+        _ => None,
+    }
+}
+
+fn is_option_type(ty: &Type) -> bool {
+    last_type_ident(ty).is_some_and(|ident| ident == "Option")
+}
+
+fn is_vec_type(ty: &Type) -> bool {
+    last_type_ident(ty).is_some_and(|ident| ident == "Vec")
+}
+
+fn unwrap_option(ty: &Type) -> &Type {
+    if !is_option_type(ty) {
+        return ty;
+    }
+
+    inner_generic_type(ty).unwrap_or(ty)
+}
+
+fn inner_generic_type(ty: &Type) -> Option<&Type> {
+    let Type::Path(type_path) = ty else {
+        return None;
+    };
+    let segment = type_path.path.segments.last()?;
+    let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return None;
+    };
+
+    arguments.args.iter().find_map(|argument| match argument {
+        GenericArgument::Type(ty) => Some(ty),
+        _ => None,
+    })
 }
 
 fn parse_field_name(name: &str) -> syn::Ident {

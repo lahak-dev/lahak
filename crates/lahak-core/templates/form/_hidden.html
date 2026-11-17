@@ -1,1 +1,7 @@
-<input type="hidden" name="{{widget.name}}" value="{{widget.value}}">
+<input
+    type="hidden"
+    id="{{ field.id }}"
+    name="{{ field.name }}"
+    value="{{ field.value }}"
+    {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+>

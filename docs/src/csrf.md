@@ -92,7 +92,7 @@ password-change form all use this mechanism. A form that uses the extractor
 derives `CsrfProtected`; the token field is `authentication_token` unless
 configured with `#[csrf(field = "...")]`. The login form renders its token with
 the same `csrf::render` macro; the derive skips the token field instead of
-rendering it as a widget.
+rendering it as a bound field.
 
 Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
 verify the form token for every state-changing request, including administrative

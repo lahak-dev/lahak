@@ -2,8 +2,7 @@ use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use lahak_core::forms::FormErrors;
-use lahak_core::widgets::WidgetChoices;
+use lahak_core::forms::{CheckboxSelectMultiple, Choices, FormErrors, PasswordInput};
 
 /// Admin form for creating a new user
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Debug, Validate)]
@@ -14,22 +13,22 @@ pub struct AdminUserFormNew {
     pub username: String,
     #[validate(email)]
     pub email: String,
-    #[widget(input_type = "password")]
+    #[widget(PasswordInput::new())]
     #[validate(length(min = 4))]
     pub password: String,
-    #[widget(input_type = "password")]
+    #[widget(PasswordInput::new())]
     #[validate(must_match(other = "password"), length(min = 4))]
     pub password_again: String,
     pub is_admin: bool,
     pub is_superuser: bool,
     pub is_active: bool,
     #[widget(
-        input_type = "checkbox-multiple",
+        CheckboxSelectMultiple::new(),
         label = "Groups",
         options = "group_options"
     )]
     pub groups: Vec<String>,
-    pub group_options: WidgetChoices,
+    pub group_options: Choices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
@@ -50,12 +49,12 @@ pub struct AdminUserFormEdit {
     pub is_superuser: bool,
     pub is_active: bool,
     #[widget(
-        input_type = "checkbox-multiple",
+        CheckboxSelectMultiple::new(),
         label = "Groups",
         options = "group_options"
     )]
     pub groups: Vec<String>,
-    pub group_options: WidgetChoices,
+    pub group_options: Choices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
@@ -65,10 +64,10 @@ pub struct AdminUserFormEdit {
 #[serde(default)]
 pub struct AdminUserPasswordForm {
     pub authentication_token: String,
-    #[widget(input_type = "password")]
+    #[widget(PasswordInput::new())]
     #[validate(length(min = 4))]
     pub password: String,
-    #[widget(input_type = "password")]
+    #[widget(PasswordInput::new())]
     #[validate(must_match(other = "password"), length(min = 4))]
     pub password_again: String,
     #[serde(skip)]

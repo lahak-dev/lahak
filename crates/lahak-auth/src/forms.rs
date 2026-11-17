@@ -2,7 +2,7 @@ use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use lahak_core::forms::FormErrors;
+use lahak_core::forms::{FormErrors, PasswordInput};
 
 /// Struct for validating and saving new users
 #[derive(Debug, Validate)]
@@ -44,9 +44,8 @@ impl NewUserForm {
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Debug, Clone)]
 pub struct LoginForm {
     pub authentication_token: String,
-    #[widget(required = true)]
     pub username: String,
-    #[widget(input_type = "password")]
+    #[widget(PasswordInput::new())]
     pub password: String,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,

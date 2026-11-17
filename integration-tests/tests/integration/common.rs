@@ -39,7 +39,7 @@ pub struct TestContext {
 impl TestContext {
     /// Get the full url for the test server's host and port
     pub fn url(&self, path: &str) -> String {
-        format!("{}{path}", &self.url)
+        format!("{}{path}", self.url)
     }
 }
 

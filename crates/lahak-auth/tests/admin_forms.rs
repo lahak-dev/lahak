@@ -3,8 +3,7 @@
 use lahak_auth::admin::forms::{
     AdminGroupForm, AdminUserFormEdit, AdminUserFormNew, AdminUserPasswordForm,
 };
-use lahak_core::forms::{CsrfProtected, FormErrors, LahakForm};
-use lahak_core::widgets::{InputType, WidgetChoices};
+use lahak_core::forms::{CheckboxSelectMultiple, Choices, CsrfProtected, FormErrors, LahakForm};
 
 #[test]
 fn admin_edit_form_decodes_submitted_values() {
@@ -42,25 +41,25 @@ fn admin_edit_form_ignores_submitted_passwords() {
 #[test]
 fn admin_edit_form_does_not_render_password_widgets() {
     let form = AdminUserFormEdit::default();
-    let widgets = form.get_widgets();
+    let fields = form.fields();
 
-    assert!(widgets.iter().all(|widget| widget.name != "password"));
-    assert!(widgets.iter().all(|widget| widget.name != "password_again"));
+    assert!(fields.iter().all(|field| field.name != "password"));
+    assert!(fields.iter().all(|field| field.name != "password_again"));
 }
 
 #[test]
 fn admin_new_form_renders_password_widgets() {
     let form = AdminUserFormNew::default();
-    let widgets = form.get_widgets();
+    let fields = form.fields();
 
-    assert!(widgets.iter().any(|widget| widget.name == "password"));
-    assert!(widgets.iter().any(|widget| widget.name == "password_again"));
+    assert!(fields.iter().any(|field| field.name == "password"));
+    assert!(fields.iter().any(|field| field.name == "password_again"));
 }
 
 #[test]
 fn admin_user_form_renders_group_choices() {
     let form = AdminUserFormEdit {
-        group_options: WidgetChoices::new(vec![
+        group_options: Choices::new(vec![
             ("one".to_owned(), "One".to_owned()),
             ("two".to_owned(), "Two".to_owned()),
         ]),
@@ -68,24 +67,24 @@ fn admin_user_form_renders_group_choices() {
         ..AdminUserFormEdit::default()
     };
 
-    let widgets = form.get_widgets();
-    let groups = widgets
+    let fields = form.fields();
+    let groups = fields
         .iter()
-        .find(|widget| widget.name == "groups")
-        .expect("groups widget should be rendered");
+        .find(|field| field.name == "groups")
+        .expect("groups field should be rendered");
 
-    assert!(matches!(groups.input_type, InputType::CheckboxMultiple));
+    assert_eq!(groups.widget.name(), "CheckboxSelectMultiple");
     assert_eq!(groups.options, form.group_options.0);
     assert_eq!(groups.selected_values, form.groups);
 }
 
 #[test]
 fn options_source_is_not_rendered_as_a_widget() {
-    for widgets in [
-        AdminUserFormNew::default().get_widgets(),
-        AdminUserFormEdit::default().get_widgets(),
+    for fields in [
+        AdminUserFormNew::default().fields(),
+        AdminUserFormEdit::default().fields(),
     ] {
-        assert!(widgets.iter().all(|widget| widget.name != "group_options"));
+        assert!(fields.iter().all(|field| field.name != "group_options"));
     }
 }
 
@@ -106,7 +105,7 @@ fn password_form_requires_matching_passwords() {
 
     assert!(!form.is_valid());
     assert!(form
-        .get_errors()
+        .errors()
         .is_some_and(|errors| { errors.contains_key("password_again") }));
 }
 
@@ -115,9 +114,9 @@ fn admin_password_form_does_not_render_csrf_token_as_a_widget() {
     let form = AdminUserPasswordForm::default();
 
     assert!(form
-        .get_widgets()
+        .fields()
         .iter()
-        .all(|widget| widget.name != "authentication_token"));
+        .all(|field| field.name != "authentication_token"));
 }
 
 #[test]
@@ -133,9 +132,9 @@ fn admin_group_form_does_not_render_csrf_token_as_a_widget() {
     let form = AdminGroupForm::default();
 
     assert!(form
-        .get_widgets()
+        .fields()
         .iter()
-        .all(|widget| widget.name != "authentication_token"));
+        .all(|field| field.name != "authentication_token"));
 }
 
 #[derive(
@@ -166,21 +165,21 @@ fn lahak_form_reserved_field_names_are_configurable() {
 
     assert_eq!(form.authentication_token(), "token");
 
-    let widgets = form.get_widgets();
-    assert!(widgets.iter().any(|widget| widget.name == "name"));
-    assert!(widgets.iter().all(|widget| widget.name != "token"));
-    assert!(widgets.iter().all(|widget| widget.name != "custom_errors"));
+    let fields = form.fields();
+    assert!(fields.iter().any(|field| field.name == "name"));
+    assert!(fields.iter().all(|field| field.name != "token"));
+    assert!(fields.iter().all(|field| field.name != "custom_errors"));
 
     form.add_error_to_field("name", &validator::ValidationError::new("required"))
         .unwrap();
     assert!(form
-        .get_errors()
+        .errors()
         .is_some_and(|errors| errors.contains_key("name")));
 }
 
 #[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
 struct VecOptionsForm {
-    #[widget(input_type = "checkbox-multiple", options = "choices")]
+    #[widget(CheckboxSelectMultiple::new(), options = "choices")]
     values: Vec<String>,
     choices: Vec<(String, String)>,
     _form_errors: Option<FormErrors>,
@@ -193,14 +192,14 @@ fn vec_options_source_still_works() {
         ..VecOptionsForm::default()
     };
 
-    let widgets = form.get_widgets();
-    let values = widgets
+    let fields = form.fields();
+    let values = fields
         .iter()
-        .find(|widget| widget.name == "values")
-        .expect("values widget should be rendered");
+        .find(|field| field.name == "values")
+        .expect("values field should be rendered");
 
     assert_eq!(values.options, form.choices);
-    assert!(widgets.iter().all(|widget| widget.name != "choices"));
+    assert!(fields.iter().all(|field| field.name != "choices"));
 }
 
 #[test]
@@ -210,7 +209,7 @@ fn lahak_form_only_reserves_the_configured_errors_field() {
         _form_errors: None,
     };
 
-    let widgets = form.get_widgets();
-    assert!(widgets.iter().any(|widget| widget.name == "errors"));
-    assert!(widgets.iter().all(|widget| widget.name != "_form_errors"));
+    let fields = form.fields();
+    assert!(fields.iter().any(|field| field.name == "errors"));
+    assert!(fields.iter().all(|field| field.name != "_form_errors"));
 }

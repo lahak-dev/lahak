@@ -37,8 +37,8 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 
 /// Derive macro for implementing the `LahakForm` trait.
 ///
-/// This macro generates form functionality for structs, including widget
-/// generation, error handling, and validation integration.
+/// The derive generates one [`lahak_core::forms::BoundField`] per rendered
+/// field, manages the form error map, and integrates with `validator`.
 ///
 /// # Reserved fields
 ///
@@ -52,7 +52,7 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// The CSRF token field is named `authentication_token` by default and is
 /// optional for forms that are not submitted through `CsrfProtectedForm`.
 ///
-/// Both reserved fields are excluded from widget generation automatically, so
+/// Both reserved fields are excluded from generated fields automatically, so
 /// they do not need `#[widget(skip)]`.
 ///
 /// Use container attributes to rename either field:
@@ -62,7 +62,7 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// #[lahak_form(errors = "form_errors")]
 /// #[csrf(field = "token")]
 /// struct LoginForm {
-///     #[widget(label = "Username")]
+///     #[widget(TextInput::new(), label = "Username")]
 ///     #[validate(length(min = 3))]
 ///     username: String,
 ///
@@ -76,37 +76,60 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// # Example
 ///
 /// ```ignore
+/// use lahak_core::forms::{FormErrors, PasswordInput, TextInput, Textarea};
 /// use lahak_derive::LahakForm;
-/// use lahak_core::forms::FormErrors;
 /// use validator::Validate;
 ///
 /// #[derive(LahakForm, Default, Validate)]
 /// struct LoginForm {
-///     #[widget(label = "Username")]
+///     #[widget(TextInput::new().attr("autocomplete", "username"), label = "Username")]
 ///     #[validate(length(min = 3))]
 ///     username: String,
 ///
-///     #[widget(input_type = "password", label = "Password")]
+///     #[widget(PasswordInput::new(), label = "Password")]
 ///     #[validate(length(min = 4))]
 ///     password: String,
+///
+///     #[widget(Textarea::new().rows(4))]
+///     bio: String,
 ///
 ///     #[serde(skip)]
 ///     pub _form_errors: Option<FormErrors>,
 /// }
 /// ```
 ///
-/// # Widget Attributes
+/// # Widget attributes
 ///
-/// - `#[widget]` - Include field as form widget (default: text input)
-/// - `#[widget(input_type = "password")]` - Set input type
-/// - `#[widget(label = "Custom Label")]` - Set custom label
-/// - `#[widget(required = true)]` - Mark field as required
-/// - `#[widget(skip)]` - Skip field in form generation
-/// - `#[widget(options = "field_name")]` - Populate choices for a multiple-choice
-///   widget from another field. The referenced field is skipped automatically
-///   and may be a `Vec<(String, String)>` or `WidgetChoices`
-/// - `#[widget(selected = "field_name")]` - Override the field providing selected
-///   values for a multiple-choice widget (defaults to the widget's own field)
+/// The first positional argument is an expression implementing
+/// [`lahak_core::forms::Widget`]. Named options configure the bound field:
+///
+/// - `#[widget]` - Include the field with a type-inferred widget.
+/// - `#[widget(TextInput::new())]` - Use an explicit widget.
+/// - `#[widget(PasswordInput::new(), label = "password")]` - Set a label key.
+/// - `#[widget(help_text = "help-key")]` - Render help text below the control.
+/// - `#[widget(required = true)]` - Override required-state inference.
+/// - `#[widget(disabled = true)]`, `#[widget(readonly = true)]`.
+/// - `#[widget(skip)]` - Skip the field entirely.
+/// - `#[widget(options = "field_name")]` - Use another field as the choice
+///   source. The source field is skipped automatically and may implement
+///   [`lahak_core::forms::ChoicesSource`] (`Choices` or
+///   `Vec<(String, String)>`).
+/// - `#[widget(selected = "field_name")]` - Override the field providing
+///   selected values for a multiple-choice widget. Defaults to the annotated
+///   field.
+///
+/// # Widget inference
+///
+/// Without an explicit widget expression, the derive chooses:
+///
+/// - `bool` → `CheckboxInput`
+/// - integer and float types → `NumberInput`
+/// - scalar with `options` → `Select`
+/// - `Vec<T>` with `options` → `SelectMultiple`
+/// - everything else → `TextInput`
+///
+/// `Option<T>` fields are not required and infer the widget for `T`. `Vec<T>`
+/// without `options` or an explicit widget is a compile error.
 #[proc_macro_derive(LahakForm, attributes(widget, lahak_form, csrf))]
 pub fn lahak_form_derive(input: TokenStream) -> TokenStream {
     lahak_form::lahak_form_impl(input)

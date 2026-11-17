@@ -1,22 +1,12 @@
-<fieldset>
-    <label>
-        <input
-            type="checkbox"
-            name="{{widget.name}}"
-            value="true"
-            {%- if widget.checked || widget.value == "true" %} checked{%- endif %}
-            {%- if widget.required %} required{%- endif %}
-            {%- if widget.has_errors() %} aria-invalid="true" {%- endif -%}
-        >
-        {{ widget.label | i18n::t }}
-    </label>
-    {% if let Some(errors) = widget.get_errors() %}
-    <small>
-        {% for error in errors %}
-        <p>
-            {{ error.code | i18n::t(meta.to_fluent_args(error.params)) }}
-        </p>
-        {% endfor %}
-    </small>
-    {% endif %}
-</fieldset>
+<input
+    type="checkbox"
+    id="{{ field.id }}"
+    name="{{ field.name }}"
+    value="true"
+    {%- if field.checked || field.value == "true" %} checked{%- endif %}
+    {%- if field.use_required_attribute() %} required{%- endif %}
+    {%- if field.disabled %} disabled{%- endif %}
+    {%- if field.readonly %} readonly{%- endif %}
+    {%- if field.has_errors() %} aria-invalid="true"{%- endif %}
+    {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+>

@@ -3,7 +3,7 @@
 Lahak uses the [`validator`](https://docs.rs/validator) crate. Put
 `#[derive(Validate)]` on a form and add `#[validate(...)]` attributes to its
 fields. Lahak's `LahakForm::is_valid` adapts the resulting `ValidationErrors`
-into the form's `FormErrors` map so widgets can display them. See
+into the form's `FormErrors` map so bound fields can display them. See
 [Forms](../forms.md#a-derived-form) for a complete form definition.
 
 ## Common rules
@@ -37,7 +37,7 @@ The errors field is required and can be renamed; see
 3. `Validate::validate` returns field errors, if any.
 4. Each error is converted and stored under its field name.
 5. The route redisplays the same form when invalid.
-6. Widgets read their field's errors while rendering.
+6. Bound fields read their errors and their widget renders them.
 
 `is_valid` does not silently clear existing errors. Create a fresh form for a
 fresh validation pass, or clear/replace the error map before deliberately
