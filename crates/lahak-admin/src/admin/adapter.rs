@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 
 use axum::Router;
-use lahak_core::admin::{AdminMeta, AdminModule};
+use lahak_core::admin::{AdminListSummary, AdminMeta, AdminModule};
 use lahak_core::state::AppState;
 
 use super::module::AdminCrudModule;
@@ -35,6 +35,17 @@ where
 
     fn routes(&self) -> Router<AppState> {
         M::get_routes()
+    }
+
+    fn list_summary(&self) -> Option<AdminListSummary> {
+        Some(AdminListSummary {
+            per_page: M::LIST.per_page,
+            sortable_columns: M::LIST.sortable_columns,
+            default_ordering: M::LIST.default_ordering,
+            filter_keys: M::LIST.filters.iter().map(|filter| filter.key).collect(),
+            date_hierarchy: M::LIST.date_hierarchy,
+            search_columns: M::LIST.search_columns,
+        })
     }
 }
 

@@ -185,11 +185,31 @@ mod tests {
     }
 }
 
+/// Storage-neutral summary of an admin module's list configuration.
+///
+/// Custom admin modules may return `None`; the built-in CRUD adapter provides
+/// this automatically so project checks can validate list settings without
+/// depending on a particular storage backend.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AdminListSummary {
+    pub per_page: usize,
+    pub sortable_columns: &'static [&'static str],
+    pub default_ordering: &'static [&'static str],
+    pub filter_keys: Vec<&'static str>,
+    pub date_hierarchy: Option<&'static str>,
+    pub search_columns: &'static [&'static str],
+}
+
 /// A mounted admin module. Implementations provide their metadata and complete
 /// router, including any module-specific routes.
 pub trait AdminModule: Send + Sync + 'static {
     fn metadata(&self) -> &'static AdminMeta;
     fn routes(&self) -> Router<AppState>;
+
+    /// Return list configuration for project checks, when applicable.
+    fn list_summary(&self) -> Option<AdminListSummary> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

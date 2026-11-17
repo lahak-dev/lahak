@@ -31,6 +31,8 @@ Available tags include:
 
 - `config`
 - `security`
+- `admin`
+- `auth`
 - `deploy`
 
 Checks with the `deploy` tag only run when `--deploy` is used.
@@ -65,6 +67,14 @@ Silencing a check does not change its severity; it only removes it from output.
 | `lahak.security.W005` | deploy | CSP is missing required directives |
 | `lahak.security.W006` | deploy | `Clear-Site-Data` is sent on ordinary responses |
 | `lahak.security.W007` | deploy | Host header validation is delegated to the deployment proxy |
+| `lahak.admin.E001` | always | Empty or duplicate admin model names |
+| `lahak.admin.W001` | always | Admin model has no list columns |
+| `lahak.admin.W002` | always | Admin model has no default ordering |
+| `lahak.admin.W003` | always | Admin page size is outside the safe range |
+| `lahak.admin.W004` | always | Admin model has no matching model permissions |
+| `lahak.admin.W005` | always | Admin URL may collide with an app route root |
+| `lahak.admin.W006` | always | Empty or duplicate admin filter key |
+| `lahak.auth.W001` | deploy | Admin login rate limiting is per process; enforce at the proxy |
 
 The checks are intentionally a low-hanging-fruit checklist, not a substitute
 for an application security review. SQL injection, XSS, authorization logic,

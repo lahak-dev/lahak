@@ -15,8 +15,10 @@ use lahak_core::http::owasp_headers;
 
 const CONFIG_CHECKS: ConfigChecks = ConfigChecks;
 const SECURITY_CHECKS: SecurityChecks = SecurityChecks;
+const ADMIN_CHECKS: AdminChecks = AdminChecks;
 const DEPLOY_CONFIG_CHECKS: DeployConfigChecks = DeployConfigChecks;
 const DEPLOY_SECURITY_CHECKS: DeploySecurityChecks = DeploySecurityChecks;
+const DEPLOY_AUTH_CHECKS: DeployAuthChecks = DeployAuthChecks;
 
 struct ConfigChecks;
 
@@ -127,6 +129,148 @@ impl Check for SecurityChecks {
     async fn run(&self, context: &CheckContext<'_>) -> Vec<CheckMessage> {
         let mut messages = Vec::new();
         check_secret_key(context.settings, &mut messages);
+        messages
+    }
+}
+
+struct AdminChecks;
+
+#[async_trait]
+impl Check for AdminChecks {
+    fn tags(&self) -> &'static [&'static str] {
+        &["admin"]
+    }
+
+    async fn run(&self, context: &CheckContext<'_>) -> Vec<CheckMessage> {
+        let mut messages = Vec::new();
+        let admin_url = context.settings.application.admin_url.trim_end_matches('/');
+        let mut model_names = HashSet::new();
+
+        for app in context.registrations {
+            let app_root = app.url_root().trim_end_matches('/');
+            if !app_root.is_empty()
+                && (admin_url == app_root || admin_url.starts_with(&format!("{app_root}/")))
+            {
+                messages.push(
+                    CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.admin.W005",
+                        format!(
+                            "admin_url may collide with app `{}` at `{app_root}`",
+                            app.id()
+                        ),
+                    )
+                    .hint("Choose an admin URL that is not nested under an app route root."),
+                );
+            }
+
+            for module in app.admin_modules() {
+                let meta = module.metadata();
+                if meta.model_name.is_empty()
+                    || meta.model_name == "."
+                    || meta.model_name == ".."
+                    || meta.model_name.contains('/')
+                {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Error,
+                            "lahak.admin.E001",
+                            format!("invalid admin model name `{}`", meta.model_name),
+                        )
+                        .hint("Use a non-empty URL segment without `/` or traversal segments."),
+                    );
+                }
+
+                if !model_names.insert(meta.model_name) {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Error,
+                            "lahak.admin.E001",
+                            format!("duplicate admin model name `{}`", meta.model_name),
+                        )
+                        .hint("Admin model names must be unique across registered apps."),
+                    );
+                }
+
+                if meta.list_columns.is_empty() {
+                    messages.push(CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.admin.W001",
+                        format!("admin model `{}` has no list columns", meta.model_name),
+                    ));
+                }
+
+                let underscore = format!("{}_", meta.model_name);
+                let dot = format!("{}.", meta.model_name);
+                if !app.permissions().iter().any(|permission| {
+                    permission.starts_with(&underscore) || permission.starts_with(&dot)
+                }) {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Warning,
+                            "lahak.admin.W004",
+                            format!(
+                                "admin model `{}` has no matching model permissions in app `{}`",
+                                meta.model_name,
+                                app.id()
+                            ),
+                        )
+                        .hint(
+                            "Register model permissions or rely deliberately on superuser access.",
+                        ),
+                    );
+                }
+
+                let Some(list) = module.list_summary() else {
+                    continue;
+                };
+
+                if list.per_page == 0 || list.per_page > 1_000 {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Warning,
+                            "lahak.admin.W003",
+                            format!(
+                                "admin model `{}` has per_page={} outside the safe range",
+                                meta.model_name, list.per_page
+                            ),
+                        )
+                        .hint("Use a page size between 1 and 1000."),
+                    );
+                }
+
+                if list.default_ordering.is_empty() {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Warning,
+                            "lahak.admin.W002",
+                            format!("admin model `{}` has no default ordering", meta.model_name),
+                        )
+                        .hint(
+                            "Add a stable default ordering, preferably with a unique tie-breaker.",
+                        ),
+                    );
+                }
+
+                let mut filter_keys = HashSet::new();
+                for key in &list.filter_keys {
+                    if key.is_empty() || !filter_keys.insert(*key) {
+                        messages.push(
+                            CheckMessage::new(
+                                CheckLevel::Warning,
+                                "lahak.admin.W006",
+                                format!(
+                                    "admin model `{}` has an empty or duplicate filter key",
+                                    meta.model_name
+                                ),
+                            )
+                            .hint("Give each filter a non-empty, unique key."),
+                        );
+                    }
+                }
+            }
+        }
+
         messages
     }
 }
@@ -289,6 +433,32 @@ impl Check for DeploySecurityChecks {
     }
 }
 
+struct DeployAuthChecks;
+
+#[async_trait]
+impl Check for DeployAuthChecks {
+    fn tags(&self) -> &'static [&'static str] {
+        &["auth", "deploy"]
+    }
+
+    fn deploy_only(&self) -> bool {
+        true
+    }
+
+    async fn run(&self, context: &CheckContext<'_>) -> Vec<CheckMessage> {
+        if context.settings.application.admin_url.trim().is_empty() {
+            return Vec::new();
+        }
+
+        vec![CheckMessage::new(
+            CheckLevel::Warning,
+            "lahak.auth.W001",
+            "admin login rate limiting is per process",
+        )
+        .hint("Enforce a rate limit at the reverse proxy as well, especially with multiple instances.")]
+    }
+}
+
 fn check_secret_key(settings: &Settings, messages: &mut Vec<CheckMessage>) {
     let app = &settings.application;
 
@@ -381,8 +551,10 @@ fn check_registry<'a>(registrations: &'a [AppRegistration]) -> CheckRegistry<'a>
     let mut registry = CheckRegistry::new();
     registry.register(&CONFIG_CHECKS);
     registry.register(&SECURITY_CHECKS);
+    registry.register(&ADMIN_CHECKS);
     registry.register(&DEPLOY_CONFIG_CHECKS);
     registry.register(&DEPLOY_SECURITY_CHECKS);
+    registry.register(&DEPLOY_AUTH_CHECKS);
     for app in registrations {
         for check in app.checks() {
             registry.register(check.as_ref());
@@ -510,7 +682,35 @@ pub fn print_check_messages(messages: &[CheckMessage]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::Router;
+    use lahak_core::admin::{AdminListSummary, AdminMeta, AdminModule};
     use lahak_core::configuration::Settings;
+    use lahak_core::state::AppState;
+
+    const FAKE_ADMIN_META: AdminMeta = AdminMeta::new("post", "Post", "Posts", "Content", &["id"]);
+
+    struct FakeAdmin;
+
+    impl AdminModule for FakeAdmin {
+        fn metadata(&self) -> &'static AdminMeta {
+            &FAKE_ADMIN_META
+        }
+
+        fn routes(&self) -> Router<AppState> {
+            Router::new()
+        }
+
+        fn list_summary(&self) -> Option<AdminListSummary> {
+            Some(AdminListSummary {
+                per_page: 20,
+                sortable_columns: &["id"],
+                default_ordering: &["id"],
+                filter_keys: Vec::new(),
+                date_hierarchy: None,
+                search_columns: &[],
+            })
+        }
+    }
 
     async fn config_messages(settings: &Settings) -> Vec<CheckMessage> {
         let context = CheckContext {
@@ -567,6 +767,20 @@ mod tests {
         assert!(messages
             .iter()
             .any(|message| message.id == "lahak.security.E001"));
+    }
+
+    #[tokio::test]
+    async fn admin_checks_accept_a_well_configured_module() {
+        let settings = Settings::default();
+        let registrations = vec![AppRegistration::new("blog", "/blog", Router::new())
+            .with_model_permissions(["post"])
+            .with_admin_module(FakeAdmin)];
+        let context = CheckContext {
+            settings: &settings,
+            registrations: &registrations,
+        };
+        let messages = AdminChecks.run(&context).await;
+        assert!(messages.is_empty(), "{messages:?}");
     }
 
     #[tokio::test]

@@ -96,6 +96,11 @@ impl AppRegistration {
         &self.admin_modules
     }
 
+    /// Return the permissions contributed by this app.
+    pub fn permissions(&self) -> &[String] {
+        &self.permissions
+    }
+
     /// Return the project checks contributed by this app.
     pub fn checks(&self) -> &[Box<dyn Check>] {
         &self.checks
