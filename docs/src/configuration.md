@@ -1,0 +1,137 @@
+# Configuration
+
+Lahak loads configuration from built-in defaults, an optional TOML or YAML
+file, and environment variables. Values from later sources override earlier
+ones.
+
+## Loading order
+
+1. **Built-in defaults** from `lahak-core`.
+2. **Configuration file**, if one is selected.
+3. **`LAHAK_*` environment variables**, which override file values.
+
+The configuration file is selected in this order:
+
+1. The `--config` / `-c` command-line option.
+2. The `LAHAK_SETTINGS` environment variable.
+
+Supported file extensions are `.toml`, `.yaml`, and `.yml`. The file must exist
+when a path is selected. Sections may be omitted; omitted values keep their
+defaults.
+
+For example:
+
+```shell
+cargo run -- run-server --config config/dev.toml
+LAHAK_SETTINGS=config/dev.yaml cargo run -- run-server
+```
+
+## Environment variables
+
+Environment variables use the `LAHAK` prefix. Nested keys are separated with a
+double underscore, so `application.port` becomes
+`LAHAK_APPLICATION__PORT`:
+
+```shell
+LAHAK_APPLICATION__HOST=0.0.0.0
+LAHAK_APPLICATION__PORT=3000
+LAHAK_APPLICATION__APPEND_SLASH=false
+LAHAK_DATABASE__USERNAME=postgres
+LAHAK_DATABASE__PASSWORD=secret
+```
+
+Boolean values use `true` and `false`. Scalar numeric and boolean values are
+parsed into their configured types.
+
+## Example configuration
+
+```toml
+[application]
+host = "0.0.0.0"
+port = 8000
+base_url = "https://example.com"
+site_name = "Example"
+debug = false
+production = true
+admin_url = "/admin"
+append_slash = true
+
+[database]
+host = "localhost"
+port = 5432
+username = "postgres"
+password = "secret"
+database_name = "example"
+require_tls = false
+
+[i18n]
+language = "en-US"
+supported_languages = ["en-US", "he"]
+direction = "ltr"
+
+[staticfiles]
+output_dir = "public"
+```
+
+## Reference
+
+### `[application]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `host` | string | `"127.0.0.1"` | Interface the HTTP server binds to. |
+| `port` | integer | `8000` | Port the HTTP server binds to. |
+| `base_url` | string | `"http://127.0.0.1"` | Public base URL reserved for features that need absolute URLs. Lahak does not currently consume this value. |
+| `site_name` | string | `"Lahak"` | Site name exposed to templates through `TemplateMeta`. |
+| `debug` | boolean | `true` | Debug flag exposed to templates through `TemplateMeta`. |
+| `production` | boolean | `false` | Marks the host as running in production. The demo and site scaffolds use it to add production-only security headers. |
+| `admin_url` | string | `"/admin"` | URL prefix where the host mounts the admin site. |
+| `append_slash` | boolean | `true` | Redirect between registered route paths with and without a trailing slash. See [Trailing slashes](app_registration.md#trailing-slashes). |
+
+### `[database]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `host` | string | `"localhost"` | PostgreSQL host. |
+| `port` | integer | `5432` | PostgreSQL port. |
+| `username` | string | `"postgres"` | PostgreSQL user. |
+| `password` | string | `""` | PostgreSQL password. |
+| `database_name` | string | `"lahak"` | Database used by the application, migrations, and session store. |
+| `require_tls` | boolean | `false` | Require an encrypted PostgreSQL connection. When `false`, SQLx prefers TLS but permits a plaintext fallback; when `true`, the connection fails if TLS is unavailable. |
+
+Lahak connects with SQLx using its Rustls TLS backend and the operating system's
+certificate roots. `require_tls = true` requires encryption but does not verify
+the server certificate. Certificate verification would require a future
+setting for the PostgreSQL SSL mode and a CA certificate.
+
+### `[i18n]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `language` | string | `"en-US"` | Default language when a request does not select a supported language. |
+| `supported_languages` | array of strings | `["en-US", "he"]` | Languages the application can serve, using BCP 47 identifiers. |
+| `direction` | string | `"ltr"` | Default text direction. Lahak selects `rtl` automatically for right-to-left languages. |
+
+See [Internationalization](i18n.md#configuration) for language selection and
+catalog behavior.
+
+### `[staticfiles]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `output_dir` | string or path | unset | Default destination for `collect-static`. The `--destination` option overrides it. |
+
+See [Collecting Static Assets](cli_commands.md#collecting-static-assets) for
+asset collection behavior.
+
+## Inspecting the effective configuration
+
+Use the `dump-config` command to print the merged configuration:
+
+```shell
+cargo run -- dump-config
+cargo run -- dump-config --format yaml
+```
+
+The output is TOML by default. Passwords are replaced with `********`. Unset
+optional values, such as `staticfiles.output_dir`, are omitted.

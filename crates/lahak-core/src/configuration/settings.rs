@@ -1,16 +1,24 @@
+//! Application settings loaded from defaults, files, and environment variables.
+
 use super::defaults;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Top-level application configuration, grouped by section.
 #[derive(Deserialize, Serialize, Clone, Default)]
 #[serde(default)]
 pub struct Settings {
+    /// HTTP server, site, and admin settings.
     pub application: ApplicationSettings,
+    /// PostgreSQL connection settings.
     pub database: DatabaseSettings,
+    /// Language and text-direction settings.
     pub i18n: I18nSettings,
+    /// Static asset collection settings.
     pub staticfiles: StaticFilesSettings,
 }
 
+/// Settings for collecting embedded static assets.
 #[derive(Deserialize, Serialize, Clone, Default)]
 #[serde(default)]
 pub struct StaticFilesSettings {
@@ -19,15 +27,28 @@ pub struct StaticFilesSettings {
     pub output_dir: Option<PathBuf>,
 }
 
+/// HTTP server, site, and admin settings.
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
 pub struct ApplicationSettings {
+    /// Port the HTTP server binds to.
     pub port: u16,
+    /// Interface the HTTP server binds to.
     pub host: String,
+    /// Public base URL reserved for features that need absolute URLs.
+    ///
+    /// Lahak does not currently consume this value.
     pub base_url: String,
+    /// Site name exposed to templates through `TemplateMeta`.
     pub site_name: String,
+    /// Debug flag exposed to templates through `TemplateMeta`.
     pub debug: bool,
+    /// Marks the host as running in production.
+    ///
+    /// Hosts and scaffolds can use this to enable production-only behavior,
+    /// such as additional security headers.
     pub production: bool,
+    /// URL prefix where the host mounts the admin site.
     pub admin_url: String,
     /// Redirect requests to the same path with the trailing slash toggled when
     /// the alternate route exists.
@@ -49,11 +70,19 @@ impl Default for ApplicationSettings {
     }
 }
 
+/// Language and text-direction settings.
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
 pub struct I18nSettings {
+    /// Default language used when a request does not select a supported
+    /// language.
     pub language: String,
+    /// Languages the application can serve, as BCP 47 identifiers.
     pub supported_languages: Vec<String>,
+    /// Default text direction.
+    ///
+    /// Lahak selects `rtl` automatically for right-to-left languages such as
+    /// Hebrew and Arabic.
     pub direction: String,
 }
 
@@ -70,14 +99,27 @@ impl Default for I18nSettings {
     }
 }
 
+/// PostgreSQL connection settings.
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
 pub struct DatabaseSettings {
+    /// PostgreSQL user.
     pub username: String,
+    /// PostgreSQL password.
     pub password: String,
+    /// PostgreSQL port.
     pub port: u16,
+    /// PostgreSQL host.
     pub host: String,
+    /// Database used by the application, migrations, and session store.
     pub database_name: String,
+    /// Require an encrypted PostgreSQL connection.
+    ///
+    /// When `false`, SQLx prefers TLS but allows falling back to a plaintext
+    /// connection. When `true`, the connection fails if TLS is unavailable.
+    ///
+    /// This setting requires encryption but does not verify the server
+    /// certificate.
     pub require_tls: bool,
 }
 

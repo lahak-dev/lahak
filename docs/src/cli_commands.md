@@ -183,7 +183,8 @@ cross-app dependencies.
 
 `collect-static` writes shared and registered app assets to a directory while
 preserving their URL paths. The destination is optional; configure a default
-with:
+with (see [Configuration](configuration.md#staticfiles) for the full settings
+reference):
 
 ```toml
 [staticfiles]

@@ -2,6 +2,7 @@
 
 [Introduction](index.md)
 
+- [Configuration](configuration.md)
 - [CLI Commands](cli_commands.md)
 - [App Registration](app_registration.md)
 - [Scaffolding](scaffolding.md)

@@ -1,4 +1,4 @@
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 
 use super::configuration::settings::DatabaseSettings;
 
@@ -8,9 +8,14 @@ pub enum ConnOpts {
     WithoutDB,
 }
 
-/// Returns a Pool based on the database config
-pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgPool {
-    let conn = PgConnectOptions::new()
+fn connect_options(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgConnectOptions {
+    let ssl_mode = if db_settings.require_tls {
+        PgSslMode::Require
+    } else {
+        PgSslMode::Prefer
+    };
+
+    PgConnectOptions::new()
         .host(&db_settings.host)
         .port(db_settings.port)
         .username(&db_settings.username)
@@ -20,11 +25,49 @@ pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> P
         } else {
             "postgres"
         })
-        .to_owned();
+        .ssl_mode(ssl_mode)
+        .to_owned()
+}
 
+/// Returns a Pool based on the database config
+pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgPool {
     PgPoolOptions::new()
         .max_connections(16)
-        .connect_with(conn)
+        .connect_with(connect_options(db_settings, with_db))
         .await
         .expect("Failed to create database connection pool")
+}
+
+#[cfg(test)]
+mod tests {
+    use sqlx::postgres::PgSslMode;
+
+    use super::{connect_options, ConnOpts};
+    use crate::configuration::settings::DatabaseSettings;
+
+    #[test]
+    fn tls_is_preferred_by_default() {
+        let options = connect_options(&DatabaseSettings::default(), ConnOpts::WithDB);
+
+        assert!(matches!(options.get_ssl_mode(), PgSslMode::Prefer));
+    }
+
+    #[test]
+    fn require_tls_requires_an_encrypted_connection() {
+        let settings = DatabaseSettings {
+            require_tls: true,
+            ..DatabaseSettings::default()
+        };
+
+        let options = connect_options(&settings, ConnOpts::WithDB);
+
+        assert!(matches!(options.get_ssl_mode(), PgSslMode::Require));
+    }
+
+    #[test]
+    fn connection_without_database_uses_the_postgres_maintenance_database() {
+        let options = connect_options(&DatabaseSettings::default(), ConnOpts::WithoutDB);
+
+        assert_eq!(options.get_database(), Some("postgres"));
+    }
 }
