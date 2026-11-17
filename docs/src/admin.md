@@ -105,7 +105,7 @@ const POST_META: AdminMeta = AdminMeta::new(
 );
 
 const POST_LIST: AdminListConfig = AdminListConfig::new()
-    .sortable(&["title", "status"])
+    .sortable(&["title"])
     .default_ordering(&["title"]);
 
 pub struct PostAdmin;

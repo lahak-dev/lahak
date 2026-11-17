@@ -74,7 +74,8 @@ const USER_META: AdminMeta = AdminMeta::new(
 );
 
 const USER_LIST: AdminListConfig = AdminListConfig::new()
-    .sortable(&["username", "email", "is_admin", "is_superuser", "is_active"])
+    // Boolean columns are better exposed as filters than as sort keys.
+    .sortable(&["username", "email"])
     .default_ordering(&["username"]);
 
 #[async_trait::async_trait]

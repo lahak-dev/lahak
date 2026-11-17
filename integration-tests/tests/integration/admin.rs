@@ -343,6 +343,15 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
         listing_header_link(&body, "User name").as_deref(),
         Some("?sort=username&dir=desc")
     );
+    assert_eq!(
+        listing_header_link(&body, "Email").as_deref(),
+        Some("?sort=email")
+    );
+    assert_eq!(
+        listing_header_aria_sort(&body, "Can use admin").as_deref(),
+        None
+    );
+    assert_eq!(listing_header_link(&body, "Can use admin"), None);
 
     // Clicking the active header toggles the direction.
     let body = client
@@ -364,9 +373,9 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
         Some("?sort=username")
     );
 
-    // Unknown columns fall back to the configured default ordering.
+    // Non-sortable columns fall back to the configured default ordering.
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?sort=password&dir=desc")))
+        .get(ctx.url(&format!("{user_list_url}?sort=is_admin&dir=desc")))
         .send()
         .await
         .unwrap()

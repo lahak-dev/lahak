@@ -18,7 +18,7 @@ use lahak_admin::admin::list::AdminListConfig;
 
 const POST_LIST: AdminListConfig = AdminListConfig::new()
     .per_page(20)
-    .sortable(&["title", "status", "created_at"])
+    .sortable(&["title", "created_at"])
     .default_ordering(&["-created_at", "id"]);
 
 #[async_trait::async_trait]
@@ -39,7 +39,9 @@ Prefix a column with `-` for descending order. Include a unique tie-breaker
 equal.
 
 An explicit sort must name a column from `sortable_columns`; unknown columns are
-ignored and fall back to the default ordering. Sorting always resets to page 1.
+ignored and fall back to the default ordering. Only declared columns render as
+sort links. Columns that describe state, such as booleans or statuses, are often
+better exposed as filters than as sort keys. Sorting always resets to page 1.
 
 ## Return a page of rows
 
