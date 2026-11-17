@@ -8,25 +8,18 @@ mod i18n;
 mod migrations;
 pub mod models;
 pub mod routes;
+pub mod session;
 
-use axum::{extract::Request, middleware::Next, response::Response, routing::get, Router};
+use axum::{routing::get, Router};
 use lahak_core::app::AppRegistration;
 use routes::{do_login, login, logout};
 
-/// Makes the authentication state available to core's presentation
-/// extractors without making the core crate depend on this auth crate.
-pub async fn template_user(mut request: Request, next: Next) -> Response {
-    let user = request
-        .extensions()
-        .get::<backend::AuthSession>()
-        .and_then(|session| session.user.as_ref())
-        .map(|user| lahak_core::extractors::TemplateUser {
-            username: user.username.clone(),
-            email: user.email.clone(),
-        });
-    request.extensions_mut().insert(user);
-    next.run(request).await
-}
+pub use async_trait::async_trait;
+pub use backend::{AuthBackend, AuthConfig, Credentials, DatabaseBackend};
+pub use errors::AuthError;
+pub use models::{Permission, User};
+pub use session::AuthSession;
+pub use uuid::Uuid;
 
 pub fn register() -> AppRegistration {
     let registration = AppRegistration::new(

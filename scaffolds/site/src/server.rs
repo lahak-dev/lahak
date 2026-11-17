@@ -1,9 +1,7 @@
 use axum::{middleware, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
-use axum_login::AuthManagerLayerBuilder;
 use clap::Command;
-#[cfg(feature = "admin")]
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
@@ -15,7 +13,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
 use crate::auth;
-use lahak_auth::backend::Backend;
+use lahak_auth::backend::{AuthConfig, DatabaseBackend};
 use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
 use lahak_core::configuration::Settings;
 use lahak_core::db::{get_db_conn, ConnOpts};
@@ -54,8 +52,7 @@ pub async fn get_listener_and_application(
     let session_store = PostgresStore::new(db_pool.clone());
     let session_layer = SessionManagerLayer::new(session_store.clone())
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
-    let auth_backend = Backend::new(db_pool.clone());
-    let auth_layer = AuthManagerLayerBuilder::new(auth_backend, session_layer.clone()).build();
+    let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 
     let static_assets = ServeEmbed::<CoreAssets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
@@ -90,9 +87,11 @@ pub async fn get_listener_and_application(
                 .make_span_with(trace::DefaultMakeSpan::new().level(Level::INFO))
                 .on_response(trace::DefaultOnResponse::new().level(Level::INFO)),
         )
+        .layer(middleware::from_fn_with_state(
+            auth_config,
+            lahak_auth::session::load_auth_session,
+        ))
         .layer(session_layer)
-        .layer(middleware::from_fn(auth::template_user))
-        .layer(auth_layer)
         .layer(csrf_layer)
         .layer(LiveReloadLayer::new());
 
@@ -116,7 +115,6 @@ fn get_admin_routes(
     registrations: &[AppRegistration],
 ) -> Router<lahak_core::state::AppState> {
     use axum::Extension;
-    use axum_login::predicate_required;
     use lahak_admin::AdminSite;
     use lahak_core::{admin::AdminAuthorizer, i18n::AppTranslationContext, state::AppState};
 
@@ -134,9 +132,6 @@ fn get_admin_routes(
             "auth-admin".to_owned(),
             Some(&*lahak_admin::LOCALES),
         )))
-        .layer(predicate_required!(
-            lahak_auth::admin::can_connect_to_admin,
-            lahak_auth::routes::create_redirect_for_login()
-        ));
+        .layer(middleware::from_fn(lahak_auth::admin::admin_guard));
     Router::<AppState>::new().nest(&settings.application.admin_url, routes)
 }

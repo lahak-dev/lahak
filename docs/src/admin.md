@@ -34,8 +34,8 @@ built-in auth integration supplies `AuthAdminAuthorizer`.
 Admin access has two levels:
 
 1. The site-wide route gate decides who may enter the admin area. The provided
-   `can_connect_to_admin` predicate accepts users with `is_admin` or
-   `is_superuser` set.
+   `admin_guard` middleware (backed by `can_connect_to_admin`) accepts users
+   with `is_admin` or `is_superuser` set.
 2. Each module checks its model permissions. For a module whose
    `AdminMeta::model_name` is `post`, the conventional permissions are
    `post_add`, `post_change`, `post_delete`, and `post_view`.

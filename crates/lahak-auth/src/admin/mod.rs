@@ -3,4 +3,4 @@ pub mod forms;
 mod models;
 pub(crate) mod modules;
 
-pub use access::{can_connect_to_admin, AuthAdminAuthorizer};
+pub use access::{admin_guard, can_connect_to_admin, AuthAdminAuthorizer};

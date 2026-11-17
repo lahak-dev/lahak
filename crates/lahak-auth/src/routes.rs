@@ -12,7 +12,7 @@ use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::LahakForm;
 use lahak_core::i18n;
 
-use super::{backend::AuthSession, forms::LoginForm};
+use super::{forms::LoginForm, session::AuthSession};
 
 /// Login page template
 #[derive(Template, TemplateResponse)]
@@ -58,28 +58,32 @@ pub async fn do_login(
     CsrfProtectedForm(mut creds): CsrfProtectedForm<LoginForm>,
 ) -> impl IntoResponse {
     // Authenticate
-    let auth_res = auth_session.authenticate(creds.clone()).await;
-    if auth_res.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
+    let auth_result = auth_session.authenticate(creds.clone()).await;
     creds.is_valid();
-    let user = auth_res.unwrap();
-    if user.is_none() {
-        // Login failed
-        creds
-            .add_error_to_field("__global__", &ValidationError::new("login-failed"))
-            .unwrap();
-        if !hx_request {
-            let template = LoginTemplate { meta, form: creds };
-            return (StatusCode::UNAUTHORIZED, template).into_response();
-        } else {
-            let template = LoginFormTemplate { meta, form: creds };
-            return template.into_response();
+    let user = match auth_result {
+        Ok(Some(user)) => user,
+        Ok(None) => {
+            // Login failed
+            creds
+                .add_error_to_field("__global__", &ValidationError::new("login-failed"))
+                .unwrap();
+            if !hx_request {
+                let template = LoginTemplate { meta, form: creds };
+                return (StatusCode::UNAUTHORIZED, template).into_response();
+            } else {
+                let template = LoginFormTemplate { meta, form: creds };
+                return template.into_response();
+            }
         }
-    }
+        Err(error) => {
+            tracing::error!(%error, "authentication backend failed");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+
     // Login successful
-    let user = user.unwrap();
-    if auth_session.login(&user).await.is_err() {
+    if let Err(error) = auth_session.login(&user).await {
+        tracing::error!(%error, "failed to persist login session");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
     if !hx_request {
@@ -96,7 +100,10 @@ pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> im
             meta.user = None;
             LogoutTemplate { meta }.into_response()
         }
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(error) => {
+            tracing::error!(%error, "failed to log out");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
 }
 

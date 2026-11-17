@@ -1,10 +1,15 @@
-use axum::{extract::FromRequestParts, http::request::Parts};
+use axum::{
+    extract::{FromRequestParts, Request},
+    http::request::Parts,
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
 use lahak_core::{
     admin::{AdminAuthorizer, AdminPermission},
     state::AppState,
 };
 
-use crate::{backend::AuthSession, models::Permission};
+use crate::{models::Permission, session::AuthSession};
 
 /// Predicate used by the host to protect the mounted admin site.
 pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
@@ -12,6 +17,16 @@ pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
         .user
         .map(|user| user.is_superuser || user.is_admin)
         .unwrap_or(false)
+}
+
+/// Middleware that redirects unauthenticated or unauthorized users to the
+/// login page.
+pub async fn admin_guard(auth_session: AuthSession, request: Request, next: Next) -> Response {
+    if can_connect_to_admin(auth_session).await {
+        next.run(request).await
+    } else {
+        crate::routes::create_redirect_for_login().into_response()
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -40,28 +55,21 @@ impl AdminAuthorizer for AuthAdminAuthorizer {
         }
 
         match permission {
-            AdminPermission::Any => user
-                .has_any_model_perm(&state.db_pool, model_name)
+            AdminPermission::Any => auth_session
+                .has_any_model_perm(model_name)
                 .await
                 .unwrap_or(false),
-            AdminPermission::Add => check_perm(user, state, model_name, "add").await,
-            AdminPermission::Change => check_perm(user, state, model_name, "change").await,
-            AdminPermission::Delete => check_perm(user, state, model_name, "delete").await,
-            AdminPermission::View => check_perm(user, state, model_name, "view").await,
+            AdminPermission::Add => check_perm(&auth_session, model_name, "add").await,
+            AdminPermission::Change => check_perm(&auth_session, model_name, "change").await,
+            AdminPermission::Delete => check_perm(&auth_session, model_name, "delete").await,
+            AdminPermission::View => check_perm(&auth_session, model_name, "view").await,
         }
     }
 }
 
-async fn check_perm(
-    user: &crate::models::User,
-    state: &AppState,
-    model_name: &str,
-    action: &str,
-) -> bool {
-    user.has_perm(
-        &state.db_pool,
-        &Permission::from(format!("{model_name}_{action}")),
-    )
-    .await
-    .unwrap_or(false)
+async fn check_perm(auth_session: &AuthSession, model_name: &str, action: &str) -> bool {
+    auth_session
+        .has_perm(&Permission::from(format!("{model_name}_{action}")))
+        .await
+        .unwrap_or(false)
 }

@@ -1,5 +1,6 @@
 use fake::faker::internet::en::{Password, SafeEmail, Username};
 use fake::Fake;
+use lahak_demo::auth::backend::DatabaseBackend;
 use lahak_demo::auth::models::Permission;
 use lahak_demo::core::configuration::{get_configuration, Settings};
 use lahak_demo::core::db::{get_db_conn, ConnOpts};
@@ -200,7 +201,8 @@ pub async fn create_fake_user(
     .unwrap();
 
     if let Some(permissions) = permissions {
-        user.add_permissions(&ctx.db_pool, permissions)
+        DatabaseBackend::new(ctx.db_pool.clone())
+            .add_permissions(user.id, permissions)
             .await
             .unwrap();
     }

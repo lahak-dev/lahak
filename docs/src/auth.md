@@ -1,0 +1,163 @@
+# Authentication
+
+Lahak ships its own session-backed authentication layer instead of relying on
+an external authentication crate. The host chooses one or more authentication
+backends, and Lahak handles login, logout, session persistence, and permission
+checks.
+
+## Configure backends
+
+Backends are configured in the host's server function. The built-in
+`DatabaseBackend` authenticates against Lahak's `users` table:
+
+```rust,ignore
+use std::sync::Arc;
+
+use lahak_auth::backend::{AuthConfig, DatabaseBackend};
+
+let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
+```
+
+Install the authentication middleware together with the session layer. Axum
+applies the last added layer first, so add the session layer after the auth
+layer:
+
+```rust,ignore
+use axum::middleware;
+
+let app = Router::new()
+    // routes and other layers ...
+    .layer(middleware::from_fn_with_state(
+        auth_config,
+        lahak_auth::session::load_auth_session,
+    ))
+    .layer(session_layer);
+```
+
+`load_auth_session` reads the backend name and user id from the session, loads
+the user through the recorded backend, verifies the stored password hash, and
+inserts an `AuthSession` into the request extensions. It also exposes the
+user to shared templates through `TemplateUser`.
+
+## Multiple backends
+
+Backends are tried in order. The first backend that returns a user wins, and
+its name is recorded in the session so that later requests use the same backend
+to load the user:
+
+```rust,ignore
+let auth_config = AuthConfig::new(vec![
+    Arc::new(LdapBackend::new(/* ... */)),
+    Arc::new(DatabaseBackend::new(db_pool.clone())),
+]);
+```
+
+A backend should return `Ok(None)` when the credentials do not match, so the
+next backend can be tried. Return an error only when the backend itself failed;
+an error aborts the login instead of silently trying the next backend.
+
+Backend names must be unique and stable. They are stored in sessions, so
+changing a name logs out existing sessions for that backend.
+
+## Custom backends
+
+Implement `AuthBackend` to add a custom authentication mechanism. Only
+`name`, `authenticate`, and `get_user` are required:
+
+```rust,ignore
+use lahak_auth::async_trait;
+use lahak_auth::{AuthBackend, AuthError, Credentials, User, Uuid};
+
+struct MyBackend;
+
+#[async_trait]
+impl AuthBackend for MyBackend {
+    fn name(&self) -> &str {
+        "my-backend"
+    }
+
+    async fn authenticate(
+        &self,
+        credentials: &Credentials,
+    ) -> Result<Option<User>, AuthError> {
+        // Return Ok(None) when the credentials don't match this backend.
+        todo!()
+    }
+
+    async fn get_user(&self, user_id: Uuid) -> Result<Option<User>, AuthError> {
+        // Load the local Lahak user for an existing session.
+        todo!()
+    }
+}
+```
+
+Backends must return a Lahak `User`, because users, admin access, and the
+built-in permission tables are all keyed by that record. An external provider
+such as OIDC or LDAP should resolve the external identity to a local user
+(either by linking an existing user or provisioning one).
+
+Wrap backend-specific errors with `AuthError::backend(error)`.
+
+## Permissions
+
+Authorization is part of the same backend contract. The default implementation
+grants nothing, so authentication-only backends do not need to implement it:
+
+```rust,ignore
+async fn get_all_permissions(
+    &self,
+    user: &User,
+) -> Result<HashSet<Permission>, AuthError> {
+    // Return permissions supplied by this backend.
+    todo!()
+}
+```
+
+`get_all_permissions` is called at most once per backend per request. A backend
+may override `has_perm` with a more efficient lookup.
+
+`AuthSession` unions permissions across all configured backends:
+
+```rust,ignore
+if auth_session.has_perm(&Permission::from("user_view")).await? {
+    // ...
+}
+```
+
+Superusers always have every permission. `is_admin` and `is_superuser` remain
+local flags on `User`; the admin site gate uses them, while per-model checks use
+the backend permission union.
+
+Backend errors during a permission check are treated as a denial by the admin
+authorizer.
+
+## Logging in and out
+
+The built-in routes at `/auth/login` and `/auth/logout` use the configured
+backends. In application code, use the `AuthSession` extractor:
+
+```rust,ignore
+use lahak_auth::{AuthSession, Credentials};
+
+async fn handler(mut auth_session: AuthSession) -> Result<(), AuthError> {
+    if let Some(user) = auth_session
+        .authenticate(Credentials::new("alice", "secret"))
+        .await?
+    {
+        auth_session.login(&user).await?;
+    }
+    Ok(())
+}
+```
+
+For flows that do not use username/password credentials, resolve the user and
+log them in explicitly:
+
+```rust,ignore
+auth_session.login_with("oidc", &user).await?;
+```
+
+Logging in cycles the session id to mitigate session fixation. Logging out
+flushes the session. Sessions are invalidated automatically when the user's
+password hash changes, when the user becomes inactive, or when the backend that
+created the session is removed from the configuration.

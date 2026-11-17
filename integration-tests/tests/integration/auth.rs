@@ -99,3 +99,73 @@ async fn login_page_success(ctx: &mut TestContext) {
     assert_eq!(status, StatusCode::SEE_OTHER);
     assert_eq!(location, "/")
 }
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_persists_across_requests(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert!(resp.status().is_redirection());
+
+    let resp = client.get(ctx.url("/")).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(
+        body.contains(&user.username),
+        "expected the logged-in username in the page: {body}"
+    );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn logout_clears_the_session(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert!(resp.status().is_redirection());
+
+    let resp = client.get(ctx.url("/auth/logout")).send().await.unwrap();
+    assert!(resp.status().is_success());
+
+    let resp = client.get(ctx.url("/")).send().await.unwrap();
+    let body = resp.text().await.unwrap();
+    assert!(!body.contains(&user.username));
+    assert!(body.contains("/auth/login"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn changing_the_password_invalidates_existing_sessions(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query("UPDATE users SET password_hash = $1 WHERE username = $2")
+        .bind(djangohashers::make_password("a-brand-new-password"))
+        .bind(&user.username)
+        .execute(&ctx.db_pool)
+        .await
+        .expect("failed to change the password");
+
+    let resp = client.get(ctx.url("/")).send().await.unwrap();
+    let body = resp.text().await.unwrap();
+    assert!(!body.contains(&user.username));
+    assert!(body.contains("/auth/login"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn inactive_users_cannot_log_in(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    sqlx::query("UPDATE users SET is_active = false WHERE username = $1")
+        .bind(&user.username)
+        .execute(&ctx.db_pool)
+        .await
+        .expect("failed to deactivate the user");
+
+    let client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
