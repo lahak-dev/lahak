@@ -4,6 +4,8 @@
 //! render the resulting list controls. Modules translate [`ListQuery`] into
 //! their own data-source calls and return a [`ListPage`].
 
+use std::collections::BTreeMap;
+
 use lahak_core::admin::AdminMeta;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::i18n_args;
@@ -25,6 +27,7 @@ pub struct AdminListConfig {
     pub per_page: usize,
     pub sortable_columns: &'static [&'static str],
     pub default_ordering: &'static [&'static str],
+    pub filters: &'static [AdminListFilter],
 }
 
 impl AdminListConfig {
@@ -32,6 +35,7 @@ impl AdminListConfig {
         per_page: DEFAULT_PAGE_SIZE,
         sortable_columns: &[],
         default_ordering: &[],
+        filters: &[],
     };
 
     pub const fn new() -> Self {
@@ -57,6 +61,12 @@ impl AdminListConfig {
         self
     }
 
+    /// Declare the single-select filters shown beside the list.
+    pub const fn filters(mut self, filters: &'static [AdminListFilter]) -> Self {
+        self.filters = filters;
+        self
+    }
+
     /// Return the effective page size, constrained to a safe range.
     pub fn page_size(&self) -> usize {
         self.per_page.clamp(1, MAX_PAGE_SIZE)
@@ -76,12 +86,136 @@ pub struct ListOrder {
     pub descending: bool,
 }
 
+/// A declarative single-select list filter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AdminListFilter {
+    pub key: &'static str,
+    pub title: Option<&'static str>,
+    pub kind: AdminListFilterKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdminListFilterKind {
+    Boolean,
+    Choices(&'static [AdminFilterChoice]),
+    /// Options are supplied by the module via `get_list_filter_options`.
+    Dynamic,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AdminFilterChoice {
+    pub value: &'static str,
+    pub label: &'static str,
+}
+
+impl AdminFilterChoice {
+    pub const fn new(value: &'static str, label: &'static str) -> Self {
+        Self { value, label }
+    }
+}
+
+impl AdminListFilter {
+    pub const fn boolean(key: &'static str) -> Self {
+        Self {
+            key,
+            title: None,
+            kind: AdminListFilterKind::Boolean,
+        }
+    }
+
+    pub const fn choices(key: &'static str, choices: &'static [AdminFilterChoice]) -> Self {
+        Self {
+            key,
+            title: None,
+            kind: AdminListFilterKind::Choices(choices),
+        }
+    }
+
+    pub const fn dynamic(key: &'static str) -> Self {
+        Self {
+            key,
+            title: None,
+            kind: AdminListFilterKind::Dynamic,
+        }
+    }
+
+    pub const fn title(mut self, title: &'static str) -> Self {
+        self.title = Some(title);
+        self
+    }
+}
+
+/// A display label supplied by a module for a dynamic filter option.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FilterLabel {
+    /// A display-ready label, such as a group or tag name.
+    Text(String),
+    /// A Fluent message ID translated by the admin framework.
+    MessageId(&'static str),
+}
+
+/// A single option for a dynamic filter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilterOption {
+    pub value: String,
+    pub label: FilterLabel,
+    pub count: Option<usize>,
+}
+
+impl FilterOption {
+    pub fn text(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            label: FilterLabel::Text(label.into()),
+            count: None,
+        }
+    }
+
+    pub fn message(value: impl Into<String>, label: &'static str) -> Self {
+        Self {
+            value: value.into(),
+            label: FilterLabel::MessageId(label),
+            count: None,
+        }
+    }
+
+    pub fn with_count(mut self, count: usize) -> Self {
+        self.count = Some(count);
+        self
+    }
+}
+
+/// A validated filter selection passed to the module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListFilterValue {
+    pub key: String,
+    pub value: String,
+}
+
+/// One rendered filter option.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilterOptionView {
+    pub value: String,
+    pub label: String,
+    pub selected: bool,
+}
+
+/// A rendered single-select filter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FilterView {
+    pub key: String,
+    pub title: String,
+    pub dropdown: bool,
+    pub options: Vec<FilterOptionView>,
+}
+
 /// A storage-neutral request for one page of admin list rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListQuery {
     pub page: usize,
     pub per_page: usize,
     pub ordering: Vec<ListOrder>,
+    pub filters: Vec<ListFilterValue>,
 }
 
 impl ListQuery {
@@ -90,12 +224,26 @@ impl ListQuery {
             page: page.max(1),
             per_page: per_page.clamp(1, MAX_PAGE_SIZE),
             ordering: Vec::new(),
+            filters: Vec::new(),
         }
     }
 
     pub fn with_ordering(mut self, ordering: Vec<ListOrder>) -> Self {
         self.ordering = ordering;
         self
+    }
+
+    pub fn with_filters(mut self, filters: Vec<ListFilterValue>) -> Self {
+        self.filters = filters;
+        self
+    }
+
+    /// Return the validated value selected for a filter key.
+    pub fn filter(&self, key: &str) -> Option<&str> {
+        self.filters
+            .iter()
+            .find(|filter| filter.key == key)
+            .map(|filter| filter.value.as_str())
     }
 
     /// Zero-based offset for the requested page.
@@ -125,6 +273,7 @@ impl ListPage {
 pub struct ListParams {
     page: Option<usize>,
     sort: Option<ListOrder>,
+    filters: BTreeMap<String, String>,
 }
 
 impl ListParams {
@@ -136,10 +285,19 @@ impl ListParams {
         let mut page = None;
         let mut sort_column = None;
         let mut descending = false;
+        let mut filters = BTreeMap::new();
 
         if let Some(raw_query) = raw_query {
             for (key, value) in form_urlencoded::parse(raw_query.as_bytes()) {
-                match key.as_ref() {
+                let key = key.as_ref();
+                if let Some(filter_key) = key.strip_prefix("filter.") {
+                    if !filter_key.is_empty() && !value.is_empty() {
+                        filters.insert(filter_key.to_owned(), value.into_owned());
+                    }
+                    continue;
+                }
+
+                match key {
                     "page" if !value.is_empty() => page = value.parse::<usize>().ok(),
                     "sort" if !value.is_empty() => sort_column = Some(value.into_owned()),
                     "dir" => descending = value.eq_ignore_ascii_case("desc"),
@@ -149,7 +307,11 @@ impl ListParams {
         }
 
         let sort = sort_column.map(|column| ListOrder { column, descending });
-        Self { page, sort }
+        Self {
+            page,
+            sort,
+            filters,
+        }
     }
 
     /// Resolve the raw parameters against a module's list configuration.
@@ -164,6 +326,17 @@ impl ListParams {
     /// Return the explicitly requested sort, if any.
     pub fn requested_sort(&self) -> Option<&ListOrder> {
         self.sort.as_ref()
+    }
+
+    /// Return the explicitly requested sort when it names a sortable column.
+    pub fn validated_sort(&self, config: &AdminListConfig) -> Option<&ListOrder> {
+        self.requested_sort()
+            .filter(|sort| is_sortable(config, &sort.column))
+    }
+
+    /// Return the raw selected value for a filter key.
+    pub fn raw_filter(&self, key: &str) -> Option<&str> {
+        self.filters.get(key).map(String::as_str)
     }
 }
 
@@ -196,6 +369,7 @@ fn default_ordering(columns: &[&str]) -> Vec<ListOrder> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct ListUrlState {
     sort: Option<ListOrder>,
+    filters: Vec<ListFilterValue>,
     page: Option<usize>,
 }
 
@@ -207,6 +381,9 @@ impl ListUrlState {
             if sort.descending {
                 serializer.append_pair("dir", "desc");
             }
+        }
+        for filter in &self.filters {
+            serializer.append_pair(&format!("filter.{}", filter.key), &filter.value);
         }
         if let Some(page) = self.page.filter(|page| *page > 1) {
             serializer.append_pair("page", &page.to_string());
@@ -257,6 +434,10 @@ pub struct ListView {
     pub page_links: Vec<PageLink>,
     pub show_pagination: bool,
     pub columns: Vec<ListColumnView>,
+    pub filters: Vec<FilterView>,
+    pub filter_hidden_inputs: Vec<(String, String)>,
+    pub clear_filters_url: String,
+    pub has_active_filters: bool,
 }
 
 impl ListView {
@@ -267,6 +448,7 @@ impl ListView {
         params: &ListParams,
         query: &ListQuery,
         total: usize,
+        filters: Vec<FilterView>,
     ) -> Self {
         let per_page = query.per_page.max(1);
         let total_pages = total.div_ceil(per_page).max(1);
@@ -288,11 +470,9 @@ impl ListView {
             ),
         );
 
-        let explicit_sort = params
-            .requested_sort()
-            .filter(|sort| is_sortable(config, &sort.column))
-            .cloned();
-        let page_links = page_links(total_pages, page, explicit_sort.as_ref());
+        let explicit_sort = params.validated_sort(config).cloned();
+        let active_filters = query.filters.clone();
+        let page_links = page_links(total_pages, page, explicit_sort.as_ref(), &active_filters);
         let has_previous = page > 1;
         let has_next = page < total_pages;
 
@@ -311,6 +491,7 @@ impl ListView {
                             column: (*column).to_owned(),
                             descending: next_descending,
                         }),
+                        filters: active_filters.clone(),
                         page: None,
                     }
                     .to_query()
@@ -335,6 +516,21 @@ impl ListView {
             })
             .collect();
 
+        let mut filter_hidden_inputs = Vec::new();
+        if let Some(sort) = &explicit_sort {
+            filter_hidden_inputs.push(("sort".to_owned(), sort.column.clone()));
+            if sort.descending {
+                filter_hidden_inputs.push(("dir".to_owned(), "desc".to_owned()));
+            }
+        }
+
+        let clear_filters_url = ListUrlState {
+            sort: explicit_sort.clone(),
+            filters: Vec::new(),
+            page: None,
+        }
+        .to_query();
+
         Self {
             page,
             per_page,
@@ -346,24 +542,47 @@ impl ListView {
             next_label: meta.fluent("next"),
             has_previous,
             has_next,
-            previous_url: page_url(page.saturating_sub(1), explicit_sort.as_ref()),
-            next_url: page_url(page.saturating_add(1), explicit_sort.as_ref()),
+            previous_url: page_url(
+                page.saturating_sub(1),
+                explicit_sort.as_ref(),
+                &active_filters,
+            ),
+            next_url: page_url(
+                page.saturating_add(1),
+                explicit_sort.as_ref(),
+                &active_filters,
+            ),
             page_links,
             show_pagination: total_pages > 1,
             columns,
+            filters,
+            filter_hidden_inputs,
+            clear_filters_url,
+            has_active_filters: !active_filters.is_empty(),
         }
     }
 }
 
-fn page_url(page: usize, sort: Option<&ListOrder>) -> String {
+fn page_url(page: usize, sort: Option<&ListOrder>, filters: &[ListFilterValue]) -> String {
     ListUrlState {
         sort: sort.cloned(),
+        filters: filters.to_vec(),
         page: Some(page),
     }
     .to_query()
 }
 
-fn page_links(total_pages: usize, current: usize, sort: Option<&ListOrder>) -> Vec<PageLink> {
+/// Build a list URL query string for a page, preserving sort and filters.
+pub fn list_page_url(page: usize, sort: Option<&ListOrder>, filters: &[ListFilterValue]) -> String {
+    page_url(page, sort, filters)
+}
+
+fn page_links(
+    total_pages: usize,
+    current: usize,
+    sort: Option<&ListOrder>,
+    filters: &[ListFilterValue],
+) -> Vec<PageLink> {
     if total_pages <= 1 {
         return Vec::new();
     }
@@ -399,7 +618,7 @@ fn page_links(total_pages: usize, current: usize, sort: Option<&ListOrder>) -> V
             } else {
                 PageLink {
                     number: Some(number),
-                    url: page_url(number, sort),
+                    url: page_url(number, sort, filters),
                     current: number == current,
                 }
             }
@@ -507,11 +726,49 @@ mod tests {
             descending: true,
         };
         assert_eq!(
-            page_url(2, Some(&descending)),
+            page_url(2, Some(&descending), &[]),
             "?sort=username&dir=desc&page=2"
         );
-        assert_eq!(page_url(1, Some(&descending)), "?sort=username&dir=desc");
-        assert_eq!(page_url(1, None), "?");
+        assert_eq!(
+            page_url(1, Some(&descending), &[]),
+            "?sort=username&dir=desc"
+        );
+        assert_eq!(page_url(1, None, &[]), "?");
+    }
+
+    #[test]
+    fn filter_parameters_are_parsed_once_per_key() {
+        let params = ListParams::parse(Some(
+            "filter.is_active=false&filter.group=abc&filter.is_active=true",
+        ));
+        assert_eq!(params.raw_filter("is_active"), Some("true"));
+        assert_eq!(params.raw_filter("group"), Some("abc"));
+        assert_eq!(params.raw_filter("unknown"), None);
+
+        let params = ListParams::parse(Some("filter.is_active="));
+        assert_eq!(params.raw_filter("is_active"), None);
+    }
+
+    #[test]
+    fn filter_values_are_preserved_in_urls() {
+        let filters = [
+            ListFilterValue {
+                key: "is_active".to_owned(),
+                value: "false".to_owned(),
+            },
+            ListFilterValue {
+                key: "group".to_owned(),
+                value: "abc def".to_owned(),
+            },
+        ];
+        let descending = ListOrder {
+            column: "username".to_owned(),
+            descending: true,
+        };
+        assert_eq!(
+            page_url(2, Some(&descending), &filters),
+            "?sort=username&dir=desc&filter.is_active=false&filter.group=abc+def&page=2"
+        );
     }
 
     #[test]
@@ -523,14 +780,14 @@ mod tests {
 
     #[test]
     fn small_page_counts_render_every_page() {
-        let links = page_links(5, 3, None);
+        let links = page_links(5, 3, None, &[]);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(4), Some(5)]);
     }
 
     #[test]
     fn large_page_counts_add_ellipses() {
-        let links = page_links(20, 10, None);
+        let links = page_links(20, 10, None, &[]);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(
             numbers,
@@ -550,13 +807,13 @@ mod tests {
 
     #[test]
     fn page_links_cover_the_boundaries() {
-        let first: Vec<_> = page_links(20, 1, None)
+        let first: Vec<_> = page_links(20, 1, None, &[])
             .into_iter()
             .map(|link| link.number)
             .collect();
         assert_eq!(first, [Some(1), Some(2), Some(3), None, Some(20)]);
 
-        let last: Vec<_> = page_links(20, 20, None)
+        let last: Vec<_> = page_links(20, 20, None, &[])
             .into_iter()
             .map(|link| link.number)
             .collect();

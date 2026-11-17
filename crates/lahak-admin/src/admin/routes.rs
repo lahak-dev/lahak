@@ -3,12 +3,17 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Extension, OriginalUri, Path, RawQuery, Request, State};
+use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
 use tower_sessions::Session;
 
-use crate::admin::list::{ListParams, ListView};
+use crate::admin::errors::AdminError;
+use crate::admin::list::{
+    list_page_url, AdminListConfig, AdminListFilterKind, FilterLabel, FilterOptionView, FilterView,
+    ListFilterValue, ListOrder, ListParams, ListView,
+};
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
@@ -67,7 +72,15 @@ pub async fn admin_list<M: AdminCrudModule>(
 ) -> Response {
     let list_config = M::LIST;
     let params = ListParams::parse(raw_query.as_deref());
-    let query = params.resolve(&list_config);
+    let mut query = params.resolve(&list_config);
+    let (parts, body) = request.into_parts();
+    let resolved_filters =
+        match resolve_filters::<M>(&state, &parts, &meta, &list_config, &params).await {
+            Ok(filters) => filters,
+            Err(error) => return error.into_response(),
+        };
+    query.filters = resolved_filters.values;
+    let request = Request::from_parts(parts, body);
     let page = match M::get_list(&state, &query, &request).await {
         Ok(page) => page,
         Err(e) => return e.into_response(),
@@ -75,7 +88,12 @@ pub async fn admin_list<M: AdminCrudModule>(
 
     let total_pages = page.total.div_ceil(query.per_page).max(1);
     if query.page > total_pages {
-        let location = list_page_location(original_uri.path(), total_pages);
+        let location = list_page_location(
+            original_uri.path(),
+            total_pages,
+            params.validated_sort(&list_config),
+            &query.filters,
+        );
         return Redirect::to(&location).into_response();
     }
 
@@ -87,7 +105,15 @@ pub async fn admin_list<M: AdminCrudModule>(
             meta.fluent(M::META.verbose_name_plural),
         ),
     ];
-    let list = ListView::new(&meta, M::META, &list_config, &params, &query, page.total);
+    let list = ListView::new(
+        &meta,
+        M::META,
+        &list_config,
+        &params,
+        &query,
+        page.total,
+        resolved_filters.views,
+    );
     AdminModelIndexTemplate {
         meta,
         admin_meta: M::META,
@@ -99,11 +125,114 @@ pub async fn admin_list<M: AdminCrudModule>(
     .into_response()
 }
 
-fn list_page_location(path: &str, page: usize) -> String {
-    if page <= 1 {
+struct ResolvedFilters {
+    views: Vec<FilterView>,
+    values: Vec<ListFilterValue>,
+}
+
+async fn resolve_filters<M: AdminCrudModule>(
+    state: &AppState,
+    request: &Parts,
+    meta: &TemplateMeta,
+    config: &AdminListConfig,
+    params: &ListParams,
+) -> Result<ResolvedFilters, AdminError> {
+    let mut views = Vec::new();
+    let mut values = Vec::new();
+
+    for filter in config.filters {
+        let selected = params.raw_filter(filter.key);
+        let title_id = filter
+            .title
+            .map(str::to_owned)
+            .unwrap_or_else(|| filter.key.replace('_', "-"));
+        let title = meta.fluent(&title_id);
+
+        let mut options = Vec::new();
+        let dropdown = match filter.kind {
+            AdminListFilterKind::Boolean => {
+                options.push(("true".to_owned(), meta.fluent("yes")));
+                options.push(("false".to_owned(), meta.fluent("no")));
+                false
+            }
+            AdminListFilterKind::Choices(choices) => {
+                for choice in choices {
+                    options.push((choice.value.to_owned(), meta.fluent(choice.label)));
+                }
+                false
+            }
+            AdminListFilterKind::Dynamic => {
+                let dynamic = M::get_list_filter_options(state, filter, request).await?;
+                if dynamic.is_empty() {
+                    continue;
+                }
+                for option in dynamic {
+                    if option.value.is_empty() {
+                        continue;
+                    }
+                    let label = match option.label {
+                        FilterLabel::Text(text) => text,
+                        FilterLabel::MessageId(message_id) => meta.fluent(message_id),
+                    };
+                    let label = match option.count {
+                        Some(count) => format!("{label} ({count})"),
+                        None => label,
+                    };
+                    options.push((option.value, label));
+                }
+                true
+            }
+        };
+
+        let selected_value = selected.and_then(|value| {
+            options
+                .iter()
+                .any(|(option, _)| option == value)
+                .then(|| value.to_owned())
+        });
+        if let Some(value) = &selected_value {
+            values.push(ListFilterValue {
+                key: filter.key.to_owned(),
+                value: value.clone(),
+            });
+        }
+
+        let mut view_options = Vec::with_capacity(options.len() + 1);
+        view_options.push(FilterOptionView {
+            value: String::new(),
+            label: meta.fluent("all"),
+            selected: selected_value.is_none(),
+        });
+        for (value, label) in options {
+            view_options.push(FilterOptionView {
+                selected: selected_value.as_deref() == Some(value.as_str()),
+                value,
+                label,
+            });
+        }
+
+        views.push(FilterView {
+            key: filter.key.to_owned(),
+            title,
+            dropdown,
+            options: view_options,
+        });
+    }
+
+    Ok(ResolvedFilters { views, values })
+}
+
+fn list_page_location(
+    path: &str,
+    page: usize,
+    sort: Option<&ListOrder>,
+    filters: &[ListFilterValue],
+) -> String {
+    let query = list_page_url(page, sort, filters);
+    if query == "?" {
         path.to_owned()
     } else {
-        format!("{path}?page={page}")
+        format!("{path}{query}")
     }
 }
 

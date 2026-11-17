@@ -13,78 +13,117 @@
 
 {% block content %}
     {{ super() }}
-    <table class="admin-listing">
-      <thead>
-        <tr>
-        {% for column in list.columns -%}
-          <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
-          {%- if let Some(sort_url) = column.sort_url -%}
-          <a href="{{ sort_url }}">{{ column.title }}</a>
-          {%- else -%}
-          {{ column.title }}
-          {%- endif -%}
-          </th>
-        {% endfor -%}
-        </tr>
-      </thead>
-      <tbody>
-    {% if rows.is_empty() %}
-        <tr>
-          <td class="admin-empty" colspan="{{ admin_meta.list_columns.len() }}">{{ "no-items" | i18n::t }}</td>
-        </tr>
-    {% endif %}
-    {% for row in rows %}
-        <tr>
-        {%- for col in admin_meta.list_columns %}
-          <td>
-          {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
-          {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}">{% endif -%}
-          {%- let json_value = row.get(col).unwrap() -%}
-          {%- match json_value -%}
-            {%- when serde_json::Value::String with (value) -%}
-              {{- value -}}
-            {%- when serde_json::Value::Bool with (value) -%}
-            <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
-            {%- when _ -%}
-              {{- json_value -}}
-          {%~ endmatch %}
-          {%- if is_link_col %}</a>{% endif -%}
-          </td>
-        {%- endfor %}
-        </tr>
-    {% endfor %}
-      </tbody>
-    </table>
-    {% if list.total > 0 %}
-    <footer class="admin-list-footer">
-      <p class="admin-list-count">{{ list.showing_text }}</p>
-      {% if list.show_pagination %}
-      <nav class="admin-pagination" aria-label="{{ list.pagination_label }}">
-        <ul>
-          {% if list.has_previous %}
-          <li><a href="{{ list.previous_url }}" rel="prev">{{ list.previous_label }}</a></li>
-          {% else %}
-          <li><span aria-disabled="true">{{ list.previous_label }}</span></li>
-          {% endif %}
-          {% for link in list.page_links %}
-            {% if let Some(number) = link.number %}
-              {% if link.current %}
-              <li><span aria-current="page">{{ number }}</span></li>
-              {% else %}
-              <li><a href="{{ link.url }}">{{ number }}</a></li>
-              {% endif %}
-            {% else %}
-              <li><span aria-hidden="true">…</span></li>
-            {% endif %}
+    <div class="admin-list-layout{% if !list.filters.is_empty() %} with-filters{% endif %}">
+      {% if !list.filters.is_empty() %}
+      <aside class="admin-filters">
+        <h2>{{ "filters" | i18n::t }}</h2>
+        <form method="get" class="admin-filter-form">
+          {% for (name, value) in list.filter_hidden_inputs %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
           {% endfor %}
-          {% if list.has_next %}
-          <li><a href="{{ list.next_url }}" rel="next">{{ list.next_label }}</a></li>
-          {% else %}
-          <li><span aria-disabled="true">{{ list.next_label }}</span></li>
-          {% endif %}
-        </ul>
-      </nav>
+          {% for filter in list.filters %}
+          <fieldset>
+            <legend>{{ filter.title }}</legend>
+            {% if filter.dropdown %}
+            <select name="filter.{{ filter.key }}">
+              {% for option in filter.options %}
+              <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
+              {% endfor %}
+            </select>
+            {% else %}
+            {% for option in filter.options %}
+            <label>
+              <input type="radio" name="filter.{{ filter.key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
+              {{ option.label }}
+            </label>
+            {% endfor %}
+            {% endif %}
+          </fieldset>
+          {% endfor %}
+          <div class="admin-filter-actions">
+            <button type="submit">{{ "apply-filters" | i18n::t }}</button>
+            {% if list.has_active_filters %}
+            <a href="{{ list.clear_filters_url }}" role="button" class="outline secondary">{{ "clear-filters" | i18n::t }}</a>
+            {% endif %}
+          </div>
+        </form>
+      </aside>
       {% endif %}
-    </footer>
-    {% endif %}
+      <div class="admin-list-main">
+        <table class="admin-listing">
+          <thead>
+            <tr>
+            {% for column in list.columns -%}
+              <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
+              {%- if let Some(sort_url) = column.sort_url -%}
+              <a href="{{ sort_url }}">{{ column.title }}</a>
+              {%- else -%}
+              {{ column.title }}
+              {%- endif -%}
+              </th>
+            {% endfor -%}
+            </tr>
+          </thead>
+          <tbody>
+        {% if rows.is_empty() %}
+            <tr>
+              <td class="admin-empty" colspan="{{ admin_meta.list_columns.len() }}">{{ "no-items" | i18n::t }}</td>
+            </tr>
+        {% endif %}
+        {% for row in rows %}
+            <tr>
+            {%- for col in admin_meta.list_columns %}
+              <td>
+              {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
+              {%- if is_link_col %}<a href="{{admin_meta.link_value(row)}}">{% endif -%}
+              {%- let json_value = row.get(col).unwrap() -%}
+              {%- match json_value -%}
+                {%- when serde_json::Value::String with (value) -%}
+                  {{- value -}}
+                {%- when serde_json::Value::Bool with (value) -%}
+                <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
+                {%- when _ -%}
+                  {{- json_value -}}
+              {%~ endmatch %}
+              {%- if is_link_col %}</a>{% endif -%}
+              </td>
+            {%- endfor %}
+            </tr>
+        {% endfor %}
+          </tbody>
+        </table>
+        {% if list.total > 0 %}
+        <footer class="admin-list-footer">
+          <p class="admin-list-count">{{ list.showing_text }}</p>
+          {% if list.show_pagination %}
+          <nav class="admin-pagination" aria-label="{{ list.pagination_label }}">
+            <ul>
+              {% if list.has_previous %}
+              <li><a href="{{ list.previous_url }}" rel="prev">{{ list.previous_label }}</a></li>
+              {% else %}
+              <li><span aria-disabled="true">{{ list.previous_label }}</span></li>
+              {% endif %}
+              {% for link in list.page_links %}
+                {% if let Some(number) = link.number %}
+                  {% if link.current %}
+                  <li><span aria-current="page">{{ number }}</span></li>
+                  {% else %}
+                  <li><a href="{{ link.url }}">{{ number }}</a></li>
+                  {% endif %}
+                {% else %}
+                  <li><span aria-hidden="true">…</span></li>
+                {% endif %}
+              {% endfor %}
+              {% if list.has_next %}
+              <li><a href="{{ list.next_url }}" rel="next">{{ list.next_label }}</a></li>
+              {% else %}
+              <li><span aria-disabled="true">{{ list.next_label }}</span></li>
+              {% endif %}
+            </ul>
+          </nav>
+          {% endif %}
+        </footer>
+        {% endif %}
+      </div>
+    </div>
 {% endblock %}

@@ -16,6 +16,60 @@ table.admin-listing th[aria-sort="descending"]::after {
     font-size: 0.7em;
 }
 
+.admin-list-layout.with-filters {
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.admin-filters {
+    padding: 1rem;
+    border: var(--pico-border-width) solid var(--pico-muted-border-color);
+    border-radius: var(--pico-border-radius);
+}
+
+.admin-filters h2 {
+    font-size: 1rem;
+    margin-block-end: 0.75rem;
+}
+
+.admin-filters fieldset {
+    margin: 0 0 1rem;
+    padding: 0;
+    border: 0;
+}
+
+.admin-filters legend {
+    margin-block-end: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.admin-filters label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block: 0.15rem;
+    font-size: 0.875rem;
+}
+
+.admin-filters select {
+    margin-block-end: 0;
+}
+
+.admin-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (max-width: 768px) {
+    .admin-list-layout.with-filters {
+        grid-template-columns: 1fr;
+    }
+}
+
 table.admin-listing td.admin-empty {
     padding-block: 1.5rem;
     text-align: center;

@@ -1,4 +1,5 @@
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::routing::get;
 use axum::Router;
 use serde::de::DeserializeOwned;
@@ -11,7 +12,7 @@ use lahak_core::{
 };
 
 use super::errors::AdminError;
-use super::list::{AdminListConfig, ListPage, ListQuery};
+use super::list::{AdminListConfig, AdminListFilter, FilterOption, ListPage, ListQuery};
 use super::routes::{
     admin_item_add_post, admin_item_delete, admin_item_delete_confirm, admin_item_edit,
     admin_item_edit_post, admin_item_new, admin_list,
@@ -169,6 +170,18 @@ pub trait AdminCrudModule: Send + Sync + 'static {
         query: &ListQuery,
         request: &Request,
     ) -> Result<ListPage, AdminError>;
+
+    /// Return the options for a dynamic list filter.
+    ///
+    /// Static boolean and choice filters do not call this method. A dynamic
+    /// filter with no options is omitted from the list page.
+    async fn get_list_filter_options(
+        _state: &AppState,
+        _filter: &'static AdminListFilter,
+        _request: &Parts,
+    ) -> Result<Vec<FilterOption>, AdminError> {
+        Ok(Vec::new())
+    }
 
     async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
         Ok(None)

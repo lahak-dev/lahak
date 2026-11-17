@@ -115,14 +115,20 @@ fn order_by(ordering: &[ListOrder]) -> String {
 
 ```rust,ignore
 pub struct ListQuery {
-    pub page: usize,                  // 1-based
-    pub per_page: usize,              // always >= 1
-    pub ordering: Vec<ListOrder>,     // validated columns and directions
+    pub page: usize,                      // 1-based
+    pub per_page: usize,                  // always >= 1
+    pub ordering: Vec<ListOrder>,         // validated columns and directions
+    pub filters: Vec<ListFilterValue>,    // validated key/value selections
 }
 
 pub struct ListOrder {
     pub column: String,
     pub descending: bool,
+}
+
+pub struct ListFilterValue {
+    pub key: String,
+    pub value: String,
 }
 ```
 
@@ -133,6 +139,103 @@ is supplied by the module; `lahak-admin` never sees SQL column names.
 Non-SQL modules use exactly the same contract. For example, an in-memory module
 can sort, filter or slice its own collection and return the matching total.
 
+## Filters
+
+Filters are single-select. Declare them alongside the list configuration:
+
+```rust,ignore
+use lahak_admin::admin::list::{AdminFilterChoice, AdminListFilter};
+
+const USER_LIST: AdminListConfig = AdminListConfig::new()
+    .filters(&[
+        AdminListFilter::boolean("is_active"),
+        AdminListFilter::choices("language", &[
+            AdminFilterChoice::new("en", "english"),
+            AdminFilterChoice::new("he", "hebrew"),
+        ]),
+        AdminListFilter::dynamic("group").title("Group"),
+    ]);
+```
+
+- `boolean` renders All / Yes / No.
+- `choices` renders the declared static options.
+- `dynamic` asks the module for its options.
+- Set an explicit title with `.title("FluentMessageId")` when the key does not
+  match a translated column/message ID.
+
+Requests use one value per key:
+
+```text
+?filter.is_active=false
+?filter.group=<group-id>
+```
+
+Unknown keys and values that are not in the resolved options are ignored.
+Filtering resets to page 1. Sorting and pagination links preserve active
+filters, and the filter form preserves the current sort through hidden inputs.
+
+### Dynamic filter options
+
+Dynamic filters supply their options through the module:
+
+```rust,ignore
+use axum::http::request::Parts;
+use lahak_admin::admin::list::{AdminListFilter, FilterOption};
+
+async fn get_list_filter_options(
+    state: &AppState,
+    filter: &'static AdminListFilter,
+    _request: &Parts,
+) -> Result<Vec<FilterOption>, AdminError> {
+    match filter.key {
+        "group" => Ok(
+            sqlx::query_as::<_, (uuid::Uuid, String)>(
+                "SELECT id, name FROM groups ORDER BY name",
+            )
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(AdminError::internal)?
+            .into_iter()
+            .map(|(id, name)| FilterOption::text(id.to_string(), name))
+            .collect(),
+        ),
+        _ => Ok(Vec::new()),
+    }
+}
+```
+
+`FilterOption::text` supplies a display-ready label such as a group or tag
+name. `FilterOption::message` supplies a Fluent message ID instead.
+`FilterOption::with_count` is optional and renders a count next to the label.
+A dynamic filter that returns no options is omitted from the page.
+
+The request `Parts` are available for request-aware option loading, such as
+tenant or permission scoping. They are metadata only; the filter values still
+come from `ListQuery`.
+
+### Apply filters in `get_list`
+
+The framework validates the selected values; the module still maps them to its
+own data source and binds them as parameters:
+
+```rust,ignore
+if let Some(value) = query.filter("is_active") {
+    let value: bool = value.parse().map_err(AdminError::bad_request)?;
+    builder.push(" AND is_active = ").push_bind(value);
+}
+if let Some(group_id) = query.filter("group") {
+    let group_id: uuid::Uuid = group_id.parse().map_err(AdminError::bad_request)?;
+    builder.push(
+        " AND EXISTS (SELECT 1 FROM users_groups ug \
+         WHERE ug.user_id = users.id AND ug.group_id = ",
+    )
+    .push_bind(group_id)
+    .push(")");
+}
+```
+
+Apply the same predicates to the count and row queries.
+
 ## Request behavior
 
 The list parameters are:
@@ -142,6 +245,7 @@ The list parameters are:
 | `page=N` | Requested page; invalid or zero values fall back to page 1 |
 | `sort=column` | Sort by a declared sortable column |
 | `dir=asc\|desc` | Sort direction; defaults to ascending |
+| `filter.<key>=value` | Single-select filter; unknown values are ignored |
 | `all=1` | Ignored |
 | `per_page=...` | Ignored |
 
@@ -159,6 +263,7 @@ The list template renders:
 - an empty-state row when there are no matches;
 - “Showing X–Y of Z”;
 - sortable column headers with `aria-sort` and a direction indicator;
+- a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns;
 - previous/next links and a bounded set of page numbers with ellipses;
 - translations through the admin catalog.
 
@@ -172,6 +277,11 @@ Pagination links preserve the selected ordering, and sort links reset to page
 | `pagination` | Pagination navigation label |
 | `previous` | Previous-page link |
 | `next` | Next-page link |
+| `filters` | Filter sidebar heading |
+| `all` | “All” filter option |
+| `yes` / `no` | Boolean filter options |
+| `apply-filters` | Filter form submit |
+| `clear-filters` | Clear-filters action |
 
 ## Migrating a module
 
@@ -195,6 +305,7 @@ async fn get_list(
 ```
 
 Existing handlers should add a count query, apply `LIMIT`/`OFFSET`, map
-`query.ordering` to their own ordering mechanism, and return the matching total.
-Add a unique tie-breaker to the ordering (usually the primary key) so rows
-cannot move between pages when sort values are equal.
+`query.ordering` to their own ordering mechanism, apply `query.filters` to both
+the count and row queries, and return the matching total. Add a unique
+tie-breaker to the ordering (usually the primary key) so rows cannot move
+between pages when sort values are equal.

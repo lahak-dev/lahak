@@ -70,6 +70,37 @@ fn next_page_href(body: &str) -> Option<String> {
         .and_then(|link| link.value().attr("href").map(str::to_owned))
 }
 
+fn checked_filter_value(body: &str, filter_key: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse(&format!(
+        r#"input[type="radio"][name="filter.{filter_key}"]"#
+    ))
+    .unwrap();
+    document
+        .select(&selector)
+        .find(|input| input.value().attr("checked").is_some())
+        .and_then(|input| input.value().attr("value").map(str::to_owned))
+}
+
+fn selected_filter_option(body: &str, filter_key: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector =
+        Selector::parse(&format!(r#"select[name="filter.{filter_key}"] option"#)).unwrap();
+    document
+        .select(&selector)
+        .find(|option| option.value().attr("selected").is_some())
+        .and_then(|option| option.value().attr("value").map(str::to_owned))
+}
+
+fn hidden_input_value(body: &str, name: &str) -> Option<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse(&format!(r#"input[type="hidden"][name="{name}"]"#)).unwrap();
+    document
+        .select(&selector)
+        .next()
+        .and_then(|input| input.value().attr("value").map(str::to_owned))
+}
+
 fn position(names: &[String], name: &str) -> usize {
     names
         .iter()
@@ -296,6 +327,33 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         Some("?sort=username&dir=desc&page=2")
     );
 
+    // Filters are preserved by sort and pagination links, and sorting is
+    // preserved by the filter form.
+    let body = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?filter.is_active=true&sort=username&dir=desc"
+        )))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        next_page_href(&body).as_deref(),
+        Some("?sort=username&dir=desc&filter.is_active=true&page=2")
+    );
+    assert_eq!(
+        listing_header_link(&body, "User name").as_deref(),
+        Some("?sort=username&filter.is_active=true")
+    );
+    assert_eq!(
+        hidden_input_value(&body, "sort").as_deref(),
+        Some("username")
+    );
+    assert_eq!(hidden_input_value(&body, "dir").as_deref(), Some("desc"));
+    assert_eq!(hidden_input_value(&body, "page"), None);
+
     let resp = client
         .get(ctx.url(&format!("{user_list_url}?page=999")))
         .send()
@@ -303,6 +361,19 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         .unwrap();
     assert_eq!(resp.status(), StatusCode::SEE_OTHER);
     assert_eq!(resp.headers()[LOCATION], format!("{user_list_url}?page=2"));
+
+    let resp = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?filter.is_active=true&sort=username&dir=desc&page=999"
+        )))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        resp.headers()[LOCATION],
+        format!("{user_list_url}?sort=username&dir=desc&filter.is_active=true&page=2")
+    );
 }
 
 #[test_context(TestContext)]
@@ -387,6 +458,158 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     assert_eq!(
         listing_header_aria_sort(&body, "User name").as_deref(),
         Some("ascending")
+    );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_static_filters(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_admin, is_superuser, is_active)
+         VALUES ('active-admin@example.com', 'active-admin', 'x', TRUE, FALSE, TRUE),
+                ('inactive@example.com', 'inactive-user', 'x', FALSE, FALSE, FALSE),
+                ('other-superuser@example.com', 'other-superuser', 'x', FALSE, TRUE, TRUE)",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?filter.is_active=false")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "inactive-user"));
+    assert!(!names.iter().any(|name| name == "active-admin"));
+    assert!(!names.iter().any(|name| name == "other-superuser"));
+    assert_eq!(
+        checked_filter_value(&body, "is_active").as_deref(),
+        Some("false")
+    );
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?filter.is_admin=true")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "active-admin"));
+    assert!(!names.iter().any(|name| name == "inactive-user"));
+    assert!(!names.iter().any(|name| name == "other-superuser"));
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?filter.is_superuser=true")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "other-superuser"));
+    assert!(!names.iter().any(|name| name == "active-admin"));
+    assert!(!names.iter().any(|name| name == "inactive-user"));
+
+    // Unknown filter keys and invalid values are ignored.
+    let body = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?filter.unknown=true&filter.is_active=maybe"
+        )))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "active-admin"));
+    assert!(names.iter().any(|name| name == "inactive-user"));
+    assert_eq!(
+        checked_filter_value(&body, "is_active").as_deref(),
+        Some("")
+    );
+
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("סינון"), "{body}");
+    assert!(body.contains("הכל"), "{body}");
+    assert!(body.contains("כן"), "{body}");
+    assert!(body.contains("לא"), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active)
+         VALUES ('group-member@example.com', 'group-member', 'x', TRUE),
+                ('group-outsider@example.com', 'group-outsider', 'x', TRUE)",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let group_id: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO groups (name) VALUES ('Filter Group') RETURNING id")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let member_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM users WHERE username = 'group-member'")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+        .bind(member_id)
+        .bind(group_id)
+        .execute(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?filter.group={group_id}")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "group-member"));
+    assert!(!names.iter().any(|name| name == "group-outsider"));
+    assert!(!names.iter().any(|name| name == &operator.username));
+    assert!(body.contains("Filter Group"));
+    let group_id_text = group_id.to_string();
+    assert_eq!(
+        selected_filter_option(&body, "group").as_deref(),
+        Some(group_id_text.as_str())
     );
 }
 

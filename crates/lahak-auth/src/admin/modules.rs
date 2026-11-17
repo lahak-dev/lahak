@@ -2,6 +2,7 @@ use std::str::FromStr;
 
 use askama::Template;
 use axum::extract::Request;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{
     extract::{Path, State},
@@ -17,7 +18,9 @@ use crate::admin::forms::{
 use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
-use lahak_admin::admin::list::{AdminListConfig, ListOrder, ListPage, ListQuery};
+use lahak_admin::admin::list::{
+    AdminListConfig, AdminListFilter, FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
+};
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::AdminMeta;
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
@@ -63,6 +66,51 @@ fn order_by(ordering: &[ListOrder], columns: &[(&str, &str)]) -> String {
     parts.join(", ")
 }
 
+fn parse_bool_filter(value: &str) -> Result<bool, AdminError> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(AdminError::bad_request("invalid boolean filter value")),
+    }
+}
+
+fn apply_user_filters(
+    builder: &mut sqlx::QueryBuilder<sqlx::Postgres>,
+    filters: &[ListFilterValue],
+) -> Result<(), AdminError> {
+    for filter in filters {
+        match filter.key.as_str() {
+            "is_admin" => {
+                builder
+                    .push(" AND is_admin = ")
+                    .push_bind(parse_bool_filter(&filter.value)?);
+            }
+            "is_superuser" => {
+                builder
+                    .push(" AND is_superuser = ")
+                    .push_bind(parse_bool_filter(&filter.value)?);
+            }
+            "is_active" => {
+                builder
+                    .push(" AND is_active = ")
+                    .push_bind(parse_bool_filter(&filter.value)?);
+            }
+            "group" => {
+                let group_id = uuid::Uuid::from_str(&filter.value).map_err(invalid_id)?;
+                builder
+                    .push(
+                        " AND EXISTS (SELECT 1 FROM users_groups ug \
+                         WHERE ug.user_id = users.id AND ug.group_id = ",
+                    )
+                    .push_bind(group_id)
+                    .push(")");
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 pub(crate) struct UserAdmin {}
 
 const USER_META: AdminMeta = AdminMeta::new(
@@ -76,7 +124,13 @@ const USER_META: AdminMeta = AdminMeta::new(
 const USER_LIST: AdminListConfig = AdminListConfig::new()
     // Boolean columns are better exposed as filters than as sort keys.
     .sortable(&["username", "email"])
-    .default_ordering(&["username"]);
+    .default_ordering(&["username"])
+    .filters(&[
+        AdminListFilter::boolean("is_admin"),
+        AdminListFilter::boolean("is_superuser"),
+        AdminListFilter::boolean("is_active"),
+        AdminListFilter::dynamic("group").title("Group"),
+    ]);
 
 #[async_trait::async_trait]
 impl AdminCrudModule for UserAdmin {
@@ -108,7 +162,11 @@ impl AdminCrudModule for UserAdmin {
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        let mut count_builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM users WHERE TRUE");
+        apply_user_filters(&mut count_builder, &query.filters)?;
+        let total: i64 = count_builder
+            .build_query_scalar()
             .fetch_one(&state.db_pool)
             .await
             .map_err(database_error)?;
@@ -119,17 +177,13 @@ impl AdminCrudModule for UserAdmin {
         }
 
         let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
-            "SELECT id, username, email, is_admin, is_superuser, is_active FROM users",
+            "SELECT id, username, email, is_admin, is_superuser, is_active \
+             FROM users WHERE TRUE",
         );
+        apply_user_filters(&mut builder, &query.filters)?;
         builder.push(" ORDER BY ").push(order_by(
             &query.ordering,
-            &[
-                ("username", "username"),
-                ("email", "email"),
-                ("is_admin", "is_admin"),
-                ("is_superuser", "is_superuser"),
-                ("is_active", "is_active"),
-            ],
+            &[("username", "username"), ("email", "email")],
         ));
         builder.push(" LIMIT ").push_bind(query.per_page as i64);
         builder
@@ -146,6 +200,25 @@ impl AdminCrudModule for UserAdmin {
             .collect();
 
         Ok(ListPage::new(rows, total))
+    }
+
+    async fn get_list_filter_options(
+        state: &AppState,
+        filter: &'static AdminListFilter,
+        _request: &Parts,
+    ) -> Result<Vec<FilterOption>, AdminError> {
+        match filter.key {
+            "group" => Ok(sqlx::query_as::<_, (uuid::Uuid, String)>(
+                "SELECT id, name FROM groups ORDER BY name",
+            )
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(database_error)?
+            .into_iter()
+            .map(|(id, name)| FilterOption::text(id.to_string(), name))
+            .collect()),
+            _ => Ok(Vec::new()),
+        }
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
