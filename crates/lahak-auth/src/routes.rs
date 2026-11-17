@@ -1,6 +1,12 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
 use askama::Template;
-use axum::http::StatusCode;
+use axum::extract::ConnectInfo;
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::Extension;
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
 use lahak_derive::TemplateResponse;
@@ -12,7 +18,11 @@ use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::LahakForm;
 use lahak_core::i18n;
 
-use super::{forms::LoginForm, session::AuthSession};
+use super::{
+    forms::LoginForm,
+    rate_limit::{login_attempt_key, LoginRateLimiter},
+    session::AuthSession,
+};
 
 /// Login page template
 #[derive(Template, TemplateResponse)]
@@ -55,6 +65,8 @@ pub async fn do_login(
     meta: TemplateMeta,
     mut auth_session: AuthSession,
     HxRequest(hx_request): HxRequest,
+    Extension(limiter): Extension<Arc<LoginRateLimiter>>,
+    connect_info: Option<Extension<ConnectInfo<SocketAddr>>>,
     CsrfProtectedForm(mut creds): CsrfProtectedForm<LoginForm>,
 ) -> impl IntoResponse {
     if !creds.is_valid() {
@@ -66,11 +78,24 @@ pub async fn do_login(
         return (StatusCode::BAD_REQUEST, template).into_response();
     }
 
+    let client_ip = connect_info.map(|Extension(ConnectInfo(address))| address.ip());
+    let limit_key = login_attempt_key(&creds.username, client_ip);
+    if let Err(retry_after) = limiter.check(&limit_key) {
+        tracing::warn!(
+            target: "lahak::audit",
+            action = "auth.login.rate_limited",
+            outcome = "denied",
+            "login rate limited"
+        );
+        return rate_limited(retry_after);
+    }
+
     // Authenticate
     let auth_result = auth_session.authenticate(creds.clone()).await;
     let user = match auth_result {
         Ok(Some(user)) => user,
         Ok(None) => {
+            limiter.record_failure(&limit_key);
             // Login failed
             creds
                 .add_error_to_field("__global__", &ValidationError::new("login-failed"))
@@ -94,11 +119,24 @@ pub async fn do_login(
         tracing::error!(%error, "failed to persist login session");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
+    limiter.record_success(&limit_key);
     if !hx_request {
         return Redirect::to("/").into_response();
     } else {
         return (HxRedirect("/".to_string()), "").into_response();
     }
+}
+
+fn rate_limited(retry_after: Duration) -> Response {
+    let seconds = retry_after
+        .as_secs()
+        .saturating_add(u64::from(retry_after.subsec_nanos() > 0))
+        .max(1);
+    let mut response = (StatusCode::TOO_MANY_REQUESTS, "Too many login attempts").into_response();
+    if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
+        response.headers_mut().insert(header::RETRY_AFTER, value);
+    }
+    response
 }
 
 /// Logout handler

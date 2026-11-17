@@ -7,6 +7,7 @@ pub mod forms;
 mod i18n;
 mod migrations;
 pub mod models;
+pub mod rate_limit;
 pub mod routes;
 pub mod session;
 

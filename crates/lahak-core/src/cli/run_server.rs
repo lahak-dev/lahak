@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use tokio::{net::TcpListener, signal, task::AbortHandle};
 use tower_sessions_core::ExpiredDeletion;
 use tower_sessions_sqlx_store::PostgresStore;
@@ -23,10 +25,13 @@ pub async fn run_server(
             .clone()
             .continuously_delete_expired(tokio::time::Duration::from_secs(900)),
     );
-    axum::serve(listener, app.into_make_service())
-        .with_graceful_shutdown(shutdown_signal(deletion_task.abort_handle()))
-        .await
-        .unwrap();
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal(deletion_task.abort_handle()))
+    .await
+    .unwrap();
 }
 
 async fn shutdown_signal(deletion_task_abort_handle: AbortHandle) {

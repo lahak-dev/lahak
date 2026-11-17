@@ -10,7 +10,7 @@ use lahak_demo::{auth::models::User, core::configuration::settings::DatabaseSett
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
 use sqlx::PgPool;
-use std::{path::PathBuf, sync::Once};
+use std::{net::SocketAddr, path::PathBuf, sync::Once};
 use test_context::AsyncTestContext;
 use tokio::task::JoinHandle;
 use tower_sessions_sqlx_store::PostgresStore;
@@ -102,9 +102,12 @@ pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>
     let port = listener.local_addr().unwrap().port();
 
     let server_handle = tokio::spawn(async move {
-        axum::serve(listener, app.into_make_service())
-            .await
-            .unwrap();
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
     });
 
     (format!("http://127.0.0.1:{port}"), server_handle)

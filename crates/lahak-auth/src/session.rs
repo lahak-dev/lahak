@@ -274,6 +274,7 @@ pub async fn load_auth_session(
     mut request: Request,
     next: Next,
 ) -> Response {
+    let login_limiter = config.login_limiter();
     let auth_session = match AuthSession::from_stored(config, session).await {
         Ok(session) => session,
         Err(error) => {
@@ -289,6 +290,7 @@ pub async fn load_auth_session(
 
     request.extensions_mut().insert(auth_session);
     request.extensions_mut().insert(template_user);
+    request.extensions_mut().insert(login_limiter);
 
     next.run(request).await
 }

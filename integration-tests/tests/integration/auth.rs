@@ -62,6 +62,24 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn repeated_failed_logins_are_rate_limited(ctx: &mut TestContext) {
+    let client = get_client(true, None);
+    let user = FakeUser::fake();
+
+    for _ in 0..10 {
+        let resp = get_login_response(&client, ctx, &user).await;
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(resp.headers().get("retry-after").is_some());
+    let body = resp.text().await.unwrap();
+    assert!(!body.contains(&user.username), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn failed_login_does_not_reflect_the_submitted_password(ctx: &mut TestContext) {
     let client = get_client(true, None);
     let token = get_authentication_token(&client, ctx, LOGIN_URL).await;

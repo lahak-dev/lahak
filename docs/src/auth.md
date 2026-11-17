@@ -49,10 +49,39 @@ nonexistent usernames are checked against a dummy hash with the same hasher and
 work factor as real passwords so response timing does not reveal whether a
 username exists. Password forms require at least eight characters.
 
-Rate limiting and account lockout are deployment policy. Put a rate limit in
-front of `/auth/login` (and the admin login flow) at the reverse proxy or
-gateway, and monitor failed login and authorization events. The application does
-not attempt distributed rate limiting itself.
+Lahak also applies an in-process login rate limit. By default a key (client
+address plus normalized username) is locked for five minutes after ten failed
+attempts, and the process has a global budget of 120 login attempts per minute.
+Blocked attempts receive `429 Too Many Requests` with a `Retry-After` header.
+The limiter is per process, not distributed: put a rate limit in front of
+`/auth/login` (and the admin login flow) at the reverse proxy or gateway as
+well, and monitor failed login and authorization events.
+
+The default server serves with connection information so the limiter can key by
+client address. Custom hosts using `lahak::build_application` should serve the
+router with `into_make_service_with_connect_info::<SocketAddr>()`; otherwise the
+limiter falls back to the username-only key. When the application is behind a
+proxy, apply the proxy's own rate limit rather than trusting client-supplied
+forwarded headers.
+
+Custom hosts can tune the thresholds:
+
+```rust,ignore
+use std::sync::Arc;
+use std::time::Duration;
+use lahak::auth::backend::AuthConfig;
+use lahak::auth::rate_limit::LoginRateLimiter;
+
+let auth_config = AuthConfig::single(backend).with_login_limiter(Arc::new(
+    LoginRateLimiter::new(
+        10,                       // failures per key
+        Duration::from_secs(300), // observation window
+        Duration::from_secs(300), // lockout
+        120,                      // global attempts per process
+        Duration::from_secs(60),
+    ),
+));
+```
 
 ## Multiple backends
 

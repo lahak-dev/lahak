@@ -11,6 +11,7 @@ use super::{
     errors::AuthError,
     forms::LoginForm,
     models::{Permission, User},
+    rate_limit::LoginRateLimiter,
 };
 
 /// Credentials passed to authentication backends.
@@ -80,6 +81,7 @@ impl From<&LoginForm> for Credentials {
 #[derive(Clone)]
 pub struct AuthConfig {
     backends: Arc<[Arc<dyn AuthBackend>]>,
+    login_limiter: Arc<LoginRateLimiter>,
 }
 
 impl AuthConfig {
@@ -101,12 +103,24 @@ impl AuthConfig {
 
         Self {
             backends: backends.into(),
+            login_limiter: Arc::new(LoginRateLimiter::default()),
         }
     }
 
     /// Creates a configuration with a single backend.
     pub fn single(backend: Arc<dyn AuthBackend>) -> Self {
         Self::new(vec![backend])
+    }
+
+    /// Replace the login rate limiter.
+    pub fn with_login_limiter(mut self, limiter: Arc<LoginRateLimiter>) -> Self {
+        self.login_limiter = limiter;
+        self
+    }
+
+    /// Return the shared login rate limiter.
+    pub fn login_limiter(&self) -> Arc<LoginRateLimiter> {
+        Arc::clone(&self.login_limiter)
     }
 
     pub(crate) fn backends(&self) -> &[Arc<dyn AuthBackend>] {
