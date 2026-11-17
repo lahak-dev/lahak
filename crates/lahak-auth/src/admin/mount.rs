@@ -1,0 +1,50 @@
+//! Mount the reusable admin site on top of this crate's auth integration.
+
+use std::sync::Arc;
+
+use axum::{middleware, Extension, Router};
+
+use lahak_admin::AdminSite;
+use lahak_core::{
+    admin::AdminAuthorizer, app::AppRegistration, configuration::Settings,
+    i18n::AppTranslationContext, state::AppState,
+};
+
+use super::access::{admin_guard, AuthAdminAuthorizer};
+
+/// Build the admin router, gated by the built-in auth integration and mounted
+/// at `settings.application.admin_url`.
+///
+/// The router is returned unattached; the host merges it into its own router so
+/// the admin site inherits the host's layer stack (sessions, CSRF, trailing
+/// slash, tracing, ...).
+pub fn mount_admin(settings: &Settings, registrations: &[AppRegistration]) -> Router<AppState> {
+    mount_admin_with(settings, registrations, AuthAdminAuthorizer)
+}
+
+/// Like [`mount_admin`], but with a caller-supplied authorizer.
+///
+/// Use this when the site-wide auth gate should still be [`admin_guard`] but
+/// per-model permissions are resolved by a different backend.
+pub fn mount_admin_with<A>(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+    authorizer: A,
+) -> Router<AppState>
+where
+    A: AdminAuthorizer,
+{
+    let site = AdminSite::from_registrations(registrations);
+    let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(authorizer);
+
+    let routes = site
+        .routes()
+        .layer(Extension(authorizer))
+        .layer(Extension(AppTranslationContext::new(
+            "auth-admin".to_owned(),
+            Some(&*lahak_admin::LOCALES),
+        )))
+        .layer(middleware::from_fn(admin_guard));
+
+    Router::<AppState>::new().nest(&settings.application.admin_url, routes)
+}

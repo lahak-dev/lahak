@@ -29,6 +29,19 @@ assets and translations are provided by the host's `lahak-admin` integration.
 The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the
 built-in auth integration supplies `AuthAdminAuthorizer`.
 
+The `lahak-auth` integration bundles this wiring behind its `admin` feature:
+
+```rust,ignore
+let routes = lahak_core::app::get_routes(&registrations);
+#[cfg(feature = "admin")]
+let routes = routes.merge(lahak_auth::admin::mount_admin(settings, &registrations));
+```
+
+`mount_admin` builds the `AdminSite`, applies `AuthAdminAuthorizer`, the admin
+catalog, and the `admin_guard` gate, and nests the result at
+`settings.application.admin_url`. Use `mount_admin_with` to keep the gate but
+resolve per-model permissions through a different authorizer.
+
 ## Access and permissions
 
 Admin access has two levels:

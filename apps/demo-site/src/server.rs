@@ -67,7 +67,7 @@ pub async fn get_listener_and_application(
 
     let routes = lahak_core::app::get_routes(&registrations);
     #[cfg(feature = "admin")]
-    let routes = routes.merge(get_admin_routes(settings, &registrations));
+    let routes = routes.merge(lahak_auth::admin::mount_admin(settings, &registrations));
 
     let slash_middleware = TrailingSlash::from_routes(
         routes.clone(),
@@ -117,31 +117,4 @@ pub fn register_apps() -> Vec<AppRegistration> {
     let registrations = vec![homepage_and_health::register(), auth::register()];
     lahak_core::app::validate_registrations(&registrations).expect("invalid app registrations");
     registrations
-}
-
-#[cfg(feature = "admin")]
-fn get_admin_routes(
-    settings: &Settings,
-    registrations: &[AppRegistration],
-) -> Router<lahak_core::state::AppState> {
-    use axum::Extension;
-    use lahak_admin::AdminSite;
-    use lahak_core::{admin::AdminAuthorizer, i18n::AppTranslationContext, state::AppState};
-
-    let site = registrations
-        .iter()
-        .flat_map(|registration| registration.admin_modules())
-        .fold(AdminSite::default(), |site, module| {
-            site.register(module.as_ref())
-        });
-    let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(lahak_auth::admin::AuthAdminAuthorizer);
-    let routes = site
-        .routes()
-        .layer(Extension(authorizer))
-        .layer(Extension(AppTranslationContext::new(
-            "auth-admin".to_owned(),
-            Some(&*lahak_admin::LOCALES),
-        )))
-        .layer(middleware::from_fn(lahak_auth::admin::admin_guard));
-    Router::<AppState>::new().nest(&settings.application.admin_url, routes)
 }
