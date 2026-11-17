@@ -14,7 +14,7 @@ stable ID that is unique within the host:
 
 ```rust,ignore
 use axum::{routing::get, Router};
-use lahak_core::{app::AppRegistration, state::AppState};
+use lahak::core::{app::AppRegistration, state::AppState};
 
 async fn index() -> &'static str {
     "Hello from the blog app"
@@ -71,7 +71,7 @@ static-file fallback:
 
 ```rust,ignore
 use axum::middleware;
-use lahak_core::http::trailing_slash::{self, TrailingSlash};
+use lahak::core::http::trailing_slash::{self, TrailingSlash};
 
 let slash_middleware = TrailingSlash::from_routes(
     routes.clone(),
@@ -90,8 +90,8 @@ let app = Router::new()
 
 ## Register apps with the host
 
-The host calls each app's `register` function and passes the resulting values
-to the application and CLI setup:
+The host calls each app's `register` function and returns the resulting values
+from its `register_apps` function:
 
 ```rust,ignore
 pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
@@ -99,23 +99,24 @@ pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
 }
 ```
 
-The host should validate the complete list after assembling it:
+Pass that function to `lahak::run`, which validates the complete list, builds
+the CLI registry, and dispatches:
 
 ```rust,ignore
-let registrations = register_apps(&settings);
-lahak_core::app::validate_registrations(&registrations)?;
+fn main() -> Result<(), lahak::Error> {
+    lahak::run(my_site::register_apps)
+}
 ```
 
 `validate_registrations` rejects empty IDs, IDs containing characters other
 than ASCII letters, digits, hyphens, and underscores, duplicate IDs, and
 duplicate app CLI command names. App commands are added to the shared CLI
-registry with `lahak_core::app::CliCommandRegistry::register_apps`; core and
+registry with `lahak::core::app::CliCommandRegistry::register_apps`; core and
 host commands are registered with `CliCommandRegistry::register`. The host then
 calls `Args::build_cli` (or `Args::parse`) with the complete registry to
-validate
-command names, including conflicts between app and built-in commands. The
-project's `register_apps` helper validates app registrations before they are
-used to build the CLI.
+validate command names, including conflicts between app and built-in commands.
+Custom hosts that build their own registry should validate the registrations
+before using them.
 
 ## Routes and URL roots
 
@@ -166,7 +167,7 @@ are local to an app; the stable app ID makes the full identity unambiguous:
 `blog:0001_create_posts`.
 
 ```rust,ignore
-use lahak_core::migrations::{AppMigration, MigrationDependency};
+use lahak::core::migrations::{AppMigration, MigrationDependency};
 
 const MIGRATIONS: &[AppMigration] = &[
     AppMigration::new(

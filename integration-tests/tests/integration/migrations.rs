@@ -1,12 +1,12 @@
 use crate::common::TestContext;
 use lahak_demo::core::migrations::migration_status;
-use lahak_demo::server::register_apps;
+use lahak_demo::register_apps;
 use test_context::test_context;
 
 #[test_context(TestContext)]
 #[tokio::test]
 async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestContext) {
-    let registrations = register_apps();
+    let registrations = register_apps(&ctx.settings);
     let migrations = migration_status(&ctx.db_pool, &registrations)
         .await
         .unwrap();

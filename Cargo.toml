@@ -2,6 +2,7 @@
 members = [
     "apps/demo-site",
     "integration-tests",
+    "crates/lahak",
     "crates/lahak_derive",
     "crates/lahak-core",
     "crates/lahak-auth",

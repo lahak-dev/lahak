@@ -1,10 +1,11 @@
 pub mod homepage;
 
-use lahak_core::app::AppRegistration;
+use crate::core::app::AppRegistration;
+use crate::core::configuration::Settings;
 
-pub fn register_apps() -> Vec<AppRegistration> {
+pub fn register_apps(_settings: &Settings) -> Vec<AppRegistration> {
     let registrations = vec![homepage::register(), crate::auth::register()];
-    lahak_core::app::validate_registrations(&registrations)
+    crate::core::app::validate_registrations(&registrations)
         .expect("invalid app registrations");
     registrations
 }

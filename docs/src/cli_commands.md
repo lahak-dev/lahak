@@ -13,7 +13,7 @@ CLI at startup. Each app owns its routes, permissions, and CLI registration.
 ### 1. App Registration
 
 Each app exposes a `register` function returning an `AppRegistration` from
-`lahak_core::app`. Give the app a stable, unique ID and specify its route root:
+`lahak::core::app`. Give the app a stable, unique ID and specify its route root:
 
 ```rust
 pub fn register() -> AppRegistration {
@@ -44,23 +44,26 @@ pub trait CliCommandHandler: Send + Sync {
 
 ### 3. Command Registration Flow
 
-1. **App Registration**: `server::register_apps` calls each app's `register`
-   function.
-2. **Command Registration**: `lahak-core` registers built-in commands; the
-   host registers commands such as `run-server`; app commands come from
-   `AppRegistration`.
+1. **App Registration**: `lahak::run` calls the host's `register_apps` function,
+   which calls each app's `register` function.
+2. **Command Registration**: `lahak-core` registers built-in commands, `lahak`
+   registers `run-server`, and app commands come from `AppRegistration`.
 3. **CLI Building**: `Args::build_cli` builds Clap from the shared
    `CliCommandRegistry` and validates command-name conflicts.
 4. **Command Parsing and Dispatch**: `Args::parse` parses the command, and
    `CliCommandRegistry` routes it to its registered handler.
 
-The host assembles the registry once at startup:
+Applications using `lahak::run` get this wiring automatically. A custom host
+that builds its own registry can register the same command:
 
 ```rust,ignore
+use lahak::core::app::CliCommandRegistry;
+use lahak::core::cli::args::Args;
+
 let mut cli = CliCommandRegistry::default();
 cli.register_apps(&registrations)?;
-lahak_core::cli::commands::register(&mut cli);
-server::register_cli_commands(&mut cli);
+lahak::core::cli::commands::register(&mut cli);
+lahak::server::register_cli_commands(&mut cli);
 
 let args = Args::parse(&cli);
 ```
@@ -76,8 +79,8 @@ Create a new file in your app's directory (e.g., `src/auth/cli.rs`):
 
 ```rust
 use clap::{ArgMatches, Command};
-use lahak_core::app::CliCommandHandler;
-use lahak_core::configuration::Settings;
+use lahak::core::app::CliCommandHandler;
+use lahak::core::configuration::Settings;
 
 pub struct AuthCliHandler;
 
@@ -129,7 +132,7 @@ pub fn get_auth_commands() -> Vec<Command> {
 In your app's `mod.rs`, add the CLI module:
 
 ```rust
-use lahak_core::app::AppRegistration;
+use lahak::core::app::AppRegistration;
 
 mod cli;
 
@@ -169,9 +172,10 @@ Core commands (registered in `lahak-core/src/cli/commands.rs`) include:
 - `show-migrations`: Display migration status
 - `collect-static`: Export embedded static files to a directory
 
-These are framework-level commands that don't belong to any specific app. The
-host registers `run-server` in `src/server.rs`, because constructing the server
-depends on the host application's routes and middleware.
+These are framework-level commands that don't belong to any specific app.
+`lahak` registers `run-server` alongside them because the default server
+assembly lives in that crate. Applications that build a custom server can
+register their own `run-server` instead.
 
 `migrate` collects migration sets from registered apps, validates their
 dependencies, and applies pending migrations in topological order.
@@ -229,18 +233,20 @@ app's domain:
 
 ```
 main.rs
-  ├─→ Call each app's register function
-   │     ├─→ auth::register → auth routes, CLI commands, and admin modules
-   │     ├─→ homepage_and_health::register → no commands
-   │
-   ├─→ Populate CliCommandRegistry
-   │     ├─→ Core commands → lahak-core
-   │     ├─→ Host commands → server module (run-server)
-   │     └─→ App commands → AppRegistration
-   │
-   ├─→ Build CLI and parse arguments from the registry
-   │
-   └─→ Dispatch through the registered command handler
+  ├─→ lahak::run(register_apps)
+  │     ├─→ Load configuration and initialize tracing
+  │     ├─→ Call the host's register_apps
+  │     │     ├─→ auth::register → auth routes, CLI commands, and admin modules
+  │     │     └─→ homepage_and_health::register → no commands
+  │     │
+  │     ├─→ Populate CliCommandRegistry
+  │     │     ├─→ Core commands → lahak-core
+  │     │     ├─→ run-server → lahak
+  │     │     └─→ App commands → AppRegistration
+  │     │
+  │     ├─→ Build CLI and parse arguments from the registry
+  │     │
+  │     └─→ Dispatch through the registered command handler
 ```
 
 ## Advanced Usage
@@ -250,7 +256,7 @@ main.rs
 Commands can access the database through the `Settings`:
 
 ```rust
-use lahak_core::db::{get_db_conn, ConnOpts::WithDB};
+use lahak::core::db::{get_db_conn, ConnOpts::WithDB};
 
 async fn handle_command(
     &self,

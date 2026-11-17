@@ -22,7 +22,9 @@ the Lahak crate version when prompted; it defaults to `0.1.0`. The crates must
 be published before a generated site can resolve them from crates.io.
 
 The generated site includes a homepage, authentication, and the admin site by
-default. Start it after configuring PostgreSQL:
+default. Its `main.rs` delegates to `lahak::run`, which loads configuration,
+initializes tracing, registers the core, app, and `run-server` commands, and
+dispatches. Start it after configuring PostgreSQL:
 
 ```shell
 cargo run -- migrate

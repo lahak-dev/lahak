@@ -13,6 +13,7 @@ use crate::form_attrs::{form_fields, widget_attrs, WidgetAttrs};
 pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let struct_name = &input.ident;
+    let core_path = crate::crate_path::lahak_core();
 
     let fields = match &input.data {
         syn::Data::Struct(data) => match &data.fields {
@@ -122,14 +123,15 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
         &fields_and_attrs_without_skipped,
         &errors_field,
         &field_types,
+        &core_path,
     ) {
         Ok(result) => result,
         Err(error) => return error.to_compile_error().into(),
     };
 
     let expanded = quote! {
-        impl lahak_core::forms::LahakForm for #struct_name {
-            fn fields(&self) -> Vec<lahak_core::forms::BoundField<'_>> {
+        impl #core_path::forms::LahakForm for #struct_name {
+            fn fields(&self) -> Vec<#core_path::forms::BoundField<'_>> {
                 vec![
                     #(#bound_fields),*
                 ]
@@ -148,12 +150,12 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                     errors.insert(field.to_string(), vec![]);
                 }
 
-                let converted_error = lahak_core::forms::convert_error_to_fluent(error);
+                let converted_error = #core_path::forms::convert_error_to_fluent(error);
                 errors.get_mut(field).unwrap().push(converted_error);
                 Ok(())
             }
 
-            fn errors(&self) -> Option<&lahak_core::forms::FormErrors> {
+            fn errors(&self) -> Option<&#core_path::forms::FormErrors> {
                 self.#errors_field.as_ref()
             }
 
@@ -174,6 +176,7 @@ fn build_bound_fields(
     fields_and_attrs: &[(&Field, WidgetAttrs)],
     errors_field: &syn::Ident,
     field_types: &HashMap<String, Type>,
+    core_path: &proc_macro2::TokenStream,
 ) -> syn::Result<(Vec<proc_macro2::TokenStream>, Vec<proc_macro2::TokenStream>)> {
     let mut bound_fields = Vec::new();
     let mut choice_validations = Vec::new();
@@ -189,7 +192,7 @@ fn build_bound_fields(
 
         let widget_expr = match attrs.widget.clone() {
             Some(widget) => widget,
-            None => default_widget_expr(&field.ty, attrs.options.is_some())?,
+            None => default_widget_expr(&field.ty, attrs.options.is_some(), core_path)?,
         };
 
         let required = attrs.required.unwrap_or_else(|| !is_option_type(&field.ty));
@@ -209,7 +212,7 @@ fn build_bound_fields(
                 let selected_ty = field_types.get(selected_name).unwrap_or(&field.ty);
 
                 let options = quote! {
-                    lahak_core::forms::ChoicesSource::choices(&self.#options_ident)
+                    #core_path::forms::ChoicesSource::choices(&self.#options_ident)
                 };
 
                 if is_vec_type(unwrap_option(selected_ty)) {
@@ -248,11 +251,12 @@ fn build_bound_fields(
                 attrs.selected.as_ref(),
                 options_field,
                 field_types,
+                core_path,
             )?);
         }
 
         bound_fields.push(quote! {
-            lahak_core::forms::BoundField {
+            #core_path::forms::BoundField {
                 widget: std::sync::Arc::new(#widget_expr),
                 id: format!("id_{}", #field_name),
                 name: #field_name.to_string(),
@@ -282,6 +286,7 @@ fn choice_validation(
     selected: Option<&String>,
     options_field: &str,
     field_types: &HashMap<String, Type>,
+    core_path: &proc_macro2::TokenStream,
 ) -> syn::Result<proc_macro2::TokenStream> {
     let field_name = ident.to_string();
     let options_ident = parse_field_name(options_field);
@@ -303,7 +308,7 @@ fn choice_validation(
         if is_option_type(selected_ty) {
             quote! {
                 {
-                    let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                    let choices = #core_path::forms::ChoicesSource::choices(&self.#options_ident);
                     if let Some(values) = &self.#selected_ident {
                         for selected_value in values {
                             let value = selected_value.to_string();
@@ -315,7 +320,7 @@ fn choice_validation(
         } else {
             quote! {
                 {
-                    let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                    let choices = #core_path::forms::ChoicesSource::choices(&self.#options_ident);
                     for selected_value in &self.#selected_ident {
                         let value = selected_value.to_string();
                         #check_value
@@ -326,7 +331,7 @@ fn choice_validation(
     } else if is_option_type(selected_ty) {
         quote! {
             {
-                let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                let choices = #core_path::forms::ChoicesSource::choices(&self.#options_ident);
                 let value = self.#selected_ident
                     .as_ref()
                     .map(|value| value.to_string())
@@ -337,7 +342,7 @@ fn choice_validation(
     } else {
         quote! {
             {
-                let choices = lahak_core::forms::ChoicesSource::choices(&self.#options_ident);
+                let choices = #core_path::forms::ChoicesSource::choices(&self.#options_ident);
                 let value = self.#selected_ident.to_string();
                 #check_value
             }
@@ -389,12 +394,16 @@ fn scalar_value_expr(ident: syn::Ident, ty: &Type) -> proc_macro2::TokenStream {
     }
 }
 
-fn default_widget_expr(ty: &Type, has_options: bool) -> syn::Result<Expr> {
+fn default_widget_expr(
+    ty: &Type,
+    has_options: bool,
+    core_path: &proc_macro2::TokenStream,
+) -> syn::Result<Expr> {
     let effective = unwrap_option(ty);
 
     if is_vec_type(effective) {
         if has_options {
-            return Ok(parse_quote!(lahak_core::forms::SelectMultiple::new()));
+            return Ok(parse_quote!(#core_path::forms::SelectMultiple::new()));
         }
 
         return Err(syn::Error::new_spanned(
@@ -405,21 +414,21 @@ fn default_widget_expr(ty: &Type, has_options: bool) -> syn::Result<Expr> {
     }
 
     if has_options {
-        return Ok(parse_quote!(lahak_core::forms::Select::new()));
+        return Ok(parse_quote!(#core_path::forms::Select::new()));
     }
 
     if let Some(ident) = last_type_ident(effective) {
         match ident.to_string().as_str() {
-            "bool" => return Ok(parse_quote!(lahak_core::forms::CheckboxInput::new())),
+            "bool" => return Ok(parse_quote!(#core_path::forms::CheckboxInput::new())),
             "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
             | "u128" | "usize" | "f32" | "f64" => {
-                return Ok(parse_quote!(lahak_core::forms::NumberInput::new()));
+                return Ok(parse_quote!(#core_path::forms::NumberInput::new()));
             }
             _ => {}
         }
     }
 
-    Ok(parse_quote!(lahak_core::forms::TextInput::new()))
+    Ok(parse_quote!(#core_path::forms::TextInput::new()))
 }
 
 fn last_type_ident(ty: &Type) -> Option<&syn::Ident> {

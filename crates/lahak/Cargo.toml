@@ -1,0 +1,29 @@
+[package]
+name = "lahak"
+version = "0.1.0"
+edition = "2021"
+description = "Opinionated entry point for Lahak applications"
+
+[features]
+default = ["admin"]
+admin = ["dep:lahak-admin", "lahak-auth/admin"]
+
+[dependencies]
+async-trait = "0.1.92"
+askama = "0.16.0"
+axum = { version = "0.8.9", features = ["macros"] }
+axum-embed = "0.1.0"
+axum_csrf = { version = "0.11.0", features = ["layer"] }
+clap = { version = "4.6.6", features = ["derive", "cargo"] }
+lahak-admin = { path = "../lahak-admin", optional = true }
+lahak-auth = { path = "../lahak-auth", default-features = false }
+lahak-core = { path = "../lahak-core" }
+lahak_derive = { path = "../lahak_derive" }
+thiserror = "2.0.20"
+tokio = { version = "1.53.1", features = ["full"] }
+tower-http = { version = "0.7.0", features = ["trace"] }
+tower-livereload = "0.10.3"
+tower-sessions = "0.15.0"
+tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
+tower-sessions-sqlx-store = { version = "0.15.1", features = ["postgres"] }
+tracing = "0.1.44"

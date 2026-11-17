@@ -17,8 +17,8 @@ The model is intentionally close to Django:
 ## A derived form
 
 ```rust,ignore
-use lahak_core::forms::{FormErrors, PasswordInput, TextInput, Textarea};
-use lahak_derive::{CsrfProtected, LahakForm};
+use lahak::core::forms::{FormErrors, PasswordInput, TextInput, Textarea};
+use lahak::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
@@ -92,8 +92,8 @@ succeeds:
 
 ```rust,ignore
 use axum::response::IntoResponse;
-use lahak_core::extractors::CsrfProtectedForm;
-use lahak_core::forms::LahakForm;
+use lahak::core::extractors::CsrfProtectedForm;
+use lahak::core::forms::LahakForm;
 
 pub async fn submit(
     CsrfProtectedForm(mut form): CsrfProtectedForm<LoginForm>,

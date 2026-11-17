@@ -9,7 +9,7 @@ async fn security_headers_added_in_production() {
     let mut settings = get_tests_configuration();
     settings.application.production = true;
 
-    let db_pool = configure_database(&settings.database).await;
+    let db_pool = configure_database(&settings).await;
     let (url, server_handle) = spawn_test_app(&settings).await;
     let resp = reqwest::get(format!("{url}/")).await.unwrap();
 

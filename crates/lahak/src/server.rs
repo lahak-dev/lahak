@@ -1,8 +1,11 @@
+//! Default server assembly shared by Lahak applications.
+
+use std::sync::Arc;
+
 use axum::{middleware, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer};
 use axum_embed::ServeEmbed;
 use clap::Command;
-use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
 use tower_livereload::LiveReloadLayer;
@@ -12,7 +15,6 @@ use tower_sessions_core::Expiry;
 use tower_sessions_sqlx_store::PostgresStore;
 use tracing::Level;
 
-use crate::{auth, homepage_and_health};
 use lahak_auth::backend::{AuthConfig, DatabaseBackend};
 use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
 use lahak_core::configuration::Settings;
@@ -22,32 +24,14 @@ use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
 
-struct RunServerCommand;
-
-#[async_trait::async_trait]
-impl HostCliCommandHandler for RunServerCommand {
-    async fn handle_command(
-        &self,
-        _command_name: &str,
-        _matches: &clap::ArgMatches,
-        settings: &Settings,
-        _registrations: &[AppRegistration],
-    ) {
-        let (listener, app, session_store) = get_listener_and_application(settings).await;
-        lahak_core::cli::run_server::run_server(settings, listener, app, session_store).await;
-    }
-}
-
-/// Register the host's server command, whose handler builds this app's server.
-pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
-    registry.register(
-        Command::new("run-server").about("Run the http server"),
-        RunServerCommand,
-    );
-}
-
-pub async fn get_listener_and_application(
+/// Build the default Lahak application router.
+///
+/// The returned router is not served yet; callers can pass it to
+/// [`lahak_core::cli::run_server::run_server`] or serve it themselves. This is
+/// also the entry point used by integration tests that need a live app.
+pub async fn build_application(
     settings: &Settings,
+    registrations: &[AppRegistration],
 ) -> (TcpListener, Router, PostgresStore) {
     let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
     let session_store = PostgresStore::new(db_pool.clone());
@@ -57,7 +41,6 @@ pub async fn get_listener_and_application(
 
     let static_assets = ServeEmbed::<CoreAssets>::new();
     let csrf_layer = CsrfLayer::new(CsrfConfig::default());
-    let registrations = register_apps();
 
     let app_state = AppState {
         settings: settings.clone(),
@@ -65,9 +48,9 @@ pub async fn get_listener_and_application(
         supported_languages: AppState::supported_languages(settings),
     };
 
-    let routes = lahak_core::app::get_routes(&registrations);
+    let routes = lahak_core::app::get_routes(registrations);
     #[cfg(feature = "admin")]
-    let routes = routes.merge(lahak_auth::admin::mount_admin(settings, &registrations));
+    let routes = routes.merge(lahak_auth::admin::mount_admin(settings, registrations));
 
     let slash_middleware = TrailingSlash::from_routes(
         routes.clone(),
@@ -77,7 +60,7 @@ pub async fn get_listener_and_application(
 
     let mut app = Router::new()
         .merge(routes)
-        .merge(lahak_core::static_assets::get_static_routes(&registrations))
+        .merge(lahak_core::static_assets::get_static_routes(registrations))
         .fallback_service(static_assets)
         .with_state(app_state)
         .layer(middleware::from_fn_with_state(
@@ -97,9 +80,7 @@ pub async fn get_listener_and_application(
         .layer(csrf_layer)
         .layer(LiveReloadLayer::new());
 
-    // tokio::spawn(async move {
-    lahak_core::app::ensure_permissions(db_pool, &registrations).await;
-    // });
+    lahak_core::app::ensure_permissions(db_pool, registrations).await;
 
     if settings.application.production {
         app = app.layer(middleware::from_fn(add_owasp_headers));
@@ -109,12 +90,32 @@ pub async fn get_listener_and_application(
         "{}:{}",
         settings.application.host, settings.application.port,
     );
-    let listener = tokio::net::TcpListener::bind(host).await.unwrap();
+    let listener = TcpListener::bind(host).await.unwrap();
     (listener, app, session_store)
 }
 
-pub fn register_apps() -> Vec<AppRegistration> {
-    let registrations = vec![homepage_and_health::register(), auth::register()];
-    lahak_core::app::validate_registrations(&registrations).expect("invalid app registrations");
-    registrations
+struct RunServerCommand;
+
+#[async_trait::async_trait]
+impl HostCliCommandHandler for RunServerCommand {
+    async fn handle_command(
+        &self,
+        _command_name: &str,
+        _matches: &clap::ArgMatches,
+        settings: &Settings,
+        registrations: &[AppRegistration],
+    ) {
+        let (listener, app, session_store) = build_application(settings, registrations).await;
+        lahak_core::cli::run_server::run_server(settings, listener, app, session_store).await;
+    }
+}
+
+/// Register the framework's `run-server` command.
+///
+/// Applications using [`crate::run`] do not need to call this directly.
+pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
+    registry.register(
+        Command::new("run-server").about("Run the http server"),
+        RunServerCommand,
+    );
 }

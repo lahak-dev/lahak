@@ -145,8 +145,8 @@ control; the default `render` implementation supplies the label, help text,
 and error wrapper:
 
 ```rust,ignore
-use lahak_core::extractors::TemplateMeta;
-use lahak_core::forms::{BoundField, Media, Widget};
+use lahak::core::extractors::TemplateMeta;
+use lahak::core::forms::{BoundField, Media, Widget};
 
 #[derive(Debug)]
 pub struct DateRange {

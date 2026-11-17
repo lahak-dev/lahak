@@ -5,6 +5,11 @@ use fluent_templates::{LanguageIdentifier, Loader};
 
 use crate::extractors::TemplateMeta;
 
+/// Re-export used by [`i18n_args!`] so callers do not need a direct `fluent`
+/// dependency.
+#[doc(hidden)]
+pub use fluent;
+
 fluent_templates::static_loader! {
     pub static LOCALES = {
         locales: "./locales",
@@ -82,7 +87,7 @@ macro_rules! i18n_args {
     ( $($key:expr => $value:expr),* ) => {
         {
             #[allow(unused_mut)]
-            let mut args: std::collections::HashMap<std::borrow::Cow<'static, str>, fluent::FluentValue> = std::collections::HashMap::new();
+            let mut args: std::collections::HashMap<std::borrow::Cow<'static, str>, $crate::i18n::fluent::FluentValue> = std::collections::HashMap::new();
             $(
                 let _ = args.insert(std::borrow::Cow::Owned($key.to_string()), $value.into());
             )*

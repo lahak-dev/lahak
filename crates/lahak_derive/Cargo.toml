@@ -9,6 +9,7 @@ proc-macro = true
 [dependencies]
 darling = "0.24.1"
 heck = "0.5.0"
+proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
 syn = "3.0.3"

@@ -1,5 +1,6 @@
 use proc_macro::TokenStream;
 
+mod crate_path;
 mod csrf_protected;
 mod form_attrs;
 mod from_row;

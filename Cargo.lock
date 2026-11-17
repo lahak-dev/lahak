@@ -2226,6 +2226,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "lahak"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "async-trait",
+ "axum",
+ "axum-embed",
+ "axum_csrf",
+ "clap",
+ "lahak-admin",
+ "lahak-auth",
+ "lahak-core",
+ "lahak_derive",
+ "thiserror",
+ "tokio",
+ "tower-http 0.7.0",
+ "tower-livereload",
+ "tower-sessions",
+ "tower-sessions-core",
+ "tower-sessions-sqlx-store",
+ "tracing",
+]
+
+[[package]]
 name = "lahak-admin"
 version = "0.1.0"
 dependencies = [
@@ -2331,23 +2355,8 @@ name = "lahak-demo"
 version = "0.1.0"
 dependencies = [
  "askama",
- "async-trait",
  "axum",
- "axum-embed",
- "axum_csrf",
- "clap",
- "fluent",
- "lahak-admin",
- "lahak-auth",
- "lahak-core",
- "lahak_derive",
- "tokio",
- "tower-http 0.7.0",
- "tower-livereload",
- "tower-sessions",
- "tower-sessions-core",
- "tower-sessions-sqlx-store",
- "tracing",
+ "lahak",
 ]
 
 [[package]]
@@ -2357,6 +2366,7 @@ dependencies = [
  "axum",
  "djangohashers",
  "fake",
+ "lahak",
  "lahak-demo",
  "reqwest",
  "scraper",
@@ -2373,6 +2383,7 @@ version = "0.1.0"
 dependencies = [
  "darling 0.24.1",
  "heck",
+ "proc-macro-crate",
  "proc-macro2",
  "quote",
  "syn 3.0.3",
@@ -2972,6 +2983,15 @@ name = "precomputed-hash"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
+
+[[package]]
+name = "proc-macro-crate"
+version = "3.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
+dependencies = [
+ "toml_edit",
+]
 
 [[package]]
 name = "proc-macro-error-attr3"
@@ -4547,6 +4567,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3165f65f62e28e0115a00b2ebdd37eb6f3b641855f9d636d3cd4103767159ad7"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "toml_edit"
+version = "0.25.15+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1340ea94a5856333492c9064b02c778b191dd2c853778d9609debdcdfea3a614"
+dependencies = [
+ "indexmap",
+ "toml_datetime",
+ "toml_parser",
+ "winnow",
 ]
 
 [[package]]

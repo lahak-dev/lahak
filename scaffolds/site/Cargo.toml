@@ -14,24 +14,9 @@ path = "src/main.rs"
 
 [features]
 default = ["admin"]
-admin = ["lahak-auth/admin", "dep:lahak-admin"]
+admin = ["lahak/admin"]
 
 [dependencies]
 askama = "0.16.0"
-async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros"] }
-axum-embed = "0.1.0"
-axum_csrf = { version = "0.11.0", features = ["layer"] }
-clap = { version = "4.6.6", features = ["derive", "cargo"] }
-fluent = "0.17.0"
-lahak-admin = { version = "{{lahak_version}}", optional = true }
-lahak-auth = { version = "{{lahak_version}}", default-features = false }
-lahak-core = "{{lahak_version}}"
-lahak_derive = "{{lahak_version}}"
-tokio = { version = "1.53.1", features = ["full"] }
-tower-http = { version = "0.7.0", features = ["trace"] }
-tower-livereload = "0.10.3"
-tower-sessions = "0.15.0"
-tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
-tower-sessions-sqlx-store = { version = "0.15.1", features = ["postgres"] }
-tracing = "0.1.44"
+lahak = { version = "{{lahak_version}}", default-features = false }

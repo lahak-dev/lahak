@@ -2,7 +2,7 @@ mod routes;
 
 use axum::{http::StatusCode, routing::get, Router};
 
-use lahak_core::app::AppRegistration;
+use lahak::core::app::AppRegistration;
 
 pub fn register() -> AppRegistration {
     AppRegistration::new(

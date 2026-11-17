@@ -1,0 +1,21 @@
+//! Common imports for Lahak applications.
+//!
+//! ```rust,ignore
+//! use lahak::prelude::*;
+//! ```
+//!
+//! The prelude intentionally excludes `askama` and `axum` items that would
+//! shadow derive macros or framework-specific names; import those from
+//! [`lahak::askama`](crate::askama) and [`lahak::axum`](crate::axum) when
+//! needed.
+
+pub use lahak_auth::AuthSession;
+pub use lahak_core::app::{AppRegistration, CliCommandRegistry};
+pub use lahak_core::configuration::Settings;
+pub use lahak_core::extractors::TemplateMeta;
+pub use lahak_core::i18n_args;
+pub use lahak_core::state::AppState;
+
+pub use lahak_derive::{CsrfProtected, FromRow, LahakForm, TemplateResponse};
+
+pub use axum::Router;

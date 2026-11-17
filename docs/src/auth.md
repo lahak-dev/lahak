@@ -7,20 +7,23 @@ checks.
 
 ## Configure backends
 
-Backends are configured in the host's server function. The built-in
-`DatabaseBackend` authenticates against Lahak's `users` table:
+Backends are configured when the host assembles its router. The default
+`lahak::server` uses the built-in `DatabaseBackend`, which authenticates
+against Lahak's `users` table. A custom host can construct the configuration
+directly:
 
 ```rust,ignore
 use std::sync::Arc;
 
-use lahak_auth::backend::{AuthConfig, DatabaseBackend};
+use lahak::auth::backend::{AuthConfig, DatabaseBackend};
 
 let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 ```
 
-Install the authentication middleware together with the session layer. Axum
-applies the last added layer first, so add the session layer after the auth
-layer:
+Applications using the default server do not need to install the auth layer
+themselves. For a custom router, install the authentication middleware
+together with the session layer. Axum applies the last added layer first, so
+add the session layer after the auth layer:
 
 ```rust,ignore
 use axum::middleware;
@@ -29,7 +32,7 @@ let app = Router::new()
     // routes and other layers ...
     .layer(middleware::from_fn_with_state(
         auth_config,
-        lahak_auth::session::load_auth_session,
+        lahak::auth::session::load_auth_session,
     ))
     .layer(session_layer);
 ```
@@ -65,8 +68,8 @@ Implement `AuthBackend` to add a custom authentication mechanism. Only
 `name`, `authenticate`, and `get_user` are required:
 
 ```rust,ignore
-use lahak_auth::async_trait;
-use lahak_auth::{AuthBackend, AuthError, Credentials, User, Uuid};
+use lahak::auth::async_trait;
+use lahak::auth::{AuthBackend, AuthError, Credentials, User, Uuid};
 
 struct MyBackend;
 
@@ -137,7 +140,7 @@ The built-in routes at `/auth/login` and `/auth/logout` use the configured
 backends. In application code, use the `AuthSession` extractor:
 
 ```rust,ignore
-use lahak_auth::{AuthSession, Credentials};
+use lahak::auth::{AuthSession, Credentials};
 
 async fn handler(mut auth_session: AuthSession) -> Result<(), AuthError> {
     if let Some(user) = auth_session

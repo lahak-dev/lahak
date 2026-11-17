@@ -60,8 +60,8 @@ lifecycle.
 
 ```rust,ignore
 use axum::response::IntoResponse;
-use lahak_core::extractors::CsrfProtectedForm;
-use lahak_derive::CsrfProtected;
+use lahak::core::extractors::CsrfProtectedForm;
+use lahak::CsrfProtected;
 
 #[derive(serde::Deserialize, CsrfProtected)]
 struct UpdateForm {

@@ -49,9 +49,10 @@ pub fn csrf_protected_impl(input: TokenStream) -> TokenStream {
     }
 
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
+    let core_path = crate::crate_path::lahak_core();
 
     quote! {
-        impl #impl_generics lahak_core::forms::CsrfProtected for #struct_name #ty_generics #where_clause {
+        impl #impl_generics #core_path::forms::CsrfProtected for #struct_name #ty_generics #where_clause {
             fn authentication_token(&self) -> &str {
                 &self.#token_field
             }

@@ -51,7 +51,7 @@ async fn template_meta_extractor_custom_settings_works() {
     settings.i18n.direction = direction.to_string();
     settings.application.site_name = site_name.to_string();
 
-    let db_pool = configure_database(&settings.database).await;
+    let db_pool = configure_database(&settings).await;
     let (url, server_handle) = spawn_test_app(&settings).await;
     let resp = reqwest::get(format!("{url}/")).await.unwrap();
 

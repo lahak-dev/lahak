@@ -5,7 +5,7 @@ use lahak_demo::auth::models::Permission;
 use lahak_demo::core::configuration::{get_configuration, Settings};
 use lahak_demo::core::db::{get_db_conn, ConnOpts};
 use lahak_demo::core::telemetry::{get_subscriber, init_subscriber};
-use lahak_demo::server::get_listener_and_application;
+use lahak_demo::register_apps;
 use lahak_demo::{auth::models::User, core::configuration::settings::DatabaseSettings};
 use reqwest::{redirect::Policy, Client};
 use scraper::{Html, Selector};
@@ -47,7 +47,7 @@ impl TestContext {
 impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();
-        let db_pool = configure_database(&settings.database).await;
+        let db_pool = configure_database(&settings).await;
         let (url, server_handle) = spawn_test_app(&settings).await;
         TestContext {
             url,
@@ -97,7 +97,8 @@ fn test_config_path() -> Option<PathBuf> {
 /// Spawn the axum app with the desired configuration, returns the
 /// URL for the launched host and a handle to the server task
 pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>) {
-    let (listener, app, _) = get_listener_and_application(configuration).await;
+    let registrations = register_apps(configuration);
+    let (listener, app, _) = lahak::build_application(configuration, &registrations).await;
     let port = listener.local_addr().unwrap().port();
 
     let server_handle = tokio::spawn(async move {
@@ -142,7 +143,8 @@ pub async fn drop_test_database(
 }
 
 /// Configures and sets up a new db for the test
-pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
+pub async fn configure_database(settings: &Settings) -> PgPool {
+    let config = &settings.database;
     let db_conn = get_db_conn(config, ConnOpts::WithoutDB).await;
 
     let sql = format!(r#"CREATE DATABASE "{}""#, config.database_name);
@@ -152,7 +154,7 @@ pub async fn configure_database(config: &DatabaseSettings) -> PgPool {
         .expect("Failed to create database");
 
     let db_conn = get_db_conn(config, ConnOpts::WithDB).await;
-    let registrations = lahak_demo::server::register_apps();
+    let registrations = register_apps(settings);
     lahak_demo::core::migrations::run_migrations(&db_conn, &registrations)
         .await
         .unwrap();

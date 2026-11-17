@@ -6,6 +6,8 @@ Opinionated web development framework
 
 The reusable pieces are split into workspace crates:
 
+- `lahak` — opinionated entry point: configuration, tracing, CLI dispatch,
+  default server assembly, and re-exports of the framework crates
 - `lahak-core` — configuration, application registration, built-in CLI
   commands, admin module contract, forms, widgets, and shared HTTP helpers
 - `lahak-auth` — authentication, users, permissions, routes, and auth CLI
@@ -13,8 +15,18 @@ The reusable pieces are split into workspace crates:
 - `lahak-admin` — the reusable admin site and module framework
 - `lahak_derive` — procedural macros used by the framework
 
-Built-in commands are registered by `lahak-core`; the host registers
-`run-server` alongside them because it owns server construction. Feature crates
+Applications normally depend on `lahak` and start with a single call:
+
+```rust
+fn main() -> Result<(), lahak::Error> {
+    lahak::run(my_app::register_apps)
+}
+```
+
+`lahak::run` loads configuration, initializes tracing, registers core, app, and
+`run-server` commands, parses the CLI, and dispatches. Applications that need a
+custom stack can use `lahak::run_async` or build the router themselves with
+`lahak::build_application`; the sub-crates remain public. Feature crates
 contribute their own commands through `AppRegistration`; for example,
 `lahak-auth` provides `create-user`. All commands are combined in one CLI
 registry.

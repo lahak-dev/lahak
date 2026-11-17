@@ -12,7 +12,7 @@ Register modules alongside the app's other contributions. Apps do not construct
 admin routes or install the site-wide predicate:
 
 ```rust,ignore
-use lahak_core::app::AppRegistration;
+use lahak::core::app::AppRegistration;
 
 pub fn register() -> AppRegistration {
     AppRegistration::new("blog", "/blog", axum::Router::new())
@@ -29,16 +29,21 @@ assets and translations are provided by the host's `lahak-admin` integration.
 The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the
 built-in auth integration supplies `AuthAdminAuthorizer`.
 
-The `lahak-auth` integration bundles this wiring behind its `admin` feature:
+The `lahak-auth` integration bundles this wiring behind its `admin` feature.
+`lahak::server::build_application` — and therefore `lahak::run` — merges the
+admin router automatically when the `admin` feature is enabled:
 
 ```rust,ignore
-let routes = lahak_core::app::get_routes(&registrations);
-#[cfg(feature = "admin")]
-let routes = routes.merge(lahak_auth::admin::mount_admin(settings, &registrations));
+fn main() -> Result<(), lahak::Error> {
+    lahak::run(my_app::register_apps)
+}
 ```
 
-`mount_admin` builds the `AdminSite`, applies `AuthAdminAuthorizer`, the admin
-catalog, and the `admin_guard` gate, and nests the result at
+Custom hosts that assemble their own router can call
+`lahak::auth::admin::mount_admin(settings, &registrations)` and merge the
+returned router before building their trailing-slash middleware. `mount_admin`
+builds the `AdminSite`, applies `AuthAdminAuthorizer`, the admin catalog, and
+the `admin_guard` gate, and nests the result at
 `settings.application.admin_url`. Use `mount_admin_with` to keep the gate but
 resolve per-model permissions through a different authorizer.
 
@@ -84,7 +89,7 @@ plural labels, the index grouping, and the keys to show in each list row:
 ```rust,ignore
 use axum::Router;
 use lahak_admin::admin::module::AdminCrudModule;
-use lahak_core::{admin::{AdminMeta, AdminModule}, state::AppState};
+use lahak::core::{admin::{AdminMeta, AdminModule}, state::AppState};
 
 const POST_META: AdminMeta = AdminMeta::new(
     "post",       // URL segment and permission prefix
@@ -158,8 +163,8 @@ implementations, then provides persistence behavior:
 #[derive(
     Default,
     serde::Deserialize,
-    lahak_derive::CsrfProtected,
-    lahak_derive::LahakForm,
+    lahak::CsrfProtected,
+    lahak::LahakForm,
     validator::Validate,
 )]
 #[serde(default)]
@@ -168,14 +173,14 @@ pub struct PostForm {
     #[validate(length(min = 1))]
     pub title: String,
     #[serde(skip)]
-    pub _form_errors: Option<lahak_core::forms::FormErrors>,
+    pub _form_errors: Option<lahak::core::forms::FormErrors>,
 }
 
 #[async_trait::async_trait]
 impl lahak_admin::admin::module::AdminForm for PostForm {
     async fn submit(
         &self,
-        state: &lahak_core::state::AppState,
+        state: &lahak::core::state::AppState,
         id: Option<&str>,
     ) -> Result<String, lahak_admin::admin::errors::AdminError> {
         // Insert when id is None; update the existing item otherwise.
