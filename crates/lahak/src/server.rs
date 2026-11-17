@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::{middleware, Extension, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer, SameSite};
 use axum_embed::ServeEmbed;
-use clap::Command;
+use clap::{Arg, ArgAction, Command};
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
 use tower_livereload::LiveReloadLayer;
@@ -17,6 +17,7 @@ use tracing::Level;
 
 use lahak_auth::backend::{AuthConfig, DatabaseBackend};
 use lahak_core::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
+use lahak_core::checks::{fails_at, CheckLevel};
 use lahak_core::configuration::Settings;
 use lahak_core::csrf::{csrf_cookie_name, derive_csrf_fallbacks, derive_csrf_material};
 use lahak_core::db::{get_db_conn, ConnOpts};
@@ -131,21 +132,37 @@ impl HostCliCommandHandler for RunServerCommand {
     async fn handle_command(
         &self,
         _command_name: &str,
-        _matches: &clap::ArgMatches,
+        matches: &clap::ArgMatches,
         settings: &Settings,
         registrations: &[AppRegistration],
     ) {
+        if !matches.get_flag("skip-checks") {
+            let messages = crate::checks::run_server_checks(settings, registrations).await;
+            if !messages.is_empty() {
+                crate::checks::print_check_messages(&messages);
+            }
+            if fails_at(&messages, CheckLevel::Error) {
+                std::process::exit(1);
+            }
+        }
+
         let (listener, app, session_store) = build_application(settings, registrations).await;
         lahak_core::cli::run_server::run_server(settings, listener, app, session_store).await;
     }
 }
 
-/// Register the framework's `run-server` command.
+/// Register the framework's CLI commands.
 ///
 /// Applications using [`crate::run`] do not need to call this directly.
 pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
     registry.register(
-        Command::new("run-server").about("Run the http server"),
+        Command::new("run-server").about("Run the http server").arg(
+            Arg::new("skip-checks")
+                .long("skip-checks")
+                .action(ArgAction::SetTrue)
+                .help("Skip project checks before starting the server"),
+        ),
         RunServerCommand,
     );
+    registry.register(crate::checks::check_command(), crate::checks::CheckCommand);
 }

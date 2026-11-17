@@ -28,3 +28,4 @@ tower-sessions = "0.15.0"
 tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-task"] }
 tower-sessions-sqlx-store = { version = "0.16.0", features = ["postgres"] }
 tracing = "0.1.44"
+unic-langid = "0.9.6"

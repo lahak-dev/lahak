@@ -4,6 +4,7 @@
 
 - [Configuration](configuration.md)
 - [CLI Commands](cli_commands.md)
+- [Project checks](checks.md)
 - [App Registration](app_registration.md)
 - [Scaffolding](scaffolding.md)
 - [Admin](admin.md)

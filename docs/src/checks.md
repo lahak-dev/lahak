@@ -1,0 +1,105 @@
+# Project checks
+
+Lahak can inspect a project for common configuration and deployment problems:
+
+```shell
+lahak check
+lahak check --deploy
+lahak check --tag security
+lahak check --list-tags
+lahak check --fail-level warning
+```
+
+`check` runs configuration checks by default. `--deploy` adds deployment-only
+security checks. `run-server` runs the applicable checks before binding unless
+`--skip-checks` is supplied.
+
+Messages have a stable ID, a severity, and an optional hint:
+
+```text
+WARNING lahak.security.W003: database.require_tls is false
+  hint: Require TLS for database connections in deployment.
+```
+
+The default failure level is `error`. `--fail-level` accepts `debug`, `info`,
+`warning`, `error`, or `critical`, and causes a non-zero exit when a message
+reaches that level.
+
+## Tags
+
+Available tags include:
+
+- `config`
+- `security`
+- `deploy`
+
+Checks with the `deploy` tag only run when `--deploy` is used.
+
+## Silencing checks
+
+Checks that are intentionally handled by the deployment environment can be
+suppressed by ID:
+
+```toml
+[checks]
+silenced = ["lahak.security.W003", "lahak.security.W007"]
+```
+
+Silencing a check does not change its severity; it only removes it from output.
+
+## Built-in checks
+
+| ID | Default | Description |
+| --- | --- | --- |
+| `lahak.config.E001` | always | Invalid app registrations, duplicate IDs, or duplicate CLI commands |
+| `lahak.config.E002` | always | Invalid `admin_url` |
+| `lahak.config.W001` | deploy | `production` is false |
+| `lahak.config.W002` | deploy | `debug` is true |
+| `lahak.config.W003` | deploy | `base_url` is not HTTPS |
+| `lahak.config.W004` | always | Invalid or duplicate i18n language/direction settings |
+| `lahak.config.W005` | always | `i18n.supported_languages` is empty |
+| `lahak.security.E001` | always/deploy | Master secret is missing, too short, or weak |
+| `lahak.security.E002` | always | Fallback secrets are configured without a current secret |
+| `lahak.security.W002` | always | A fallback secret is weak |
+| `lahak.security.W003` | deploy | Database TLS is not required |
+| `lahak.security.W005` | deploy | CSP is missing required directives |
+| `lahak.security.W006` | deploy | `Clear-Site-Data` is sent on ordinary responses |
+| `lahak.security.W007` | deploy | Host header validation is delegated to the deployment proxy |
+
+The checks are intentionally a low-hanging-fruit checklist, not a substitute
+for an application security review. SQL injection, XSS, authorization logic,
+and upload handling still require code review and tests.
+
+## App-provided checks
+
+Apps can contribute checks through their registration:
+
+```rust,ignore
+AppRegistration::new("blog", "/blog", routes)
+    .with_check(BlogChecks);
+```
+
+The check implements `lahak::core::checks::Check`:
+
+```rust,ignore
+use async_trait::async_trait;
+use lahak::core::checks::{Check, CheckContext, CheckLevel, CheckMessage};
+
+struct BlogChecks;
+
+#[async_trait]
+impl Check for BlogChecks {
+    fn tags(&self) -> &'static [&'static str] {
+        &["config"]
+    }
+
+    async fn run(&self, _context: &CheckContext<'_>) -> Vec<CheckMessage> {
+        vec![CheckMessage::new(
+            CheckLevel::Warning,
+            "blog.W001",
+            "example warning",
+        )
+        .hint("explain how to fix it")]
+    }
+}
+```

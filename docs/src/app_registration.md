@@ -155,6 +155,18 @@ handler)`. Command names must be globally unique across registered apps and
 must not use a built-in Lahak command name. See [CLI Commands](cli_commands.md)
 for the handler API and examples.
 
+## Project checks
+
+An app can contribute checks for `lahak check` with `.with_check(check)`:
+
+```rust,ignore
+AppRegistration::new("blog", "/blog", routes)
+    .with_check(BlogChecks)
+```
+
+Checks implement `lahak::core::checks::Check`. See [Project checks](checks.md)
+for the trait, tags, severities, and stable message IDs.
+
 ## App-owned resources
 
 Templates can be compiled in the crate that defines their Askama template

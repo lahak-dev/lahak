@@ -22,6 +22,7 @@ pub use lahak_derive::{CsrfProtected, FromRow, LahakForm, TemplateResponse};
 pub use askama;
 pub use axum;
 
+pub mod checks;
 pub mod prelude;
 pub mod server;
 

@@ -72,6 +72,9 @@ direction = "ltr"
 
 [staticfiles]
 output_dir = "public"
+
+[checks]
+silenced = []
 ```
 
 ## Reference
@@ -149,6 +152,14 @@ catalog behavior.
 
 See [Collecting Static Assets](cli_commands.md#collecting-static-assets) for
 asset collection behavior.
+
+### `[checks]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `silenced` | array of strings | `[]` | Check IDs to suppress from `lahak check` and `run-server` output. |
+
+See [Project checks](checks.md) for check IDs and command usage.
 
 ## Inspecting the effective configuration
 

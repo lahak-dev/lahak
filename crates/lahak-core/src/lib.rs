@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod app;
+pub mod checks;
 pub mod cli;
 pub mod configuration;
 pub mod csrf;

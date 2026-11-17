@@ -56,16 +56,28 @@ where
     let config_path = config_path_from_args();
     let settings = configuration::get_configuration(&config_path)
         .map_err(|error| Error::Configuration(error.to_string()))?;
-    settings.validate().map_err(Error::Configuration)?;
 
     let registrations = register_apps(&settings);
 
+    // `check` must be able to report invalid registrations instead of failing
+    // while app commands are registered. It does not need app subcommands, only
+    // the registrations themselves for app-contributed checks.
+    let checking = command_requested("check");
+
     let mut commands = CliCommandRegistry::default();
-    commands.register_apps(&registrations)?;
+    if !checking {
+        commands.register_apps(&registrations)?;
+    }
     lahak_core::cli::commands::register(&mut commands);
     crate::server::register_cli_commands(&mut commands);
 
     let args = Args::parse(&commands);
+
+    // The check command must be able to report invalid production settings
+    // rather than failing before it can run. Other commands validate first.
+    if args.command.as_deref() != Some("check") {
+        settings.validate().map_err(Error::Configuration)?;
+    }
 
     // Keep the default at `info`; `RUST_LOG` can still raise or lower it.
     init_subscriber(get_subscriber("info".to_owned()));
@@ -88,6 +100,25 @@ where
     }
 
     Ok(())
+}
+
+/// Return whether the first non-option argument is the named command.
+fn command_requested(name: &str) -> bool {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "-c" || arg == "--config" {
+            args.next();
+            continue;
+        }
+        if arg.starts_with("--config=") {
+            continue;
+        }
+        if arg.starts_with('-') {
+            continue;
+        }
+        return arg == name;
+    }
+    false
 }
 
 /// Read `-c FILE`, `--config FILE`, or `--config=FILE` from the process

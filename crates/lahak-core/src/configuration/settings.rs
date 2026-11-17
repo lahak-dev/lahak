@@ -16,6 +16,16 @@ pub struct Settings {
     pub i18n: I18nSettings,
     /// Static asset collection settings.
     pub staticfiles: StaticFilesSettings,
+    /// Project check configuration.
+    pub checks: ChecksSettings,
+}
+
+/// Configuration for `lahak check`.
+#[derive(Deserialize, Serialize, Clone, Default)]
+#[serde(default)]
+pub struct ChecksSettings {
+    /// Check IDs that should be suppressed from output.
+    pub silenced: Vec<String>,
 }
 
 impl Settings {

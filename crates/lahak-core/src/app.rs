@@ -9,6 +9,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 
 use super::admin::AdminModule;
+use super::checks::Check;
 use super::configuration::settings::Settings;
 use super::i18n::AppTranslationContext;
 use super::migrations::AppMigration;
@@ -46,6 +47,7 @@ pub struct AppRegistration {
     pub(crate) translations: Option<&'static (dyn Loader + Send + Sync)>,
     pub(crate) migrations: Option<&'static [AppMigration]>,
     pub(crate) admin_modules: Vec<Box<dyn AdminModule>>,
+    pub(crate) checks: Vec<Box<dyn Check>>,
 }
 
 impl AppRegistration {
@@ -70,6 +72,7 @@ impl AppRegistration {
             translations: None,
             migrations: None,
             admin_modules: vec![],
+            checks: vec![],
         }
     }
 
@@ -91,6 +94,17 @@ impl AppRegistration {
     /// Return the admin modules contributed by this app.
     pub fn admin_modules(&self) -> &[Box<dyn AdminModule>] {
         &self.admin_modules
+    }
+
+    /// Return the project checks contributed by this app.
+    pub fn checks(&self) -> &[Box<dyn Check>] {
+        &self.checks
+    }
+
+    /// Contribute a project check.
+    pub fn with_check(mut self, check: impl Check + 'static) -> Self {
+        self.checks.push(Box::new(check));
+        self
     }
 
     /// Contribute an admin module to be mounted by the host.
