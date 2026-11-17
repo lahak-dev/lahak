@@ -50,7 +50,7 @@ are skipped automatically when named by `options = "..."`.
 Widget selection can be explicit or inferred:
 
 ```rust,ignore
-pub active: bool,            // CheckboxInput
+pub active: bool,            // CheckboxInput, not required
 pub age: u32,                // NumberInput
 pub nickname: Option<String>, // TextInput, not required
 pub name: String,            // TextInput

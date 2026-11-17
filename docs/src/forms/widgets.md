@@ -81,8 +81,9 @@ pub account_id: String,
   kebab case, so `password_again` becomes `password-again`.
 - `help_text` is a Fluent message identifier rendered below the control.
 - `required` defaults to `true` for non-`Option` fields and `false` for
-  `Option<T>`. Override it when browser-side required behavior differs from the
-  Rust type.
+  `Option<T>` and `bool`. A required checkbox must be checked before the form
+  can be submitted, so boolean flags are optional unless you opt in. Override
+  it when browser-side required behavior differs from the Rust type.
 - `disabled` and `readonly` are emitted by the built-in widgets.
 - `skip` excludes the field from rendering.
 
@@ -97,7 +98,7 @@ type:
 
 | Field type | Default widget |
 | --- | --- |
-| `bool` | `CheckboxInput` |
+| `bool` | `CheckboxInput`, not required by default |
 | integer and float types | `NumberInput` |
 | `String` | `TextInput` |
 | `Option<T>` | widget for `T`, not required |

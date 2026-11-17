@@ -129,8 +129,9 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// - `Vec<T>` with `options` → `SelectMultiple`
 /// - everything else → `TextInput`
 ///
-/// `Option<T>` fields are not required and infer the widget for `T`. `Vec<T>`
-/// without `options` or an explicit widget is a compile error.
+/// `Option<T>` fields are not required and infer the widget for `T`; `bool`
+/// checkboxes are also optional by default. `Vec<T>` without `options` or an
+/// explicit widget is a compile error.
 #[proc_macro_derive(LahakForm, attributes(widget, lahak_form, csrf))]
 pub fn lahak_form_derive(input: TokenStream) -> TokenStream {
     lahak_form::lahak_form_impl(input)

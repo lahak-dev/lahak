@@ -195,7 +195,12 @@ fn build_bound_fields(
             None => default_widget_expr(&field.ty, attrs.options.is_some(), core_path)?,
         };
 
-        let required = attrs.required.unwrap_or_else(|| !is_option_type(&field.ty));
+        // Checkboxes are optional unless explicitly required: a `required`
+        // checkbox must be checked before the form can be submitted, which is
+        // rarely what a boolean flag means.
+        let required = attrs
+            .required
+            .unwrap_or_else(|| !is_option_type(&field.ty) && !is_bool_type(&field.ty));
         let disabled = attrs.disabled.unwrap_or(false);
         let readonly = attrs.readonly.unwrap_or(false);
 
@@ -441,6 +446,10 @@ fn last_type_ident(ty: &Type) -> Option<&syn::Ident> {
 
 fn is_option_type(ty: &Type) -> bool {
     last_type_ident(ty).is_some_and(|ident| ident == "Option")
+}
+
+fn is_bool_type(ty: &Type) -> bool {
+    last_type_ident(ty).is_some_and(|ident| ident == "bool")
 }
 
 fn is_vec_type(ty: &Type) -> bool {

@@ -79,6 +79,23 @@ fn admin_user_form_renders_group_choices() {
 }
 
 #[test]
+fn admin_user_form_checkboxes_are_optional() {
+    let new_form = AdminUserFormNew::default();
+    let edit_form = AdminUserFormEdit::default();
+
+    for fields in [new_form.fields(), edit_form.fields()] {
+        for name in ["is_admin", "is_superuser", "is_active"] {
+            let field = fields
+                .iter()
+                .find(|field| field.name == name)
+                .expect("user flag should be rendered");
+
+            assert!(!field.required, "{name} should not be required");
+        }
+    }
+}
+
+#[test]
 fn options_source_is_not_rendered_as_a_widget() {
     for fields in [
         AdminUserFormNew::default().fields(),

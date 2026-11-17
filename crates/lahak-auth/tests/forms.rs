@@ -49,6 +49,26 @@ fn widgets_and_required_are_inferred_from_field_types() {
 
     let active = fields.iter().find(|field| field.name == "active").unwrap();
     assert_eq!(active.widget.name(), "CheckboxInput");
+    assert!(!active.required);
+}
+
+#[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
+struct RequiredCheckboxForm {
+    #[widget(required = true)]
+    accepted: bool,
+    _form_errors: Option<FormErrors>,
+}
+
+#[test]
+fn bool_fields_can_be_explicitly_required() {
+    let form = RequiredCheckboxForm::default();
+    let accepted = form
+        .fields()
+        .into_iter()
+        .find(|field| field.name == "accepted")
+        .unwrap();
+
+    assert!(accepted.required);
 }
 
 #[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
