@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Arg, ArgMatches, Command, ValueEnum};
+use clap::{Arg, ArgMatches, Command};
 
 use crate::app::CliCommandRegistry;
 
@@ -51,21 +51,6 @@ impl Args {
     /// Get the subcommand matches
     pub fn get_subcommand_matches(&self) -> &ArgMatches {
         &self.matches
-    }
-}
-
-#[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Format {
-    Toml,
-    Yaml,
-}
-
-impl std::fmt::Display for Format {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.to_possible_value()
-            .expect("no values are skipped")
-            .get_name()
-            .fmt(f)
     }
 }
 

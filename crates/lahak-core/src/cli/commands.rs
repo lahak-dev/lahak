@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use clap::{Arg, ArgMatches, Command};
 
 use crate::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
-use crate::cli::args::Format;
 use crate::cli::migrate::{migrate, show_migrations};
 use crate::configuration::Settings;
 
@@ -18,17 +17,7 @@ enum CoreHandler {
 /// Register Lahak's built-in CLI commands.
 pub fn register(registry: &mut CliCommandRegistry) {
     registry.register(
-        Command::new("dump-config")
-            .about("Dump configuration to stdout")
-            .arg(
-                Arg::new("format")
-                    .short('f')
-                    .long("format")
-                    .value_name("FORMAT")
-                    .value_parser(clap::value_parser!(Format))
-                    .default_value("toml")
-                    .help("The configuration format"),
-            ),
+        Command::new("dump-config").about("Dump configuration to stdout"),
         CoreHandler::DumpConfig,
     );
     registry.register(
@@ -70,13 +59,7 @@ impl HostCliCommandHandler for CoreHandler {
         registrations: &[AppRegistration],
     ) {
         match self {
-            Self::DumpConfig => {
-                let format = matches
-                    .get_one::<Format>("format")
-                    .copied()
-                    .unwrap_or(Format::Toml);
-                crate::cli::dump_config::dump_config(settings, &format);
-            }
+            Self::DumpConfig => crate::cli::dump_config::dump_config(settings),
             Self::Migrate => {
                 if let Err(error) = migrate(settings, registrations).await {
                     eprintln!("Migration failed: {error}");

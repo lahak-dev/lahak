@@ -5,4 +5,4 @@ pub mod dump_config;
 pub mod migrate;
 pub mod run_server;
 
-pub use args::{Args, Format};
+pub use args::Args;

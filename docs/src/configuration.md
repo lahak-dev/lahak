@@ -1,8 +1,7 @@
 # Configuration
 
-Lahak loads configuration from built-in defaults, an optional TOML or YAML
-file, and environment variables. Values from later sources override earlier
-ones.
+Lahak loads configuration from built-in defaults, an optional TOML file, and
+environment variables. Values from later sources override earlier ones.
 
 ## Loading order
 
@@ -15,15 +14,14 @@ The configuration file is selected in this order:
 1. The `--config` / `-c` command-line option.
 2. The `LAHAK_SETTINGS` environment variable.
 
-Supported file extensions are `.toml`, `.yaml`, and `.yml`. The file must exist
-when a path is selected. Sections may be omitted; omitted values keep their
-defaults.
+Supported file extension is `.toml`. The file must exist when a path is
+selected. Sections may be omitted; omitted values keep their defaults.
 
 For example:
 
 ```shell
 cargo run -- run-server --config config/dev.toml
-LAHAK_SETTINGS=config/dev.yaml cargo run -- run-server
+LAHAK_SETTINGS=config/dev.toml cargo run -- run-server
 ```
 
 ## Environment variables
@@ -130,8 +128,7 @@ Use the `dump-config` command to print the merged configuration:
 
 ```shell
 cargo run -- dump-config
-cargo run -- dump-config --format yaml
 ```
 
-The output is TOML by default. Passwords are replaced with `********`. Unset
-optional values, such as `staticfiles.output_dir`, are omitted.
+The output is TOML. Passwords are replaced with `********`. Unset optional
+values, such as `staticfiles.output_dir`, are omitted.
