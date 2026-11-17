@@ -261,6 +261,11 @@ pub async fn run_migrations(
     migration_status_for_plan(pool, &plan).await
 }
 
+/// Validate the registered migration graph without touching a database.
+pub fn validate_migrations(registrations: &[AppRegistration]) -> Result<(), MigrationError> {
+    build_sqlx_migrator(registrations).map(|_| ())
+}
+
 /// Return registered migrations and whether each is applied.
 pub async fn migration_status(
     pool: &PgPool,

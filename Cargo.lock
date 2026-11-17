@@ -2218,6 +2218,7 @@ dependencies = [
  "lahak-auth",
  "lahak-core",
  "lahak_derive",
+ "sqlx",
  "thiserror",
  "tokio",
  "tower-http 0.7.1",

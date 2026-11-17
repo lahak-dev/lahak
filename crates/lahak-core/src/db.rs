@@ -29,11 +29,20 @@ fn connect_options(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgConne
         .to_owned()
 }
 
-/// Returns a Pool based on the database config
-pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgPool {
+/// Attempts to create a Pool based on the database config.
+pub async fn try_get_db_conn(
+    db_settings: &DatabaseSettings,
+    with_db: ConnOpts,
+) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
         .max_connections(16)
         .connect_with(connect_options(db_settings, with_db))
+        .await
+}
+
+/// Returns a Pool based on the database config.
+pub async fn get_db_conn(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgPool {
+    try_get_db_conn(db_settings, with_db)
         .await
         .expect("Failed to create database connection pool")
 }

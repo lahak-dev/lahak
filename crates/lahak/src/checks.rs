@@ -5,17 +5,22 @@ use std::collections::HashSet;
 use async_trait::async_trait;
 use axum::http::header::CONTENT_SECURITY_POLICY;
 use clap::{ArgMatches, Command};
+use sqlx::PgPool;
 
 use lahak_core::app::{validate_registrations, AppRegistration, HostCliCommandHandler};
 use lahak_core::checks::{
     fails_at, Check, CheckContext, CheckLevel, CheckMessage, CheckOptions, CheckRegistry,
 };
 use lahak_core::configuration::Settings;
+use lahak_core::db::{try_get_db_conn, ConnOpts};
 use lahak_core::http::owasp_headers;
+use lahak_core::migrations::{migration_status, validate_migrations};
 
 const CONFIG_CHECKS: ConfigChecks = ConfigChecks;
 const SECURITY_CHECKS: SecurityChecks = SecurityChecks;
 const ADMIN_CHECKS: AdminChecks = AdminChecks;
+const MIGRATION_CHECKS: MigrationChecks = MigrationChecks;
+const DATABASE_CHECKS: DatabaseChecks = DatabaseChecks;
 const DEPLOY_CONFIG_CHECKS: DeployConfigChecks = DeployConfigChecks;
 const DEPLOY_SECURITY_CHECKS: DeploySecurityChecks = DeploySecurityChecks;
 const DEPLOY_AUTH_CHECKS: DeployAuthChecks = DeployAuthChecks;
@@ -272,6 +277,84 @@ impl Check for AdminChecks {
         }
 
         messages
+    }
+}
+
+struct MigrationChecks;
+
+#[async_trait]
+impl Check for MigrationChecks {
+    fn tags(&self) -> &'static [&'static str] {
+        &["migrations"]
+    }
+
+    async fn run(&self, context: &CheckContext<'_>) -> Vec<CheckMessage> {
+        if let Err(error) = validate_migrations(context.registrations) {
+            return vec![CheckMessage::new(
+                CheckLevel::Error,
+                "lahak.migrations.E001",
+                error.to_string(),
+            )
+            .hint("Fix invalid migration IDs, dependencies, cycles, or version collisions.")];
+        }
+
+        let Some(pool) = context.database else {
+            return Vec::new();
+        };
+
+        match migration_status(pool, context.registrations).await {
+            Ok(statuses) => {
+                let pending = statuses
+                    .into_iter()
+                    .filter(|status| !status.applied)
+                    .map(|status| format!("{}:{}", status.app_id, status.migration_id))
+                    .collect::<Vec<_>>();
+                if pending.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.migrations.W001",
+                        format!("{} pending migration(s)", pending.len()),
+                    )
+                    .hint(format!("Pending: {}", pending.join(", ")))]
+                }
+            }
+            Err(error) => vec![CheckMessage::new(
+                CheckLevel::Error,
+                "lahak.migrations.E002",
+                format!("could not inspect migration state: {error}"),
+            )
+            .hint("Check the migration table, checksums, and pending migration state.")],
+        }
+    }
+}
+
+struct DatabaseChecks;
+
+#[async_trait]
+impl Check for DatabaseChecks {
+    fn tags(&self) -> &'static [&'static str] {
+        &["database"]
+    }
+
+    async fn run(&self, context: &CheckContext<'_>) -> Vec<CheckMessage> {
+        let Some(pool) = context.database else {
+            return Vec::new();
+        };
+
+        match sqlx::query_scalar::<_, i32>("SELECT 1")
+            .fetch_one(pool)
+            .await
+        {
+            Ok(_) => Vec::new(),
+            Err(_) => vec![CheckMessage::new(
+                CheckLevel::Error,
+                "lahak.database.E001",
+                "database connectivity check failed",
+            )
+            .hint("Check database host, credentials, TLS settings, and availability.")],
+        }
     }
 }
 
@@ -533,6 +616,7 @@ pub async fn run_checks(
     registrations: &[AppRegistration],
     deploy: bool,
     tags: Vec<String>,
+    database: Option<&PgPool>,
 ) -> Vec<CheckMessage> {
     let options = CheckOptions {
         deploy,
@@ -542,6 +626,7 @@ pub async fn run_checks(
     let context = CheckContext {
         settings,
         registrations,
+        database,
     };
     let registry = check_registry(registrations);
     registry.run(&context, &options).await
@@ -552,6 +637,8 @@ fn check_registry<'a>(registrations: &'a [AppRegistration]) -> CheckRegistry<'a>
     registry.register(&CONFIG_CHECKS);
     registry.register(&SECURITY_CHECKS);
     registry.register(&ADMIN_CHECKS);
+    registry.register(&MIGRATION_CHECKS);
+    registry.register(&DATABASE_CHECKS);
     registry.register(&DEPLOY_CONFIG_CHECKS);
     registry.register(&DEPLOY_SECURITY_CHECKS);
     registry.register(&DEPLOY_AUTH_CHECKS);
@@ -620,7 +707,30 @@ impl HostCliCommandHandler for CheckCommand {
             .get_many::<String>("tag")
             .map(|values| values.cloned().collect())
             .unwrap_or_default();
-        let messages = run_checks(settings, registrations, matches.get_flag("deploy"), tags).await;
+        let database = if matches.get_flag("database") {
+            match try_get_db_conn(&settings.database, ConnOpts::WithDB).await {
+                Ok(pool) => Some(pool),
+                Err(_) => {
+                    print_messages(&[CheckMessage::new(
+                        CheckLevel::Error,
+                        "lahak.database.E001",
+                        "database connection failed",
+                    )
+                    .hint("Check database host, credentials, TLS settings, and availability.")]);
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            None
+        };
+        let messages = run_checks(
+            settings,
+            registrations,
+            matches.get_flag("deploy"),
+            tags,
+            database.as_ref(),
+        )
+        .await;
         print_messages(&messages);
 
         if fails_at(&messages, fail_level) {
@@ -653,6 +763,12 @@ pub fn check_command() -> Command {
                 .help("List available check tags"),
         )
         .arg(
+            clap::Arg::new("database")
+                .long("database")
+                .action(clap::ArgAction::SetTrue)
+                .help("Include database connectivity and pending-migration checks"),
+        )
+        .arg(
             clap::Arg::new("fail-level")
                 .long("fail-level")
                 .value_name("LEVEL")
@@ -671,6 +787,7 @@ pub async fn run_server_checks(
         registrations,
         settings.application.production,
         Vec::new(),
+        None,
     )
     .await
 }
@@ -716,6 +833,7 @@ mod tests {
         let context = CheckContext {
             settings,
             registrations: &[],
+            database: None,
         };
         ConfigChecks.run(&context).await
     }
@@ -724,6 +842,7 @@ mod tests {
         let context = CheckContext {
             settings,
             registrations: &[],
+            database: None,
         };
         SecurityChecks.run(&context).await
     }
@@ -732,6 +851,7 @@ mod tests {
         let context = CheckContext {
             settings,
             registrations: &[],
+            database: None,
         };
         let mut messages = DeployConfigChecks.run(&context).await;
         messages.extend(DeploySecurityChecks.run(&context).await);
@@ -778,6 +898,7 @@ mod tests {
         let context = CheckContext {
             settings: &settings,
             registrations: &registrations,
+            database: None,
         };
         let messages = AdminChecks.run(&context).await;
         assert!(messages.is_empty(), "{messages:?}");

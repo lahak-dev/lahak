@@ -178,8 +178,9 @@ server assembly and deployment checks live in that crate. Applications that
 build a custom server can register their own `run-server` instead.
 
 `check` runs project configuration and deployment checks. Use
-`lahak check --deploy` in CI or staging, and use `run-server --skip-checks` only
-when checks are performed separately. See [Project checks](checks.md).
+`lahak check --deploy` in staging and `lahak check --database` for database and
+pending-migration checks. Use `run-server --skip-checks` only when checks are
+performed separately. See [Project checks](checks.md).
 
 `migrate` collects migration sets from registered apps, validates their
 dependencies, and applies pending migrations in topological order.

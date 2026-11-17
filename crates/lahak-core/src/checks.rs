@@ -3,6 +3,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use sqlx::PgPool;
 
 use crate::app::AppRegistration;
 use crate::configuration::Settings;
@@ -84,6 +85,8 @@ impl CheckMessage {
 pub struct CheckContext<'a> {
     pub settings: &'a Settings,
     pub registrations: &'a [AppRegistration],
+    /// Present only when the user opted into database checks with `--database`.
+    pub database: Option<&'a PgPool>,
 }
 
 /// A static or app-provided project check.
@@ -254,6 +257,7 @@ mod tests {
         let context = CheckContext {
             settings: &settings,
             registrations: &registrations,
+            database: None,
         };
 
         let mut registry = CheckRegistry::new();

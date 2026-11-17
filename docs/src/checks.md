@@ -8,10 +8,12 @@ lahak check --deploy
 lahak check --tag security
 lahak check --list-tags
 lahak check --fail-level warning
+lahak check --database
 ```
 
 `check` runs configuration checks by default. `--deploy` adds deployment-only
-security checks. `run-server` runs the applicable checks before binding unless
+security checks. `--database` opts into database connectivity and pending
+migration checks. `run-server` runs non-database checks before binding unless
 `--skip-checks` is supplied.
 
 Messages have a stable ID, a severity, and an optional hint:
@@ -33,6 +35,8 @@ Available tags include:
 - `security`
 - `admin`
 - `auth`
+- `database`
+- `migrations`
 - `deploy`
 
 Checks with the `deploy` tag only run when `--deploy` is used.
@@ -75,6 +79,15 @@ Silencing a check does not change its severity; it only removes it from output.
 | `lahak.admin.W005` | always | Admin URL may collide with an app route root |
 | `lahak.admin.W006` | always | Empty or duplicate admin filter key |
 | `lahak.auth.W001` | deploy | Admin login rate limiting is per process; enforce at the proxy |
+| `lahak.database.E001` | `--database` | Database connectivity check failed |
+| `lahak.migrations.E001` | always | Invalid migration graph, IDs, or version collisions |
+| `lahak.migrations.E002` | `--database` | Migration state could not be inspected |
+| `lahak.migrations.W001` | `--database` | Pending migrations exist |
+
+Database checks are opt-in because they require a live database. Use
+`--database` with a disposable test or staging database, not production.
+Migration graph validation runs without a database; pending-migration and
+checksum inspection require `--database`.
 
 The checks are intentionally a low-hanging-fruit checklist, not a substitute
 for an application security review. SQL injection, XSS, authorization logic,
