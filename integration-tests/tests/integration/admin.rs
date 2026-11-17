@@ -1265,17 +1265,8 @@ async fn test_admin_user_delete_requires_delete_permission(ctx: &mut TestContext
 #[tokio::test]
 async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestContext) {
     let client = get_client(true, Some(Policy::none()));
-    let operator = create_fake_user(
-        ctx,
-        true,
-        false,
-        Some(&[
-            Permission::from("group_add"),
-            Permission::from("group_change"),
-            Permission::from("group_delete"),
-        ]),
-    )
-    .await;
+    // Group permission changes are superuser-only.
+    let operator = create_fake_user(ctx, false, true, None).await;
     let member = create_fake_user(ctx, false, false, None).await;
 
     let resp = get_login_response(&client, ctx, &operator).await;
@@ -1406,4 +1397,260 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
             .unwrap();
     assert_eq!(user_group_count, 0);
     assert_eq!(group_permission_count, 0);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_list_requires_view_permission(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, true, false, Some(&[Permission::from("user_add")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let resp = client.get(ctx.url(&list_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // The add page is still available to an add-only administrator.
+    let new_url = format!("{}/user/new", ctx.settings.application.admin_url);
+    let resp = client.get(ctx.url(&new_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_add_cannot_create_superuser_without_superuser_actor(
+    ctx: &mut TestContext,
+) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, true, false, Some(&[Permission::from("user_add")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let username = format!("escalate-{}", uuid::Uuid::new_v4());
+    let email = format!("{username}@example.com");
+    let new_url = format!("{}/user/new", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &new_url).await;
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", username.as_str()),
+            ("email", email.as_str()),
+            ("password", "super-secret"),
+            ("password_again", "super-secret"),
+            ("is_superuser", "true"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE username = $1")
+        .bind(&username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert_eq!(created, 0);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_change_cannot_promote_self_to_superuser(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let operator_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&operator.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let edit_url = format!("{}/user/{operator_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", operator.username.as_str()),
+            ("email", operator.email.as_str()),
+            ("is_active", "true"),
+            ("is_superuser", "true"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
+        .bind(operator_id)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(!is_superuser);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_change_cannot_reset_superuser_password(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, true, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let password_url = format!(
+        "{}/user/{target_id}/change-password",
+        ctx.settings.application.admin_url
+    );
+    let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_group_change_cannot_grant_permissions(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("group_change")])).await;
+    let group_id: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+            .bind(format!("locked-{}", uuid::Uuid::new_v4()))
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!("{}/group/{group_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("name", "locked-edited"),
+            ("permissions", "user_view"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    let permission_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = $1")
+            .bind(group_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert_eq!(permission_count, 0);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_cannot_delete_superuser_without_superuser_actor(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, true, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_delete")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let delete_url = format!(
+        "{}/user/{target_id}/delete",
+        ctx.settings.application.admin_url
+    );
+    let resp = client.get(ctx.url(&delete_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_cannot_remove_or_delete_the_last_superuser(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let operator_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&operator.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let edit_url = format!("{}/user/{operator_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", operator.username.as_str()),
+            ("email", operator.email.as_str()),
+            ("is_active", "true"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+    let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
+        .bind(operator_id)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert!(is_superuser);
+
+    let delete_url = format!(
+        "{}/user/{operator_id}/delete",
+        ctx.settings.application.admin_url
+    );
+    let resp = client.get(ctx.url(&delete_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_password_form_does_not_reflect_passwords(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let password_url = format!(
+        "{}/user/{target_id}/change-password",
+        ctx.settings.application.admin_url
+    );
+    let authentication_token = get_authentication_token(&client, ctx, &password_url).await;
+    let resp = client
+        .post(ctx.url(&password_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("password", "unique-secret-value"),
+            ("password_again", "different-value"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    let body = resp.text().await.unwrap();
+    assert!(!body.contains("unique-secret-value"), "{body}");
+    assert!(!body.contains("different-value"), "{body}");
 }

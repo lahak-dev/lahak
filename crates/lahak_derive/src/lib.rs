@@ -88,7 +88,7 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 ///     username: String,
 ///
 ///     #[widget(PasswordInput::new(), label = "Password")]
-///     #[validate(length(min = 4))]
+///     #[validate(length(min = 8, max = 1024))]
 ///     password: String,
 ///
 ///     #[widget(Textarea::new().rows(4))]

@@ -5,9 +5,9 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderValue};
 
 const CACHE_CONTROL_DEFAULT: &str = "no-store, max-age=0";
-const CLEAR_SITE_DATA: &str = "clear-site-data";
-const CLEAR_SITE_DATA_DEFAULT: &str = r#""cache","cookies","storage""#;
-const CONTENT_SECURITY_POLICY_DEFAULT: &str = "default-src 'self'; object-src 'none'; child-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests; block-all-mixed-content";
+pub const CLEAR_SITE_DATA: &str = "clear-site-data";
+pub const CLEAR_SITE_DATA_DEFAULT: &str = r#""cache","cookies","storage""#;
+const CONTENT_SECURITY_POLICY_DEFAULT: &str = "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; child-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests; block-all-mixed-content";
 const CROSS_ORIGIN_EMBEDDER_POLICY: &str = "cross-origin-embedder-policy";
 const CROSS_ORIGIN_EMBEDDER_POLICY_DEFAULT: &str = "require-corp";
 const CROSS_ORIGIN_OPENER_POLICY: &str = "cross-origin-opener-policy";
@@ -26,16 +26,11 @@ const X_PERMITTED_CROSS_DOMAIN_POLICIES_DEFAULT: &str = "none";
 
 pub fn headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
-    headers.reserve(13);
+    headers.reserve(12);
 
     headers.insert(
         CACHE_CONTROL,
         HeaderValue::from_static(CACHE_CONTROL_DEFAULT),
-    );
-
-    headers.insert(
-        CLEAR_SITE_DATA,
-        HeaderValue::from_static(CLEAR_SITE_DATA_DEFAULT),
     );
 
     headers.insert(
@@ -91,4 +86,32 @@ pub fn headers() -> HeaderMap {
     );
 
     headers
+}
+
+/// Headers that clear client-side state after a deliberate logout.
+///
+/// This must not be part of [`headers`]: sending it on every response clears
+/// cookies and storage on every page load and breaks sessions and CSRF forms.
+pub fn clear_site_data() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        CLEAR_SITE_DATA,
+        HeaderValue::from_static(CLEAR_SITE_DATA_DEFAULT),
+    );
+    headers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clear_site_data, headers, CLEAR_SITE_DATA};
+
+    #[test]
+    fn clear_site_data_is_not_sent_on_every_response() {
+        assert!(headers().get(CLEAR_SITE_DATA).is_none());
+    }
+
+    #[test]
+    fn clear_site_data_can_be_applied_to_logout() {
+        assert!(clear_site_data().get(CLEAR_SITE_DATA).is_some());
+    }
 }

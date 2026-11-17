@@ -63,7 +63,7 @@ where
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        require_perm::<S, M>(parts, state, AdminPermission::Any).await?;
+        require_perm::<S, M>(parts, state, AdminPermission::View).await?;
         let app_state = AppState::from_ref(state);
         let authorizer = parts
             .extensions

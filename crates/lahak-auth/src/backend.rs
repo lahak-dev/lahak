@@ -1,8 +1,8 @@
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use async_trait::async_trait;
-use djangohashers::check_password_tolerant;
+use djangohashers::{check_password_tolerant, make_password};
 use sqlx::PgPool;
 use tracing::instrument;
 use uuid::Uuid;
@@ -19,11 +19,26 @@ use super::{
 /// `Ok(None)` rather than an error, so the next configured backend can be
 /// tried. Errors are reserved for backend failures such as an unavailable
 /// database.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Credentials {
     username: String,
     password: String,
 }
+
+impl std::fmt::Debug for Credentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Credentials")
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .finish()
+    }
+}
+
+/// A dummy hash used for nonexistent users. It uses the same algorithm and
+/// work factor as real passwords so login timing does not reveal whether a
+/// username exists.
+static DUMMY_PASSWORD_HASH: LazyLock<String> =
+    LazyLock::new(|| make_password("lahak-dummy-password"));
 
 impl Credentials {
     /// Creates username/password credentials.
@@ -217,11 +232,9 @@ impl AuthBackend for DatabaseBackend {
             }
         } else {
             // Check the password against a dummy hash even when no user exists
-            // to avoid leaking valid usernames through response timing.
-            check_password_tolerant(
-                credentials.password(),
-                "$argon2id$v=19$m=16,t=2,p=1$YXNmNXdldHdlcw$zdVZUjAT/XHTZjh6WLuSgA",
-            );
+            // to avoid leaking valid usernames through response timing. The
+            // dummy hash uses the same hasher and work factor as stored hashes.
+            let _ = check_password_tolerant(credentials.password(), &DUMMY_PASSWORD_HASH);
             Ok(None)
         }
     }

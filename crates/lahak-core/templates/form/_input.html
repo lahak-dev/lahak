@@ -1,7 +1,9 @@
 <input
     id="{{ field.id }}"
     name="{{ field.name }}"
+    {%- if show_value %}
     value="{{ field.value }}"
+    {%- endif %}
     type="{{ input_type }}"
     {%- if field.use_required_attribute() %} required{%- endif %}
     {%- if field.disabled %} disabled{%- endif %}

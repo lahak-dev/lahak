@@ -1,7 +1,37 @@
-use axum::{http::request::Parts, Router};
+use std::convert::Infallible;
+
+use axum::{extract::FromRequestParts, http::request::Parts, Router};
 use serde_json::Value;
 
 use crate::state::AppState;
+
+/// The authenticated administrator performing an admin request.
+///
+/// Host integrations insert this value into request extensions. The admin
+/// framework falls back to a non-superuser actor when it is absent, so modules
+/// that enforce superuser-only operations fail closed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AdminActor {
+    /// Whether the actor can enter the admin site at all.
+    pub is_admin: bool,
+    /// Whether the actor is a superuser.
+    pub is_superuser: bool,
+}
+
+impl<S> FromRequestParts<S> for AdminActor
+where
+    S: Send + Sync,
+{
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(parts
+            .extensions
+            .get::<AdminActor>()
+            .copied()
+            .unwrap_or_default())
+    }
+}
 
 /// Static metadata for an admin module (URLs, labels, and list columns).
 pub struct AdminMeta {

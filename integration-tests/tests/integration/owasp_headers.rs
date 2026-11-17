@@ -24,5 +24,9 @@ async fn security_headers_added_in_production() {
         );
     }
 
+    // Clearing cookies/storage on every response would break sessions and
+    // CSRF forms. It is reserved for logout.
+    assert!(resp_headers.get("clear-site-data").is_none());
+
     drop_test_database(&settings.database, db_pool, server_handle).await;
 }

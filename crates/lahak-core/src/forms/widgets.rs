@@ -288,6 +288,7 @@ macro_rules! input_widget {
                     field,
                     input_type: $input_type,
                     attrs: &self.attrs,
+                    show_value: $input_type != "password",
                 }
                 .render()
                 .expect("input widget template")
@@ -599,6 +600,7 @@ struct InputTemplate<'a> {
     field: &'a BoundField<'a>,
     input_type: &'static str,
     attrs: &'a Attrs,
+    show_value: bool,
 }
 
 #[derive(Template)]
@@ -720,6 +722,16 @@ mod tests {
         assert!(html.contains("autocomplete=\"username\""));
         assert!(html.contains("<label for=\"id_name\">name</label>"));
         assert!(html.contains("required"));
+    }
+
+    #[test]
+    fn password_input_never_renders_the_submitted_value() {
+        let field = field(PasswordInput::new());
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("type=\"password\""));
+        assert!(!html.contains("alice"));
+        assert!(!html.contains("value="));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::{middleware, Router};
-use axum_csrf::{CsrfConfig, CsrfLayer};
+use axum_csrf::{CsrfConfig, CsrfLayer, SameSite};
 use axum_embed::ServeEmbed;
 use clap::Command;
 use tokio::net::TcpListener;
@@ -40,7 +40,12 @@ pub async fn build_application(
     let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 
     let static_assets = ServeEmbed::<CoreAssets>::new();
-    let csrf_layer = CsrfLayer::new(CsrfConfig::default());
+    let csrf_layer = CsrfLayer::new(
+        CsrfConfig::default()
+            .with_secure(settings.application.production)
+            .with_cookie_same_site(SameSite::Strict)
+            .with_prefix_with_host(settings.application.production),
+    );
 
     let app_state = AppState {
         settings: settings.clone(),
@@ -77,8 +82,11 @@ pub async fn build_application(
             lahak_auth::session::load_auth_session,
         ))
         .layer(session_layer)
-        .layer(csrf_layer)
-        .layer(LiveReloadLayer::new());
+        .layer(csrf_layer);
+
+    if settings.application.debug && !settings.application.production {
+        app = app.layer(LiveReloadLayer::new());
+    }
 
     lahak_core::app::ensure_permissions(db_pool, registrations).await;
 

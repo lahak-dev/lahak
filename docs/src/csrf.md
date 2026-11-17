@@ -97,3 +97,9 @@ rendering it as a bound field.
 Do not rely on the CSRF cookie's `SameSite` setting alone. Always include and
 verify the form token for every state-changing request, including administrative
 actions.
+
+The default server marks the CSRF cookie `Secure` and uses the `__Host-` prefix
+when `application.production` is enabled, and sets `SameSite=Strict`. Session
+cookies use `Secure`, `HttpOnly`, and `SameSite=Strict` by default. `Clear-Site-Data`
+is sent only by the logout endpoint; it must not be sent on ordinary responses
+because it would clear the session and CSRF cookies on every page load.

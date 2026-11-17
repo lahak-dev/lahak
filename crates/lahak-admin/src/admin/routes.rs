@@ -20,7 +20,7 @@ use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
     AdminModelIndexTemplate,
 };
-use lahak_core::admin::{AdminAuthorizer, AdminMeta, AdminPermission};
+use lahak_core::admin::{AdminActor, AdminAuthorizer, AdminMeta, AdminPermission};
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
@@ -259,23 +259,62 @@ fn next_param(raw_query: Option<&str>) -> Option<String> {
     })
 }
 
+/// Upper bound for a preserved `next` value.
+const MAX_NEXT_LENGTH: usize = 2_048;
+
 fn valid_next(state: &AppState, next: Option<&str>) -> Option<String> {
-    let admin_prefix = format!(
-        "{}/",
-        state.settings.application.admin_url.trim_end_matches('/')
-    );
-    next.filter(|next| {
-        next.starts_with('/')
-            && !next.starts_with("//")
-            && !next.contains('\\')
-            && !next.contains('\r')
-            && !next.contains('\n')
-            && !next
-                .split('/')
-                .any(|segment| segment == "." || segment == "..")
-            && next.starts_with(&admin_prefix)
-    })
-    .map(str::to_owned)
+    valid_next_value(&state.settings.application.admin_url, next?)
+}
+
+fn valid_next_value(admin_url: &str, next: &str) -> Option<String> {
+    if next.len() > MAX_NEXT_LENGTH
+        || !next.starts_with('/')
+        || next.starts_with("//")
+        || next.contains(['\\', '\r', '\n', '\0'])
+    {
+        return None;
+    }
+
+    let admin_prefix = format!("{}/", admin_url.trim_end_matches('/'));
+    if !next.starts_with(&admin_prefix) {
+        return None;
+    }
+
+    let path_end = next.find(['?', '#']).unwrap_or(next.len());
+    let path = &next[..path_end];
+    if path_has_unsafe_encoding(path) {
+        return None;
+    }
+    if path
+        .split('/')
+        .any(|segment| segment == "." || segment == "..")
+    {
+        return None;
+    }
+
+    Some(next.to_owned())
+}
+
+/// Reject percent-encoded path delimiters and dot segments at any encoding
+/// depth. Browsers decode and normalize these when following a `Location`
+/// header, so a value that looks harmless to a single decoder may still escape
+/// the intended admin path.
+fn path_has_unsafe_encoding(path: &str) -> bool {
+    const UNSAFE: &[&str] = &["%2e", "%2f", "%5c", "%00", "%0d", "%0a", "%09"];
+
+    let mut current = path.to_ascii_lowercase();
+    for _ in 0..4 {
+        if UNSAFE.iter().any(|encoded| current.contains(encoded)) {
+            return true;
+        }
+        // Catch another layer of encoding such as %252e -> %2e.
+        let next = current.replace("%25", "%");
+        if next == current {
+            break;
+        }
+        current = next;
+    }
+    false
 }
 
 fn next_query_string(next: &str) -> String {
@@ -315,12 +354,16 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     token: CsrfToken,
     Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
     request: Request,
 ) -> Response {
+    if let Err(error) = M::authorize_edit(&state, actor, &item_id).await {
+        return error.into_response();
+    }
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
     let form = match M::get_edit_form(&state, &item_id).await {
@@ -404,10 +447,14 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     token: CsrfToken,
 ) -> Response {
+    if let Err(error) = M::authorize_delete(&state, actor, &item_id).await {
+        return error.into_response();
+    }
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
     let item = match M::get_delete_item(&state, &item_id).await {
@@ -438,16 +485,24 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     (token, template).into_response()
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     state: &AppState,
     meta: TemplateMeta,
     session: &Session,
+    actor: AdminActor,
     item_id: Option<&str>,
     is_edit: bool,
     mut form: F,
     next: Option<&str>,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
+
+    // Privileged form fields are authorized before validation so a client
+    // cannot use a malformed form to probe whether a field would be accepted.
+    if let Err(e) = form.authorize(state, actor, item_id).await {
+        return e.into_response();
+    }
 
     // Populate dynamic choices and other application data before validation,
     // mirroring Django's Form.__init__ + ChoiceField.clean ordering.
@@ -491,17 +546,22 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn admin_item_delete<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
     if !M::supports_delete() {
         return StatusCode::NOT_FOUND.into_response();
+    }
+    if let Err(error) = M::authorize_delete(&state, actor, &item_id).await {
+        return error.into_response();
     }
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
@@ -534,20 +594,32 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    actor: AdminActor,
     RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
 ) -> Response {
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
-    submit_admin_form::<M, M::AddForm>(&state, meta, &session, None, false, form, next.as_deref())
-        .await
+    submit_admin_form::<M, M::AddForm>(
+        &state,
+        meta,
+        &session,
+        actor,
+        None,
+        false,
+        form,
+        next.as_deref(),
+    )
+    .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn admin_item_edit_post<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
@@ -558,10 +630,40 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
         &state,
         meta,
         &session,
+        actor,
         Some(&item_id),
         true,
         form,
         next.as_deref(),
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_next_value;
+
+    #[test]
+    fn next_values_must_stay_beneath_the_admin_url() {
+        assert!(valid_next_value("/admin", "/admin/group/").is_some());
+        assert!(valid_next_value("/admin", "/admin/group/?sort=name&q=Editors").is_some());
+        assert!(valid_next_value("/admin", "/admin/group/?q=%25").is_some());
+        assert!(valid_next_value("/admin", "/admin/group/?q=..").is_some());
+
+        assert!(valid_next_value("/admin", "//evil.example/steal").is_none());
+        assert!(valid_next_value("/admin", "https://evil.example/steal").is_none());
+        assert!(valid_next_value("/admin", "/admin/../evil").is_none());
+        assert!(valid_next_value("/admin", "/admin/%2e%2e/evil").is_none());
+        assert!(valid_next_value("/admin", "/admin/%252e%252e/auth/logout").is_none());
+        assert!(valid_next_value("/admin", "/admin/%252f%252fevil.example").is_none());
+        assert!(valid_next_value("/admin", "/admin/%255c%255cevil.example").is_none());
+        assert!(valid_next_value("/admin", "/admin/%0d%0aX").is_none());
+        assert!(valid_next_value("/admin", "/other/").is_none());
+    }
+
+    #[test]
+    fn next_values_are_length_limited() {
+        let long = format!("/admin/group/?q={}", "a".repeat(3_000));
+        assert!(valid_next_value("/admin", &long).is_none());
+    }
 }

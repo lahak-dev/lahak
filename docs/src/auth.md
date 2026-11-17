@@ -42,6 +42,18 @@ the user through the recorded backend, verifies the stored password hash, and
 inserts an `AuthSession` into the request extensions. It also exposes the
 user to shared templates through `TemplateUser`.
 
+## Login hardening
+
+The login form limits username and password lengths before authentication, and
+nonexistent usernames are checked against a dummy hash with the same hasher and
+work factor as real passwords so response timing does not reveal whether a
+username exists. Password forms require at least eight characters.
+
+Rate limiting and account lockout are deployment policy. Put a rate limit in
+front of `/auth/login` (and the admin login flow) at the reverse proxy or
+gateway, and monitor failed login and authorization events. The application does
+not attempt distributed rate limiting itself.
+
 ## Multiple backends
 
 Backends are tried in order. The first backend that returns a user wins, and

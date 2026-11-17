@@ -31,7 +31,7 @@ pub struct LoginForm {
     pub username: String,
 
     #[widget(PasswordInput::new(), label = "password")]
-    #[validate(length(min = 4))]
+    #[validate(length(min = 8, max = 1024))]
     pub password: String,
 
     #[widget(Textarea::new().rows(4))]

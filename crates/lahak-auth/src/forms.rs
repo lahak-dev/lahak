@@ -5,18 +5,31 @@ use validator::Validate;
 use lahak_core::forms::{FormErrors, PasswordInput};
 
 /// Struct for validating and saving new users
-#[derive(Debug, Validate)]
+#[derive(Validate)]
 pub struct NewUserForm {
     #[validate(length(min = 3, max = 250))]
     pub username: String,
     #[validate(email)]
     pub email: String,
-    #[validate(length(min = 4))]
+    #[validate(length(min = 8, max = 1024))]
     pub password: String,
-    #[validate(must_match(other = "password"), length(min = 4))]
+    #[validate(must_match(other = "password"), length(min = 8, max = 1024))]
     pub password_again: String,
     pub is_admin: bool,
     pub is_superuser: bool,
+}
+
+impl std::fmt::Debug for NewUserForm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewUserForm")
+            .field("username", &self.username)
+            .field("email", &self.email)
+            .field("password", &"<redacted>")
+            .field("password_again", &"<redacted>")
+            .field("is_admin", &self.is_admin)
+            .field("is_superuser", &self.is_superuser)
+            .finish()
+    }
 }
 
 impl NewUserForm {
@@ -41,12 +54,23 @@ impl NewUserForm {
 }
 
 // Form used for login
-#[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Debug, Clone)]
+#[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Clone)]
 pub struct LoginForm {
     pub authentication_token: String,
+    #[validate(length(min = 1, max = 250))]
     pub username: String,
     #[widget(PasswordInput::new())]
+    #[validate(length(min = 1, max = 1024))]
     pub password: String,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
+}
+
+impl std::fmt::Debug for LoginForm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoginForm")
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .finish_non_exhaustive()
+    }
 }

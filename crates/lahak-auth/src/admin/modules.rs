@@ -23,7 +23,7 @@ use lahak_admin::admin::list::{
     FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
-use lahak_core::admin::AdminMeta;
+use lahak_core::admin::{AdminActor, AdminMeta};
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::Choices;
 use lahak_core::forms::{CsrfProtected, LahakForm};
@@ -418,6 +418,64 @@ impl AdminCrudModule for UserAdmin {
         Ok(Some(form))
     }
 
+    async fn authorize_edit(
+        state: &AppState,
+        actor: AdminActor,
+        id: &str,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            return Ok(());
+        }
+
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_one(&state.db_pool)
+            .await
+            .map_err(database_error)?;
+
+        if is_superuser {
+            return Err(AdminError::forbidden(
+                "only superusers can manage superuser accounts",
+            ));
+        }
+
+        Ok(())
+    }
+
+    async fn authorize_delete(
+        state: &AppState,
+        actor: AdminActor,
+        id: &str,
+    ) -> Result<(), AdminError> {
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let (is_admin, is_superuser): (bool, bool) =
+            sqlx::query_as("SELECT is_admin, is_superuser FROM users WHERE id = $1")
+                .bind(user_id)
+                .fetch_one(&state.db_pool)
+                .await
+                .map_err(database_error)?;
+
+        if (is_admin || is_superuser) && !actor.is_superuser {
+            return Err(AdminError::forbidden(
+                "only superusers can delete administrator accounts",
+            ));
+        }
+
+        if is_superuser {
+            let remaining: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_superuser")
+                    .fetch_one(&state.db_pool)
+                    .await
+                    .map_err(database_error)?;
+            if remaining <= 1 {
+                return Err(AdminError::bad_request("cannot delete the last superuser"));
+            }
+        }
+
+        Ok(())
+    }
+
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
@@ -483,10 +541,15 @@ async fn get_user_for_password(
     .map_err(|_| StatusCode::NOT_FOUND)
 }
 
+fn can_manage_password(actor: AdminActor, user: &UserInAdminList) -> bool {
+    actor.is_superuser || (!user.is_admin && !user.is_superuser)
+}
+
 async fn change_password(
     _access: AdminChangeAccess<UserAdmin>,
     State(state): State<AppState>,
     meta: TemplateMeta,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     token: axum_csrf::CsrfToken,
 ) -> Response {
@@ -494,6 +557,9 @@ async fn change_password(
         Ok(user) => user,
         Err(status) => return status.into_response(),
     };
+    if !can_manage_password(actor, &user) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
     let template = ChangePasswordTemplate {
         meta,
@@ -510,6 +576,7 @@ async fn do_change_password(
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
+    actor: AdminActor,
     Path(item_id): Path<String>,
     CsrfProtectedForm(mut form): CsrfProtectedForm<AdminUserPasswordForm>,
 ) -> Response {
@@ -517,6 +584,9 @@ async fn do_change_password(
         Ok(user) => user,
         Err(status) => return status.into_response(),
     };
+    if !can_manage_password(actor, &user) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if !form.is_valid() {
         let authentication_token = form.authentication_token().to_owned();
         let template = ChangePasswordTemplate {
@@ -652,6 +722,64 @@ impl AdminCrudModule for GroupAdmin {
         }))
     }
 
+    async fn authorize_edit(
+        state: &AppState,
+        actor: AdminActor,
+        id: &str,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            return Ok(());
+        }
+
+        let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let has_permissions: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                SELECT 1 FROM groups_permissions WHERE group_id = $1
+            )",
+        )
+        .bind(group_id)
+        .fetch_one(&state.db_pool)
+        .await
+        .map_err(database_error)?;
+
+        if has_permissions {
+            return Err(AdminError::forbidden(
+                "only superusers can manage groups that grant permissions",
+            ));
+        }
+
+        Ok(())
+    }
+
+    async fn authorize_delete(
+        state: &AppState,
+        actor: AdminActor,
+        id: &str,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            return Ok(());
+        }
+
+        let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let has_permissions: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                SELECT 1 FROM groups_permissions WHERE group_id = $1
+            )",
+        )
+        .bind(group_id)
+        .fetch_one(&state.db_pool)
+        .await
+        .map_err(database_error)?;
+
+        if has_permissions {
+            return Err(AdminError::forbidden(
+                "only superusers can delete groups that grant permissions",
+            ));
+        }
+
+        Ok(())
+    }
+
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
@@ -676,6 +804,28 @@ impl AdminCrudModule for GroupAdmin {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormNew {
+    async fn authorize(
+        &self,
+        state: &AppState,
+        actor: AdminActor,
+        _id: Option<&str>,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            return Ok(());
+        }
+        if self.is_admin || self.is_superuser {
+            return Err(AdminError::forbidden(
+                "only superusers can grant admin access",
+            ));
+        }
+        if groups_have_permissions(state, &self.groups).await? {
+            return Err(AdminError::forbidden(
+                "only superusers can assign groups that grant permissions",
+            ));
+        }
+        Ok(())
+    }
+
     async fn submit(&self, state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
         let user = User::create(
             &state.db_pool,
@@ -700,6 +850,82 @@ impl AdminForm for AdminUserFormNew {
 
 #[async_trait::async_trait]
 impl AdminForm for AdminUserFormEdit {
+    async fn authorize(
+        &self,
+        state: &AppState,
+        actor: AdminActor,
+        id: Option<&str>,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            if let Some(id) = id {
+                let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+                let (current_superuser, current_active): (bool, bool) =
+                    sqlx::query_as("SELECT is_superuser, is_active FROM users WHERE id = $1")
+                        .bind(user_id)
+                        .fetch_one(&state.db_pool)
+                        .await
+                        .map_err(database_error)?;
+
+                if current_superuser && !self.is_superuser {
+                    let remaining: i64 =
+                        sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_superuser")
+                            .fetch_one(&state.db_pool)
+                            .await
+                            .map_err(database_error)?;
+                    if remaining <= 1 {
+                        return Err(AdminError::bad_request("cannot remove the last superuser"));
+                    }
+                }
+
+                if current_superuser && current_active && !self.is_active {
+                    let remaining: i64 = sqlx::query_scalar(
+                        "SELECT COUNT(*) FROM users WHERE is_superuser AND is_active",
+                    )
+                    .fetch_one(&state.db_pool)
+                    .await
+                    .map_err(database_error)?;
+                    if remaining <= 1 {
+                        return Err(AdminError::bad_request(
+                            "cannot deactivate the last active superuser",
+                        ));
+                    }
+                }
+            }
+            return Ok(());
+        }
+
+        let id = id.ok_or_else(|| AdminError::bad_request("Missing id for edit"))?;
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let (is_admin, is_superuser): (bool, bool) =
+            sqlx::query_as("SELECT is_admin, is_superuser FROM users WHERE id = $1")
+                .bind(user_id)
+                .fetch_one(&state.db_pool)
+                .await
+                .map_err(database_error)?;
+
+        if is_superuser {
+            return Err(AdminError::forbidden(
+                "only superusers can manage superuser accounts",
+            ));
+        }
+        if self.is_superuser || self.is_admin != is_admin {
+            return Err(AdminError::forbidden(
+                "only superusers can change administrator access",
+            ));
+        }
+
+        let current_groups = user_group_ids(state, user_id).await?;
+        if groups_have_permissions(state, &current_groups).await?
+            || groups_have_permissions(state, &self.groups).await?
+        {
+            return Err(AdminError::forbidden(
+                "only superusers can manage groups that grant permissions",
+            ));
+        }
+
+        Ok(())
+    }
+
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let id = id.ok_or_else(|| AdminError::FormError("Missing id for edit".into()))?;
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
@@ -741,6 +967,51 @@ async fn permission_options(state: &AppState) -> Result<Vec<(String, String)>, A
             .map(|name| (name.clone(), name))
             .collect(),
     )
+}
+
+async fn group_permission_names(
+    state: &AppState,
+    group_id: uuid::Uuid,
+) -> Result<Vec<String>, AdminError> {
+    sqlx::query_scalar(
+        "SELECT permissions.name
+         FROM groups_permissions
+         JOIN permissions ON permissions.id = groups_permissions.permission_id
+         WHERE groups_permissions.group_id = $1
+         ORDER BY permissions.name",
+    )
+    .bind(group_id)
+    .fetch_all(&state.db_pool)
+    .await
+    .map_err(database_error)
+}
+
+async fn user_group_ids(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<String>, AdminError> {
+    sqlx::query_scalar(
+        "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
+    )
+    .bind(user_id)
+    .fetch_all(&state.db_pool)
+    .await
+    .map_err(database_error)
+}
+
+async fn groups_have_permissions(state: &AppState, groups: &[String]) -> Result<bool, AdminError> {
+    if groups.is_empty() {
+        return Ok(false);
+    }
+
+    let group_ids = groups
+        .iter()
+        .map(|id| uuid::Uuid::from_str(id).map_err(invalid_id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = ANY($1)")
+            .bind(&group_ids)
+            .fetch_one(&state.db_pool)
+            .await
+            .map_err(database_error)?;
+    Ok(count > 0)
 }
 
 async fn replace_group_permissions(
@@ -795,6 +1066,37 @@ async fn set_user_groups(
 
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
+    async fn authorize(
+        &self,
+        state: &AppState,
+        actor: AdminActor,
+        id: Option<&str>,
+    ) -> Result<(), AdminError> {
+        if actor.is_superuser {
+            return Ok(());
+        }
+
+        let existing = match id {
+            Some(id) => {
+                group_permission_names(state, uuid::Uuid::from_str(id).map_err(invalid_id)?).await?
+            }
+            None => Vec::new(),
+        };
+
+        let mut existing = existing;
+        let mut requested = self.permissions.clone();
+        existing.sort();
+        requested.sort();
+
+        if existing != requested {
+            return Err(AdminError::forbidden(
+                "only superusers can change group permissions",
+            ));
+        }
+
+        Ok(())
+    }
+
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let (group_id, name): (uuid::Uuid, String) = if let Some(id) = id {

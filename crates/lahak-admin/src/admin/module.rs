@@ -5,7 +5,7 @@ use axum::Router;
 use serde::de::DeserializeOwned;
 
 use lahak_core::{
-    admin::AdminMeta,
+    admin::{AdminActor, AdminMeta},
     extractors::TemplateMeta,
     forms::{BoundField, CsrfProtected, LahakForm},
     state::AppState,
@@ -49,8 +49,22 @@ impl AdminFormAction {
 
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
-pub trait AdminForm: LahakForm + CsrfProtected {
+pub trait AdminForm: LahakForm + CsrfProtected + Sync {
     async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
+
+    /// Authorize the submitted form for the current actor.
+    ///
+    /// The default allows the request. Modules that expose privileged fields,
+    /// such as superuser flags or group permissions, must override this and
+    /// fail closed for actors that may not grant them.
+    async fn authorize(
+        &self,
+        _state: &AppState,
+        _actor: AdminActor,
+        _id: Option<&str>,
+    ) -> Result<(), AdminError> {
+        Ok(())
+    }
 
     async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> {
         Ok(())
@@ -115,6 +129,31 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     /// Whether this module implements deletion for existing items.
     fn supports_delete() -> bool {
         true
+    }
+
+    /// Authorize opening the edit page for an item.
+    ///
+    /// Modules that must hide privileged objects from some actors override this
+    /// hook. It complements [`AdminForm::authorize`], which protects the
+    /// submitted values.
+    async fn authorize_edit(
+        _state: &AppState,
+        _actor: AdminActor,
+        _id: &str,
+    ) -> Result<(), AdminError> {
+        Ok(())
+    }
+
+    /// Authorize deleting an item for the current actor.
+    ///
+    /// Modules that must protect privileged objects override this hook. It is
+    /// called for both the delete confirmation page and the delete request.
+    async fn authorize_delete(
+        _state: &AppState,
+        _actor: AdminActor,
+        _id: &str,
+    ) -> Result<(), AdminError> {
+        Ok(())
     }
 
     /// Delete an item and return its display name.

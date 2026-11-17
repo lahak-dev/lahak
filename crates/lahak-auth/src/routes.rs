@@ -1,6 +1,6 @@
 use askama::Template;
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Redirect};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
 use lahak_derive::TemplateResponse;
@@ -57,9 +57,17 @@ pub async fn do_login(
     HxRequest(hx_request): HxRequest,
     CsrfProtectedForm(mut creds): CsrfProtectedForm<LoginForm>,
 ) -> impl IntoResponse {
+    if !creds.is_valid() {
+        if !hx_request {
+            let template = LoginTemplate { meta, form: creds };
+            return (StatusCode::BAD_REQUEST, template).into_response();
+        }
+        let template = LoginFormTemplate { meta, form: creds };
+        return (StatusCode::BAD_REQUEST, template).into_response();
+    }
+
     // Authenticate
     let auth_result = auth_session.authenticate(creds.clone()).await;
-    creds.is_valid();
     let user = match auth_result {
         Ok(Some(user)) => user,
         Ok(None) => {
@@ -94,11 +102,20 @@ pub async fn do_login(
 }
 
 /// Logout handler
-pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> impl IntoResponse {
+pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> Response {
     match auth_session.logout().await {
         Ok(_) => {
             meta.user = None;
-            LogoutTemplate { meta }.into_response()
+            let mut response = LogoutTemplate { meta }.into_response();
+            response.headers_mut().insert(
+                axum::http::header::HeaderName::from_static(
+                    lahak_core::http::owasp_headers::CLEAR_SITE_DATA,
+                ),
+                axum::http::HeaderValue::from_static(
+                    lahak_core::http::owasp_headers::CLEAR_SITE_DATA_DEFAULT,
+                ),
+            );
+            response
         }
         Err(error) => {
             tracing::error!(%error, "failed to log out");

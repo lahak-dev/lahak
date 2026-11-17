@@ -74,7 +74,8 @@ The generated pages and operations require permissions independently:
 
 | Operation | Required permission |
 | --- | --- |
-| See index / open list | Any model permission |
+| See index | Any model permission |
+| Open a list | `{model}_view` |
 | Add an item | `{model}_add` |
 | Open or submit an edit | `{model}_change` |
 | Open or submit delete confirmation | `{model}_delete` |
@@ -82,6 +83,15 @@ The generated pages and operations require permissions independently:
 The admin index only shows modules the current user can access. The list page
 also indicates whether the user can add items; edit pages only show the delete
 action when the user has delete access.
+
+The built-in user and group modules treat administrator accounts and permission
+grants as privileged. Only superusers can grant `is_admin` or `is_superuser`,
+change group permissions, manage memberships in groups that grant permissions,
+reset an administrator's password, or delete administrator accounts. The last
+superuser cannot be deleted. Modules expose this through `AdminForm::authorize`,
+`AdminCrudModule::authorize_edit`, and `AdminCrudModule::authorize_delete`;
+custom modules that manage privileged objects should override those hooks and
+fail closed.
 
 ## Define a module
 

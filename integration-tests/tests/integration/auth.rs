@@ -62,6 +62,27 @@ async fn login_page_invalid_fails(ctx: &mut TestContext) {
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn failed_login_does_not_reflect_the_submitted_password(ctx: &mut TestContext) {
+    let client = get_client(true, None);
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("username", "definitely-not-a-user".to_owned());
+    form.insert("password", "unique-secret-value".to_owned());
+
+    let resp = client
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let body = resp.text().await.unwrap();
+    assert!(!body.contains("unique-secret-value"), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn invalid_htmx_login_redisplays_form_with_errors(ctx: &mut TestContext) {
     let client = get_client(true, None);
     let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
@@ -127,6 +148,7 @@ async fn logout_clears_the_session(ctx: &mut TestContext) {
 
     let resp = client.get(ctx.url("/auth/logout")).send().await.unwrap();
     assert!(resp.status().is_success());
+    assert!(resp.headers().get("clear-site-data").is_some());
 
     let resp = client.get(ctx.url("/")).send().await.unwrap();
     let body = resp.text().await.unwrap();

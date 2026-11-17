@@ -15,10 +15,10 @@ pub username: String,
 #[validate(email)]
 pub email: String,
 
-#[validate(length(min = 4))]
+#[validate(length(min = 8, max = 1024))]
 pub password: String,
 
-#[validate(must_match(other = "password"), length(min = 4))]
+#[validate(must_match(other = "password"), length(min = 8, max = 1024))]
 pub password_again: String,
 ```
 

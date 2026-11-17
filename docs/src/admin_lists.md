@@ -368,7 +368,9 @@ redirect back to it.
 
 Only local URLs beneath the configured admin URL are accepted. External and
 protocol-relative targets are ignored, and the module's normal list URL is used
-instead.
+instead. Percent-encoded path delimiters and dot segments are rejected at
+multiple encoding depths, and `next` values are length-limited, so a redirect
+cannot be normalized outside the admin prefix by the browser.
 
 ## Presentation
 

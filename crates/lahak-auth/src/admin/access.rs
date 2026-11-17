@@ -5,7 +5,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use lahak_core::{
-    admin::{AdminAuthorizer, AdminPermission},
+    admin::{AdminActor, AdminAuthorizer, AdminPermission},
     state::AppState,
 };
 
@@ -21,8 +21,17 @@ pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
 
 /// Middleware that redirects unauthenticated or unauthorized users to the
 /// login page.
-pub async fn admin_guard(auth_session: AuthSession, request: Request, next: Next) -> Response {
+pub async fn admin_guard(auth_session: AuthSession, mut request: Request, next: Next) -> Response {
+    let actor = AdminActor {
+        is_admin: auth_session.user.as_ref().is_some_and(|user| user.is_admin),
+        is_superuser: auth_session
+            .user
+            .as_ref()
+            .is_some_and(|user| user.is_superuser),
+    };
+
     if can_connect_to_admin(auth_session).await {
+        request.extensions_mut().insert(actor);
         next.run(request).await
     } else {
         crate::routes::create_redirect_for_login().into_response()

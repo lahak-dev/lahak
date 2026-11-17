@@ -5,7 +5,7 @@ use validator::Validate;
 use lahak_core::forms::{CheckboxSelectMultiple, Choices, FormErrors, PasswordInput};
 
 /// Admin form for creating a new user
-#[derive(LahakForm, CsrfProtected, Deserialize, Default, Debug, Validate)]
+#[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate)]
 #[serde(default)]
 pub struct AdminUserFormNew {
     pub authentication_token: String,
@@ -14,10 +14,10 @@ pub struct AdminUserFormNew {
     #[validate(email)]
     pub email: String,
     #[widget(PasswordInput::new())]
-    #[validate(length(min = 4))]
+    #[validate(length(min = 8, max = 1024))]
     pub password: String,
     #[widget(PasswordInput::new())]
-    #[validate(must_match(other = "password"), length(min = 4))]
+    #[validate(must_match(other = "password"), length(min = 8, max = 1024))]
     pub password_again: String,
     pub is_admin: bool,
     pub is_superuser: bool,
@@ -32,6 +32,21 @@ pub struct AdminUserFormNew {
     pub group_options: Choices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
+}
+
+impl std::fmt::Debug for AdminUserFormNew {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdminUserFormNew")
+            .field("username", &self.username)
+            .field("email", &self.email)
+            .field("password", &"<redacted>")
+            .field("password_again", &"<redacted>")
+            .field("is_admin", &self.is_admin)
+            .field("is_superuser", &self.is_superuser)
+            .field("is_active", &self.is_active)
+            .field("groups", &self.groups)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Admin form for editing an existing user.
@@ -62,18 +77,27 @@ pub struct AdminUserFormEdit {
 }
 
 /// Admin form for changing an existing user's password.
-#[derive(LahakForm, CsrfProtected, Deserialize, Default, Debug, Validate)]
+#[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate)]
 #[serde(default)]
 pub struct AdminUserPasswordForm {
     pub authentication_token: String,
     #[widget(PasswordInput::new())]
-    #[validate(length(min = 4))]
+    #[validate(length(min = 8, max = 1024))]
     pub password: String,
     #[widget(PasswordInput::new())]
-    #[validate(must_match(other = "password"), length(min = 4))]
+    #[validate(must_match(other = "password"), length(min = 8, max = 1024))]
     pub password_again: String,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
+}
+
+impl std::fmt::Debug for AdminUserPasswordForm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdminUserPasswordForm")
+            .field("password", &"<redacted>")
+            .field("password_again", &"<redacted>")
+            .finish_non_exhaustive()
+    }
 }
 
 /// Admin form for creating and editing a group.

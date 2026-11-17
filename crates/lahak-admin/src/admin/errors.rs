@@ -10,6 +10,8 @@ use axum::response::IntoResponse;
 pub enum AdminError {
     #[error("Not found")]
     NotFound,
+    #[error("Forbidden: {0}")]
+    Forbidden(String),
     #[error("Bad request: {0}")]
     BadRequest(String),
     #[error("Form error: {0}")]
@@ -30,17 +32,36 @@ impl AdminError {
     pub fn bad_request(error: impl std::fmt::Display) -> Self {
         Self::BadRequest(error.to_string())
     }
+
+    /// Report an operation the authenticated actor may not perform.
+    pub fn forbidden(error: impl std::fmt::Display) -> Self {
+        Self::Forbidden(error.to_string())
+    }
 }
 
 impl IntoResponse for AdminError {
     fn into_response(self) -> axum::response::Response {
         let status = match &self {
             AdminError::NotFound => StatusCode::NOT_FOUND,
+            AdminError::Forbidden(_) => StatusCode::FORBIDDEN,
             AdminError::BadRequest(_) => StatusCode::BAD_REQUEST,
             AdminError::FormError(_) | AdminError::Internal(_) | AdminError::Message(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
         };
-        (status, self.to_string()).into_response()
+
+        if status.is_server_error() {
+            // Keep the detailed error in the server log. The response body must
+            // not expose database schema, constraint names, or backend errors.
+            tracing::error!(error = %self, "admin request failed");
+        }
+
+        let public_message = match status {
+            StatusCode::NOT_FOUND => "Not found",
+            StatusCode::FORBIDDEN => "Forbidden",
+            StatusCode::BAD_REQUEST => "Bad request",
+            _ => "Internal server error",
+        };
+        (status, public_message).into_response()
     }
 }

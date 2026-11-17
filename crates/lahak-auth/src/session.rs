@@ -231,11 +231,12 @@ impl AuthSession {
             return Ok(true);
         }
 
-        Ok(self
-            .all_permissions()
-            .await?
-            .iter()
-            .any(|permission| permission.name.starts_with(model_name)))
+        let underscore_prefix = format!("{model_name}_");
+        let dot_prefix = format!("{model_name}.");
+        Ok(self.all_permissions().await?.iter().any(|permission| {
+            permission.name.starts_with(&underscore_prefix)
+                || permission.name.starts_with(&dot_prefix)
+        }))
     }
 
     fn cached_permissions(&self) -> Option<HashSet<Permission>> {
@@ -463,6 +464,25 @@ mod tests {
             .has_perm(&Permission::from("user_delete"))
             .await
             .unwrap());
+    }
+
+    #[tokio::test]
+    async fn model_permission_prefix_requires_a_boundary() {
+        let user = test_user();
+        let config = AuthConfig::single(Arc::new(
+            TestBackend::new("test", Some(user.clone())).with_permissions(&[
+                "user_view",
+                "user_export",
+                "audit.read",
+            ]),
+        ));
+        let auth_session = AuthSession::new(config, test_session(), Some(user));
+
+        assert!(auth_session.has_any_model_perm("user").await.unwrap());
+        assert!(!auth_session.has_any_model_perm("use").await.unwrap());
+        assert!(!auth_session.has_any_model_perm("users").await.unwrap());
+        assert!(auth_session.has_any_model_perm("audit").await.unwrap());
+        assert!(!auth_session.has_any_model_perm("audi").await.unwrap());
     }
 
     #[tokio::test]
