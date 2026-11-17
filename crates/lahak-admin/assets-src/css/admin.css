@@ -75,6 +75,47 @@ table.admin-listing th[aria-sort="descending"]::after {
     gap: 0.5rem;
 }
 
+.admin-date-hierarchy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin-block-end: 1rem;
+    font-size: 0.875rem;
+}
+
+.admin-date-clear {
+    font-weight: 600;
+}
+
+.admin-date-level {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-date-level li {
+    margin: 0;
+}
+
+.admin-date-level a,
+.admin-date-level span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding-inline: 0.4rem;
+    border-radius: var(--pico-border-radius);
+    text-decoration: none;
+}
+
+.admin-date-level [aria-current="page"] {
+    background: var(--pico-primary);
+    color: var(--pico-primary-inverse);
+}
+
 @media (max-width: 768px) {
     .admin-list-layout.with-filters {
         grid-template-columns: 1fr;

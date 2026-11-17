@@ -19,7 +19,8 @@ use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
 use lahak_admin::admin::list::{
-    AdminListConfig, AdminListFilter, FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
+    AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions, DateSelection,
+    FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
 use lahak_core::admin::AdminMeta;
@@ -111,6 +112,41 @@ fn apply_user_filters(
     Ok(())
 }
 
+fn apply_date_filter(
+    builder: &mut sqlx::QueryBuilder<sqlx::Postgres>,
+    date: Option<&DateSelection>,
+) -> Result<(), AdminError> {
+    let Some(date) = date else {
+        return Ok(());
+    };
+
+    let some_date = || AdminError::bad_request("invalid date hierarchy value");
+    let month = time::Month::try_from(date.month.unwrap_or(1)).map_err(|_| some_date())?;
+    let start = time::Date::from_calendar_date(date.year, month, date.day.unwrap_or(1))
+        .map_err(|_| some_date())?;
+    let end = if date.day.is_some() {
+        start.next_day().ok_or_else(some_date)?
+    } else if let Some(month) = date.month {
+        let (year, month) = if month == 12 {
+            (date.year.checked_add(1).ok_or_else(some_date)?, 1)
+        } else {
+            (date.year, month + 1)
+        };
+        let month = time::Month::try_from(month).map_err(|_| some_date())?;
+        time::Date::from_calendar_date(year, month, 1).map_err(|_| some_date())?
+    } else {
+        let year = date.year.checked_add(1).ok_or_else(some_date)?;
+        time::Date::from_calendar_date(year, time::Month::January, 1).map_err(|_| some_date())?
+    };
+
+    builder
+        .push(" AND created_at >= ")
+        .push_bind(start)
+        .push(" AND created_at < ")
+        .push_bind(end);
+    Ok(())
+}
+
 pub(crate) struct UserAdmin {}
 
 const USER_META: AdminMeta = AdminMeta::new(
@@ -130,7 +166,8 @@ const USER_LIST: AdminListConfig = AdminListConfig::new()
         AdminListFilter::boolean("is_superuser"),
         AdminListFilter::boolean("is_active"),
         AdminListFilter::dynamic("group").title("Group"),
-    ]);
+    ])
+    .date_hierarchy("created_at");
 
 #[async_trait::async_trait]
 impl AdminCrudModule for UserAdmin {
@@ -165,6 +202,7 @@ impl AdminCrudModule for UserAdmin {
         let mut count_builder =
             sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM users WHERE TRUE");
         apply_user_filters(&mut count_builder, &query.filters)?;
+        apply_date_filter(&mut count_builder, query.date.as_ref())?;
         let total: i64 = count_builder
             .build_query_scalar()
             .fetch_one(&state.db_pool)
@@ -181,6 +219,7 @@ impl AdminCrudModule for UserAdmin {
              FROM users WHERE TRUE",
         );
         apply_user_filters(&mut builder, &query.filters)?;
+        apply_date_filter(&mut builder, query.date.as_ref())?;
         builder.push(" ORDER BY ").push(order_by(
             &query.ordering,
             &[("username", "username"), ("email", "email")],
@@ -219,6 +258,81 @@ impl AdminCrudModule for UserAdmin {
             .collect()),
             _ => Ok(Vec::new()),
         }
+    }
+
+    async fn get_date_hierarchy(
+        state: &AppState,
+        _field: &'static str,
+        selection: Option<&DateSelection>,
+        _request: &Parts,
+    ) -> Result<DateHierarchyOptions, AdminError> {
+        let years: Vec<i32> = sqlx::query_scalar(
+            "SELECT DISTINCT EXTRACT(YEAR FROM created_at)::int AS year
+             FROM users
+             ORDER BY year DESC",
+        )
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(database_error)?;
+
+        let mut options = DateHierarchyOptions {
+            years: years
+                .into_iter()
+                .map(|year| DateBucket::new(DateSelection::year(year), year.to_string()))
+                .collect(),
+            ..DateHierarchyOptions::default()
+        };
+
+        let Some(selection) = selection else {
+            return Ok(options);
+        };
+
+        let year = selection.year;
+        let months: Vec<i32> = sqlx::query_scalar(
+            "SELECT DISTINCT EXTRACT(MONTH FROM created_at)::int
+             FROM users
+             WHERE EXTRACT(YEAR FROM created_at) = $1
+             ORDER BY 1",
+        )
+        .bind(year)
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(database_error)?;
+        options.months = months
+            .into_iter()
+            .map(|month| {
+                DateBucket::new(
+                    DateSelection::month(year, month as u8),
+                    format!("{year}-{month:02}"),
+                )
+            })
+            .collect();
+
+        if let Some(month) = selection.month {
+            let days: Vec<i32> = sqlx::query_scalar(
+                "SELECT DISTINCT EXTRACT(DAY FROM created_at)::int
+                 FROM users
+                 WHERE EXTRACT(YEAR FROM created_at) = $1
+                   AND EXTRACT(MONTH FROM created_at) = $2
+                 ORDER BY 1",
+            )
+            .bind(year)
+            .bind(month as i32)
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(database_error)?;
+            options.days = days
+                .into_iter()
+                .map(|day| {
+                    DateBucket::new(
+                        DateSelection::day(year, month, day as u8),
+                        format!("{year}-{month:02}-{day:02}"),
+                    )
+                })
+                .collect();
+        }
+
+        Ok(options)
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {

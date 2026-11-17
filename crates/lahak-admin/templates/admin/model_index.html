@@ -50,6 +50,26 @@
       </aside>
       {% endif %}
       <div class="admin-list-main">
+        {% if let Some(date_hierarchy) = list.date_hierarchy %}
+        <nav class="admin-date-hierarchy" aria-label="{{ date_hierarchy.label }}">
+          {% if date_hierarchy.has_selection %}
+          <a href="{{ date_hierarchy.clear_url }}" class="admin-date-clear">{{ "all-dates" | i18n::t }}</a>
+          {% endif %}
+          {% for level in date_hierarchy.levels %}
+          <ul class="admin-date-level">
+            {% for bucket in level.buckets %}
+            <li>
+              {% if bucket.current %}
+              <span aria-current="page">{{ bucket.label }}</span>
+              {% else %}
+              <a href="{{ bucket.url }}">{{ bucket.label }}</a>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endfor %}
+        </nav>
+        {% endif %}
         <table class="admin-listing">
           <thead>
             <tr>

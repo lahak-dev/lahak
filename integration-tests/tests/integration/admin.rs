@@ -101,6 +101,15 @@ fn hidden_input_value(body: &str, name: &str) -> Option<String> {
         .and_then(|input| input.value().attr("value").map(str::to_owned))
 }
 
+fn date_hierarchy_links(body: &str) -> Vec<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("nav.admin-date-hierarchy a").unwrap();
+    document
+        .select(&selector)
+        .filter_map(|link| link.value().attr("href").map(str::to_owned))
+        .collect()
+}
+
 fn position(names: &[String], name: &str) -> usize {
     names
         .iter()
@@ -611,6 +620,128 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
         selected_filter_option(&body, "group").as_deref(),
         Some(group_id_text.as_str())
     );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO users (email, username, password_hash, is_active, created_at)
+         VALUES ('date-2024-jan@example.com', 'date-2024-jan', 'x', TRUE, '2024-01-15 12:00:00+00'),
+                ('date-2024-feb@example.com', 'date-2024-feb', 'x', TRUE, '2024-02-20 12:00:00+00'),
+                ('date-2023@example.com', 'date-2023', 'x', TRUE, '2023-05-01 12:00:00+00')",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let links = date_hierarchy_links(&body);
+    assert!(links.iter().any(|link| link.contains("date=2024")));
+    assert!(links.iter().any(|link| link.contains("date=2023")));
+    assert!(body.contains("Date hierarchy"), "{body}");
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2024")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "date-2024-jan"));
+    assert!(names.iter().any(|name| name == "date-2024-feb"));
+    assert!(!names.iter().any(|name| name == "date-2023"));
+    let links = date_hierarchy_links(&body);
+    assert!(links.iter().any(|link| link.contains("date=2024-01")));
+    assert!(links.iter().any(|link| link.contains("date=2024-02")));
+    assert!(body.contains("All dates"), "{body}");
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2024-02")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "date-2024-feb"));
+    assert!(!names.iter().any(|name| name == "date-2024-jan"));
+    assert!(!names.iter().any(|name| name == "date-2023"));
+    assert!(date_hierarchy_links(&body)
+        .iter()
+        .any(|link| link.contains("date=2024-02-20")));
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2024-02-20")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "date-2024-feb"));
+    assert!(!names.iter().any(|name| name == "date-2023"));
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2023")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "date-2023"));
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2024-13")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "date-2023"));
+    assert!(names.iter().any(|name| name == "date-2024-jan"));
+
+    // Date selection is preserved by sorting and filters.
+    let body = client
+        .get(ctx.url(&format!(
+            "{user_list_url}?date=2024&filter.is_active=true&sort=username&dir=desc"
+        )))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let header = listing_header_link(&body, "User name").unwrap();
+    assert!(header.contains("date=2024"), "{header}");
+    assert!(header.contains("filter.is_active=true"), "{header}");
+    assert_eq!(hidden_input_value(&body, "date").as_deref(), Some("2024"));
+    assert!(date_hierarchy_links(&body).iter().any(|link| {
+        link.contains("date=2024-01")
+            && link.contains("filter.is_active=true")
+            && link.contains("sort=username")
+    }));
 }
 
 #[test_context(TestContext)]

@@ -28,6 +28,7 @@ pub struct AdminListConfig {
     pub sortable_columns: &'static [&'static str],
     pub default_ordering: &'static [&'static str],
     pub filters: &'static [AdminListFilter],
+    pub date_hierarchy: Option<&'static str>,
 }
 
 impl AdminListConfig {
@@ -36,6 +37,7 @@ impl AdminListConfig {
         sortable_columns: &[],
         default_ordering: &[],
         filters: &[],
+        date_hierarchy: None,
     };
 
     pub const fn new() -> Self {
@@ -67,6 +69,12 @@ impl AdminListConfig {
         self
     }
 
+    /// Show a calendar drill-down for a date field.
+    pub const fn date_hierarchy(mut self, field: &'static str) -> Self {
+        self.date_hierarchy = Some(field);
+        self
+    }
+
     /// Return the effective page size, constrained to a safe range.
     pub fn page_size(&self) -> usize {
         self.per_page.clamp(1, MAX_PAGE_SIZE)
@@ -84,6 +92,159 @@ impl Default for AdminListConfig {
 pub struct ListOrder {
     pub column: String,
     pub descending: bool,
+}
+
+/// A calendar selection for the list's date hierarchy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DateSelection {
+    pub year: i32,
+    pub month: Option<u8>,
+    pub day: Option<u8>,
+}
+
+fn is_leap_year(year: i32) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+fn days_in_month(year: i32, month: u8) -> u8 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if is_leap_year(year) => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+impl DateSelection {
+    pub const fn year(year: i32) -> Self {
+        Self {
+            year,
+            month: None,
+            day: None,
+        }
+    }
+
+    pub const fn month(year: i32, month: u8) -> Self {
+        Self {
+            year,
+            month: Some(month),
+            day: None,
+        }
+    }
+
+    pub const fn day(year: i32, month: u8, day: u8) -> Self {
+        Self {
+            year,
+            month: Some(month),
+            day: Some(day),
+        }
+    }
+
+    /// Parse a `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` query value.
+    pub fn parse(value: &str) -> Option<Self> {
+        let parts: Vec<_> = value.split('-').collect();
+        let (year, month, day) = match parts.as_slice() {
+            [year] => (year.parse().ok()?, None, None),
+            [year, month] => (year.parse().ok()?, Some(month.parse().ok()?), None),
+            [year, month, day] => (
+                year.parse().ok()?,
+                Some(month.parse().ok()?),
+                Some(day.parse().ok()?),
+            ),
+            _ => return None,
+        };
+
+        if !(1..=9999).contains(&year) {
+            return None;
+        }
+        if month.is_some_and(|month| !(1..=12).contains(&month)) {
+            return None;
+        }
+        if let (Some(month), Some(day)) = (month, day) {
+            if day == 0 || day > days_in_month(year, month) {
+                return None;
+            }
+        }
+
+        Some(Self { year, month, day })
+    }
+
+    /// Format the selection as the canonical `date` query value.
+    pub fn as_query_value(&self) -> String {
+        match (self.month, self.day) {
+            (None, _) => format!("{:04}", self.year),
+            (Some(month), None) => format!("{:04}-{month:02}", self.year),
+            (Some(month), Some(day)) => format!("{:04}-{month:02}-{day:02}", self.year),
+        }
+    }
+
+    /// Whether this selection is the selected bucket or one of its parents.
+    pub fn is_prefix_of(&self, other: &Self) -> bool {
+        self.year == other.year
+            && self.month.is_none_or(|month| Some(month) == other.month)
+            && self.day.is_none_or(|day| Some(day) == other.day)
+    }
+}
+
+/// One year, month, or day bucket supplied by a module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateBucket {
+    pub selection: DateSelection,
+    pub label: String,
+    pub count: Option<usize>,
+}
+
+impl DateBucket {
+    pub fn new(selection: DateSelection, label: impl Into<String>) -> Self {
+        Self {
+            selection,
+            label: label.into(),
+            count: None,
+        }
+    }
+
+    pub fn with_count(mut self, count: usize) -> Self {
+        self.count = Some(count);
+        self
+    }
+}
+
+/// Date bucket options for the currently selected hierarchy level.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DateHierarchyOptions {
+    pub years: Vec<DateBucket>,
+    pub months: Vec<DateBucket>,
+    pub days: Vec<DateBucket>,
+}
+
+impl DateHierarchyOptions {
+    pub fn is_empty(&self) -> bool {
+        self.years.is_empty()
+    }
+}
+
+/// A rendered date hierarchy bucket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateBucketView {
+    pub label: String,
+    pub url: String,
+    pub current: bool,
+}
+
+/// One row of date hierarchy buckets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateLevelView {
+    pub buckets: Vec<DateBucketView>,
+}
+
+/// The rendered date hierarchy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateHierarchyView {
+    pub label: String,
+    pub clear_url: String,
+    pub has_selection: bool,
+    pub levels: Vec<DateLevelView>,
 }
 
 /// A declarative single-select list filter.
@@ -216,6 +377,7 @@ pub struct ListQuery {
     pub per_page: usize,
     pub ordering: Vec<ListOrder>,
     pub filters: Vec<ListFilterValue>,
+    pub date: Option<DateSelection>,
 }
 
 impl ListQuery {
@@ -225,6 +387,7 @@ impl ListQuery {
             per_page: per_page.clamp(1, MAX_PAGE_SIZE),
             ordering: Vec::new(),
             filters: Vec::new(),
+            date: None,
         }
     }
 
@@ -235,6 +398,11 @@ impl ListQuery {
 
     pub fn with_filters(mut self, filters: Vec<ListFilterValue>) -> Self {
         self.filters = filters;
+        self
+    }
+
+    pub fn with_date(mut self, date: Option<DateSelection>) -> Self {
+        self.date = date;
         self
     }
 
@@ -274,6 +442,7 @@ pub struct ListParams {
     page: Option<usize>,
     sort: Option<ListOrder>,
     filters: BTreeMap<String, String>,
+    date: Option<DateSelection>,
 }
 
 impl ListParams {
@@ -286,6 +455,7 @@ impl ListParams {
         let mut sort_column = None;
         let mut descending = false;
         let mut filters = BTreeMap::new();
+        let mut date = None;
 
         if let Some(raw_query) = raw_query {
             for (key, value) in form_urlencoded::parse(raw_query.as_bytes()) {
@@ -301,6 +471,9 @@ impl ListParams {
                     "page" if !value.is_empty() => page = value.parse::<usize>().ok(),
                     "sort" if !value.is_empty() => sort_column = Some(value.into_owned()),
                     "dir" => descending = value.eq_ignore_ascii_case("desc"),
+                    "date" if !value.is_empty() => {
+                        date = DateSelection::parse(value.as_ref());
+                    }
                     _ => {}
                 }
             }
@@ -311,6 +484,7 @@ impl ListParams {
             page,
             sort,
             filters,
+            date,
         }
     }
 
@@ -320,7 +494,10 @@ impl ListParams {
             Some(sort) if is_sortable(config, &sort.column) => vec![sort.clone()],
             _ => default_ordering(config.default_ordering),
         };
-        ListQuery::new(self.page.unwrap_or(1), config.page_size()).with_ordering(ordering)
+        let date = config.date_hierarchy.and(self.date);
+        ListQuery::new(self.page.unwrap_or(1), config.page_size())
+            .with_ordering(ordering)
+            .with_date(date)
     }
 
     /// Return the explicitly requested sort, if any.
@@ -332,6 +509,11 @@ impl ListParams {
     pub fn validated_sort(&self, config: &AdminListConfig) -> Option<&ListOrder> {
         self.requested_sort()
             .filter(|sort| is_sortable(config, &sort.column))
+    }
+
+    /// Return the selected date hierarchy bucket, if any.
+    pub fn date(&self) -> Option<DateSelection> {
+        self.date
     }
 
     /// Return the raw selected value for a filter key.
@@ -370,6 +552,7 @@ fn default_ordering(columns: &[&str]) -> Vec<ListOrder> {
 struct ListUrlState {
     sort: Option<ListOrder>,
     filters: Vec<ListFilterValue>,
+    date: Option<DateSelection>,
     page: Option<usize>,
 }
 
@@ -384,6 +567,9 @@ impl ListUrlState {
         }
         for filter in &self.filters {
             serializer.append_pair(&format!("filter.{}", filter.key), &filter.value);
+        }
+        if let Some(date) = &self.date {
+            serializer.append_pair("date", &date.as_query_value());
         }
         if let Some(page) = self.page.filter(|page| *page > 1) {
             serializer.append_pair("page", &page.to_string());
@@ -438,18 +624,33 @@ pub struct ListView {
     pub filter_hidden_inputs: Vec<(String, String)>,
     pub clear_filters_url: String,
     pub has_active_filters: bool,
+    pub date_hierarchy: Option<DateHierarchyView>,
+}
+
+/// Inputs used to build a [`ListView`].
+pub struct ListViewInput<'a> {
+    pub meta: &'a TemplateMeta,
+    pub admin_meta: &'static AdminMeta,
+    pub config: &'a AdminListConfig,
+    pub params: &'a ListParams,
+    pub query: &'a ListQuery,
+    pub total: usize,
+    pub filters: Vec<FilterView>,
+    pub date_hierarchy: Option<DateHierarchyOptions>,
 }
 
 impl ListView {
-    pub fn new(
-        meta: &TemplateMeta,
-        admin_meta: &'static AdminMeta,
-        config: &AdminListConfig,
-        params: &ListParams,
-        query: &ListQuery,
-        total: usize,
-        filters: Vec<FilterView>,
-    ) -> Self {
+    pub fn new(input: ListViewInput<'_>) -> Self {
+        let ListViewInput {
+            meta,
+            admin_meta,
+            config,
+            params,
+            query,
+            total,
+            filters,
+            date_hierarchy,
+        } = input;
         let per_page = query.per_page.max(1);
         let total_pages = total.div_ceil(per_page).max(1);
         let page = query.page.clamp(1, total_pages);
@@ -472,7 +673,14 @@ impl ListView {
 
         let explicit_sort = params.validated_sort(config).cloned();
         let active_filters = query.filters.clone();
-        let page_links = page_links(total_pages, page, explicit_sort.as_ref(), &active_filters);
+        let date = query.date;
+        let page_links = page_links(
+            total_pages,
+            page,
+            explicit_sort.as_ref(),
+            &active_filters,
+            date,
+        );
         let has_previous = page > 1;
         let has_next = page < total_pages;
 
@@ -492,6 +700,7 @@ impl ListView {
                             descending: next_descending,
                         }),
                         filters: active_filters.clone(),
+                        date,
                         page: None,
                     }
                     .to_query()
@@ -523,13 +732,69 @@ impl ListView {
                 filter_hidden_inputs.push(("dir".to_owned(), "desc".to_owned()));
             }
         }
+        if let Some(date) = date {
+            filter_hidden_inputs.push(("date".to_owned(), date.as_query_value()));
+        }
 
         let clear_filters_url = ListUrlState {
             sort: explicit_sort.clone(),
             filters: Vec::new(),
+            date,
             page: None,
         }
         .to_query();
+
+        let date_hierarchy = date_hierarchy.and_then(|options| {
+            if options.is_empty() {
+                return None;
+            }
+
+            let make_level = |buckets: Vec<DateBucket>| DateLevelView {
+                buckets: buckets
+                    .into_iter()
+                    .map(|bucket| {
+                        let current =
+                            date.is_some_and(|selected| bucket.selection.is_prefix_of(&selected));
+                        let label = match bucket.count {
+                            Some(count) => format!("{} ({count})", bucket.label),
+                            None => bucket.label,
+                        };
+                        DateBucketView {
+                            label,
+                            url: ListUrlState {
+                                sort: explicit_sort.clone(),
+                                filters: active_filters.clone(),
+                                date: Some(bucket.selection),
+                                page: None,
+                            }
+                            .to_query(),
+                            current,
+                        }
+                    })
+                    .collect(),
+            };
+
+            let mut levels = vec![make_level(options.years)];
+            if !options.months.is_empty() {
+                levels.push(make_level(options.months));
+            }
+            if !options.days.is_empty() {
+                levels.push(make_level(options.days));
+            }
+
+            Some(DateHierarchyView {
+                label: meta.fluent("date-hierarchy"),
+                clear_url: ListUrlState {
+                    sort: explicit_sort.clone(),
+                    filters: active_filters.clone(),
+                    date: None,
+                    page: None,
+                }
+                .to_query(),
+                has_selection: date.is_some(),
+                levels,
+            })
+        });
 
         Self {
             page,
@@ -546,11 +811,13 @@ impl ListView {
                 page.saturating_sub(1),
                 explicit_sort.as_ref(),
                 &active_filters,
+                date,
             ),
             next_url: page_url(
                 page.saturating_add(1),
                 explicit_sort.as_ref(),
                 &active_filters,
+                date,
             ),
             page_links,
             show_pagination: total_pages > 1,
@@ -559,22 +826,34 @@ impl ListView {
             filter_hidden_inputs,
             clear_filters_url,
             has_active_filters: !active_filters.is_empty(),
+            date_hierarchy,
         }
     }
 }
 
-fn page_url(page: usize, sort: Option<&ListOrder>, filters: &[ListFilterValue]) -> String {
+fn page_url(
+    page: usize,
+    sort: Option<&ListOrder>,
+    filters: &[ListFilterValue],
+    date: Option<DateSelection>,
+) -> String {
     ListUrlState {
         sort: sort.cloned(),
         filters: filters.to_vec(),
+        date,
         page: Some(page),
     }
     .to_query()
 }
 
-/// Build a list URL query string for a page, preserving sort and filters.
-pub fn list_page_url(page: usize, sort: Option<&ListOrder>, filters: &[ListFilterValue]) -> String {
-    page_url(page, sort, filters)
+/// Build a list URL query string for a page, preserving sort, filters and date.
+pub fn list_page_url(
+    page: usize,
+    sort: Option<&ListOrder>,
+    filters: &[ListFilterValue],
+    date: Option<DateSelection>,
+) -> String {
+    page_url(page, sort, filters, date)
 }
 
 fn page_links(
@@ -582,6 +861,7 @@ fn page_links(
     current: usize,
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
+    date: Option<DateSelection>,
 ) -> Vec<PageLink> {
     if total_pages <= 1 {
         return Vec::new();
@@ -618,7 +898,7 @@ fn page_links(
             } else {
                 PageLink {
                     number: Some(number),
-                    url: page_url(number, sort, filters),
+                    url: page_url(number, sort, filters, date),
                     current: number == current,
                 }
             }
@@ -726,14 +1006,14 @@ mod tests {
             descending: true,
         };
         assert_eq!(
-            page_url(2, Some(&descending), &[]),
+            page_url(2, Some(&descending), &[], None),
             "?sort=username&dir=desc&page=2"
         );
         assert_eq!(
-            page_url(1, Some(&descending), &[]),
+            page_url(1, Some(&descending), &[], None),
             "?sort=username&dir=desc"
         );
-        assert_eq!(page_url(1, None, &[]), "?");
+        assert_eq!(page_url(1, None, &[], None), "?");
     }
 
     #[test]
@@ -766,8 +1046,67 @@ mod tests {
             descending: true,
         };
         assert_eq!(
-            page_url(2, Some(&descending), &filters),
+            page_url(2, Some(&descending), &filters, None),
             "?sort=username&dir=desc&filter.is_active=false&filter.group=abc+def&page=2"
+        );
+    }
+
+    #[test]
+    fn date_selections_parse_and_format_canonical_values() {
+        assert_eq!(
+            DateSelection::parse("2024"),
+            Some(DateSelection::year(2024))
+        );
+        assert_eq!(
+            DateSelection::parse("2024-02"),
+            Some(DateSelection::month(2024, 2))
+        );
+        assert_eq!(
+            DateSelection::parse("2024-02-20"),
+            Some(DateSelection::day(2024, 2, 20))
+        );
+        assert_eq!(DateSelection::parse("2024-13"), None);
+        assert_eq!(DateSelection::parse("2024-02-32"), None);
+        assert_eq!(DateSelection::parse("2023-02-29"), None);
+        assert_eq!(DateSelection::parse("2024-04-31"), None);
+        assert_eq!(
+            DateSelection::parse("2024-02-29"),
+            Some(DateSelection::day(2024, 2, 29))
+        );
+        assert_eq!(DateSelection::parse("not-a-date"), None);
+        assert_eq!(DateSelection::year(2024).as_query_value(), "2024");
+        assert_eq!(DateSelection::month(2024, 2).as_query_value(), "2024-02");
+        assert_eq!(
+            DateSelection::day(2024, 2, 20).as_query_value(),
+            "2024-02-20"
+        );
+    }
+
+    #[test]
+    fn date_buckets_mark_the_selected_path() {
+        let year = DateSelection::year(2024);
+        let month = DateSelection::month(2024, 2);
+        assert!(year.is_prefix_of(&month));
+        assert!(month.is_prefix_of(&DateSelection::day(2024, 2, 20)));
+        assert!(!year.is_prefix_of(&DateSelection::year(2023)));
+        assert!(!DateSelection::day(2024, 2, 19).is_prefix_of(&DateSelection::day(2024, 2, 20)));
+    }
+
+    #[test]
+    fn date_values_are_preserved_in_urls() {
+        let date = DateSelection::month(2024, 2);
+        assert_eq!(page_url(2, None, &[], Some(date)), "?date=2024-02&page=2");
+    }
+
+    #[test]
+    fn date_is_ignored_without_a_date_hierarchy() {
+        let params = ListParams::parse(Some("date=2024"));
+        assert_eq!(params.resolve(&AdminListConfig::default()).date, None);
+        assert_eq!(
+            params
+                .resolve(&AdminListConfig::new().date_hierarchy("created_at"))
+                .date,
+            Some(DateSelection::year(2024))
         );
     }
 
@@ -780,14 +1119,14 @@ mod tests {
 
     #[test]
     fn small_page_counts_render_every_page() {
-        let links = page_links(5, 3, None, &[]);
+        let links = page_links(5, 3, None, &[], None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(4), Some(5)]);
     }
 
     #[test]
     fn large_page_counts_add_ellipses() {
-        let links = page_links(20, 10, None, &[]);
+        let links = page_links(20, 10, None, &[], None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(
             numbers,
@@ -807,13 +1146,13 @@ mod tests {
 
     #[test]
     fn page_links_cover_the_boundaries() {
-        let first: Vec<_> = page_links(20, 1, None, &[])
+        let first: Vec<_> = page_links(20, 1, None, &[], None)
             .into_iter()
             .map(|link| link.number)
             .collect();
         assert_eq!(first, [Some(1), Some(2), Some(3), None, Some(20)]);
 
-        let last: Vec<_> = page_links(20, 20, None, &[])
+        let last: Vec<_> = page_links(20, 20, None, &[], None)
             .into_iter()
             .map(|link| link.number)
             .collect();

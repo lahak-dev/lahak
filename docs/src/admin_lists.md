@@ -119,6 +119,7 @@ pub struct ListQuery {
     pub per_page: usize,                  // always >= 1
     pub ordering: Vec<ListOrder>,         // validated columns and directions
     pub filters: Vec<ListFilterValue>,    // validated key/value selections
+    pub date: Option<DateSelection>,      // selected date hierarchy bucket
 }
 
 pub struct ListOrder {
@@ -236,6 +237,63 @@ if let Some(group_id) = query.filter("group") {
 
 Apply the same predicates to the count and row queries.
 
+## Date hierarchy
+
+A date hierarchy adds a calendar drill-down above the list:
+
+```rust,ignore
+const USER_LIST: AdminListConfig = AdminListConfig::new()
+    .date_hierarchy("created_at");
+```
+
+The selected date is sent as `?date=YYYY`, `?date=YYYY-MM`, or
+`?date=YYYY-MM-DD`. Invalid values are ignored. Selecting a date resets to page
+1, and sorting, filtering and pagination links preserve the selection.
+
+The module supplies the buckets:
+
+```rust,ignore
+use lahak_admin::admin::list::{
+    DateBucket, DateHierarchyOptions, DateSelection,
+};
+
+async fn get_date_hierarchy(
+    state: &AppState,
+    _field: &'static str,
+    selection: Option<&DateSelection>,
+    _request: &Parts,
+) -> Result<DateHierarchyOptions, AdminError> {
+    // Return years when there is no selection, months when a year is
+    // selected, and days when a month is selected.
+    Ok(DateHierarchyOptions {
+        years: vec![
+            DateBucket::new(DateSelection::year(2024), "2024"),
+            DateBucket::new(DateSelection::year(2023), "2023"),
+        ],
+        ..DateHierarchyOptions::default()
+    })
+}
+```
+
+`DateBucket::with_count` is optional. `selection` is provided so the module can
+load only the next level. The module also applies the selected range in
+`get_list`; for example:
+
+```rust,ignore
+if let Some(date) = query.date {
+    // Convert the selection to [start, end) and add:
+    builder
+        .push(" AND created_at >= ")
+        .push_bind(start)
+        .push(" AND created_at < ")
+        .push_bind(end);
+}
+```
+
+The framework renders the year/month/day rows, marks the selected path with
+`aria-current`, and provides an “All dates” link. Date options are entirely
+module-controlled; counts and filtering of the bucket options are optional.
+
 ## Request behavior
 
 The list parameters are:
@@ -246,6 +304,7 @@ The list parameters are:
 | `sort=column` | Sort by a declared sortable column |
 | `dir=asc\|desc` | Sort direction; defaults to ascending |
 | `filter.<key>=value` | Single-select filter; unknown values are ignored |
+| `date=YYYY[-MM[-DD]]` | Date hierarchy selection; invalid values are ignored |
 | `all=1` | Ignored |
 | `per_page=...` | Ignored |
 
@@ -264,6 +323,7 @@ The list template renders:
 - “Showing X–Y of Z”;
 - sortable column headers with `aria-sort` and a direction indicator;
 - a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns;
+- a date hierarchy above the list when configured;
 - previous/next links and a bounded set of page numbers with ellipses;
 - translations through the admin catalog.
 
@@ -282,6 +342,8 @@ Pagination links preserve the selected ordering, and sort links reset to page
 | `yes` / `no` | Boolean filter options |
 | `apply-filters` | Filter form submit |
 | `clear-filters` | Clear-filters action |
+| `date-hierarchy` | Date hierarchy navigation label |
+| `all-dates` | Clear date selection |
 
 ## Migrating a module
 
@@ -305,7 +367,7 @@ async fn get_list(
 ```
 
 Existing handlers should add a count query, apply `LIMIT`/`OFFSET`, map
-`query.ordering` to their own ordering mechanism, apply `query.filters` to both
-the count and row queries, and return the matching total. Add a unique
-tie-breaker to the ordering (usually the primary key) so rows cannot move
-between pages when sort values are equal.
+`query.ordering` to their own ordering mechanism, apply `query.filters` and
+`query.date` to both the count and row queries, and return the matching total.
+Add a unique tie-breaker to the ordering (usually the primary key) so rows
+cannot move between pages when sort values are equal.

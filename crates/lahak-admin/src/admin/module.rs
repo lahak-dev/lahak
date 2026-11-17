@@ -12,7 +12,10 @@ use lahak_core::{
 };
 
 use super::errors::AdminError;
-use super::list::{AdminListConfig, AdminListFilter, FilterOption, ListPage, ListQuery};
+use super::list::{
+    AdminListConfig, AdminListFilter, DateHierarchyOptions, DateSelection, FilterOption, ListPage,
+    ListQuery,
+};
 use super::routes::{
     admin_item_add_post, admin_item_delete, admin_item_delete_confirm, admin_item_edit,
     admin_item_edit_post, admin_item_new, admin_list,
@@ -181,6 +184,20 @@ pub trait AdminCrudModule: Send + Sync + 'static {
         _request: &Parts,
     ) -> Result<Vec<FilterOption>, AdminError> {
         Ok(Vec::new())
+    }
+
+    /// Return year/month/day buckets for the configured date hierarchy.
+    ///
+    /// `selection` is the currently selected bucket. Return years when there
+    /// is no selection, months when a year is selected, and days when a month
+    /// is selected.
+    async fn get_date_hierarchy(
+        _state: &AppState,
+        _field: &'static str,
+        _selection: Option<&DateSelection>,
+        _request: &Parts,
+    ) -> Result<DateHierarchyOptions, AdminError> {
+        Ok(DateHierarchyOptions::default())
     }
 
     async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {

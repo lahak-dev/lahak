@@ -28,3 +28,5 @@ yes = כן
 no = לא
 apply-filters = החל
 clear-filters = ניקוי סינון
+date-hierarchy = היררכיית תאריכים
+all-dates = כל התאריכים

@@ -28,3 +28,5 @@ yes = Yes
 no = No
 apply-filters = Apply
 clear-filters = Clear filters
+date-hierarchy = Date hierarchy
+all-dates = All dates

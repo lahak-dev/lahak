@@ -11,8 +11,8 @@ use tower_sessions::Session;
 
 use crate::admin::errors::AdminError;
 use crate::admin::list::{
-    list_page_url, AdminListConfig, AdminListFilterKind, FilterLabel, FilterOptionView, FilterView,
-    ListFilterValue, ListOrder, ListParams, ListView,
+    list_page_url, AdminListConfig, AdminListFilterKind, DateSelection, FilterLabel,
+    FilterOptionView, FilterView, ListFilterValue, ListOrder, ListParams, ListView, ListViewInput,
 };
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
@@ -80,6 +80,15 @@ pub async fn admin_list<M: AdminCrudModule>(
             Err(error) => return error.into_response(),
         };
     query.filters = resolved_filters.values;
+    let date_hierarchy = match list_config.date_hierarchy {
+        Some(field) => {
+            match M::get_date_hierarchy(&state, field, query.date.as_ref(), &parts).await {
+                Ok(options) => Some(options),
+                Err(error) => return error.into_response(),
+            }
+        }
+        None => None,
+    };
     let request = Request::from_parts(parts, body);
     let page = match M::get_list(&state, &query, &request).await {
         Ok(page) => page,
@@ -93,6 +102,7 @@ pub async fn admin_list<M: AdminCrudModule>(
             total_pages,
             params.validated_sort(&list_config),
             &query.filters,
+            query.date,
         );
         return Redirect::to(&location).into_response();
     }
@@ -105,15 +115,16 @@ pub async fn admin_list<M: AdminCrudModule>(
             meta.fluent(M::META.verbose_name_plural),
         ),
     ];
-    let list = ListView::new(
-        &meta,
-        M::META,
-        &list_config,
-        &params,
-        &query,
-        page.total,
-        resolved_filters.views,
-    );
+    let list = ListView::new(ListViewInput {
+        meta: &meta,
+        admin_meta: M::META,
+        config: &list_config,
+        params: &params,
+        query: &query,
+        total: page.total,
+        filters: resolved_filters.views,
+        date_hierarchy,
+    });
     AdminModelIndexTemplate {
         meta,
         admin_meta: M::META,
@@ -227,8 +238,9 @@ fn list_page_location(
     page: usize,
     sort: Option<&ListOrder>,
     filters: &[ListFilterValue],
+    date: Option<DateSelection>,
 ) -> String {
-    let query = list_page_url(page, sort, filters);
+    let query = list_page_url(page, sort, filters, date);
     if query == "?" {
         path.to_owned()
     } else {
