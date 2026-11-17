@@ -5,6 +5,7 @@ Groups = קבוצות
 Permissions = הרשאות
 User = משתמש
 Group = קבוצה
+name = שם
 no-form-available = אין טופס זמין למודל זה
 add-model = הוספת {$model_name}
 edit-model = עריכת {$model_name}

@@ -17,7 +17,7 @@
       <thead>
         <tr>
         {% for col in admin_meta.list_columns -%}
-          <th>{{ col }}</th>
+          <th>{{ admin_meta.column_text_id(col) | i18n::t }}</th>
         {% endfor -%}
         </tr>
       </thead>

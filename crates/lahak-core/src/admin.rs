@@ -36,6 +36,34 @@ impl AdminMeta {
     pub fn link_value<'a>(&self, row: &'a Value) -> &'a str {
         row.get(self.id_column_name).unwrap().as_str().unwrap()
     }
+
+    /// Return the Fluent message ID for a list column header.
+    ///
+    /// Column keys use snake_case because they also index into list rows, while
+    /// Fluent message IDs conventionally use kebab-case.
+    pub fn column_text_id(&self, column: &str) -> String {
+        column.replace('_', "-")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AdminMeta;
+
+    const META: AdminMeta = AdminMeta::new(
+        "item",
+        "Item",
+        "Items",
+        "Content",
+        &["username", "is_active"],
+    );
+
+    #[test]
+    fn column_text_ids_use_kebab_case() {
+        assert_eq!(META.column_text_id("username"), "username");
+        assert_eq!(META.column_text_id("is_active"), "is-active");
+        assert_eq!(META.column_text_id("created_at"), "created-at");
+    }
 }
 
 /// A mounted admin module. Implementations provide their metadata and complete

@@ -5,7 +5,17 @@ use crate::common::{
 use lahak_demo::auth::models::Permission;
 use reqwest::header::ACCEPT_LANGUAGE;
 use reqwest::{redirect::Policy, StatusCode};
+use scraper::{Html, Selector};
 use test_context::test_context;
+
+fn listing_headers(body: &str) -> Vec<String> {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("table.admin-listing thead th").unwrap();
+    document
+        .select(&selector)
+        .map(|element| element.text().collect())
+        .collect()
+}
 
 async fn get_admin_page(
     client: &reqwest::Client,
@@ -79,6 +89,77 @@ async fn test_admin_index_page_non_admin_user(ctx: &mut TestContext) {
 
     let resp = get_admin_page(&client, ctx, None).await;
     assert!(resp.status().is_redirection());
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let user = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert!(resp.status().is_redirection());
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        listing_headers(&body),
+        [
+            "User name",
+            "Email",
+            "Can use admin",
+            "Super user with all permissions",
+            "Active",
+        ]
+    );
+
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        listing_headers(&body),
+        [
+            "שם משתמש",
+            "דואר אלקטרוני",
+            "יכול להשתמש בממשק הניהול",
+            "משתמש על עם כל ההרשאות",
+            "פעיל",
+        ]
+    );
+
+    let group_list_url = format!("{}/group/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&group_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(listing_headers(&body), ["Name"]);
+
+    let body = client
+        .get(ctx.url(&group_list_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(listing_headers(&body), ["שם"]);
 }
 
 #[test_context(TestContext)]

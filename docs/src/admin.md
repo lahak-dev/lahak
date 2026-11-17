@@ -124,6 +124,12 @@ column links to the edit page by default. `AdminMeta::new` defaults the ID key
 to `id` and the linked column to index zero; use `id_column_name` and
 `link_column_indexes` if your row shape needs different settings.
 
+List column headers use the column key with underscores replaced by hyphens as
+their Fluent message ID, matching the convention used for form field labels. For
+example, `is_active` looks up `is-active` and `username` looks up `username`.
+Add the corresponding entries to your app's translation catalog; untranslated
+columns fall back to the kebab-case message ID.
+
 The built-in routes are mounted below `/{model_name}/`:
 
 - `GET /` lists items.
