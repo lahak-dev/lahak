@@ -19,7 +19,7 @@ use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
 use lahak_admin::admin::list::{ListPage, ListQuery};
 use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
-use lahak_core::admin::{AdminMeta, AdminModule};
+use lahak_core::admin::AdminMeta;
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::Choices;
 use lahak_core::forms::{CsrfProtected, LahakForm};
@@ -166,16 +166,6 @@ impl AdminCrudModule for UserAdmin {
                 .await
                 .map_err(database_error)?,
         )
-    }
-}
-
-impl AdminModule for UserAdmin {
-    fn metadata(&self) -> &'static AdminMeta {
-        &USER_META
-    }
-
-    fn routes(&self) -> axum::Router<AppState> {
-        <Self as AdminCrudModule>::get_routes()
     }
 }
 
@@ -389,16 +379,6 @@ impl AdminCrudModule for GroupAdmin {
             .fetch_one(&state.db_pool)
             .await
             .map_err(database_error)?)
-    }
-}
-
-impl AdminModule for GroupAdmin {
-    fn metadata(&self) -> &'static AdminMeta {
-        &GROUP_META
-    }
-
-    fn routes(&self) -> axum::Router<AppState> {
-        <Self as AdminCrudModule>::get_routes()
     }
 }
 

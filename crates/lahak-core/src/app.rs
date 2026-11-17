@@ -29,7 +29,7 @@ use super::static_assets::AppStaticAssets;
 /// ```ignore
 /// AppRegistration::new("auth", "/auth", routes)
 ///     .with_model_permissions(["user"])
-///     .with_admin_module(UserAdmin)
+///     .with_admin_module(lahak_admin::crud::<UserAdmin>())
 ///     .with_cli(commands, handler)
 ///     .with_static_assets::<AuthAssets>()
 ///     .with_translations(&*AUTH_LOCALES)

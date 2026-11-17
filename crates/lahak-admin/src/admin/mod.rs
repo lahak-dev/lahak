@@ -5,6 +5,7 @@ use lahak_core::{
     state::AppState,
 };
 
+pub mod adapter;
 pub mod errors;
 pub mod extractors;
 pub mod list;

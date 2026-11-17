@@ -36,8 +36,8 @@ pub fn register() -> AppRegistration {
 
     #[cfg(feature = "admin")]
     let registration = registration
-        .with_admin_module(admin::modules::UserAdmin {})
-        .with_admin_module(admin::modules::GroupAdmin {})
+        .with_admin_module(lahak_admin::crud::<admin::modules::UserAdmin>())
+        .with_admin_module(lahak_admin::crud::<admin::modules::GroupAdmin>())
         .with_static_assets::<lahak_admin::StaticAssets>();
 
     registration

@@ -3,8 +3,12 @@
 `lahak-admin` provides a reusable admin site: an index of registered modules,
 list pages, and the standard add, edit, and delete-confirmation flows. It does
 not infer database models or perform persistence automatically. Apps contribute
-`AdminModule` instances through `AppRegistration`; the host assembles one
-`AdminSite`, mounts it, and applies the site-wide access gate.
+admin modules through `AppRegistration`; the host assembles one `AdminSite`,
+mounts it, and applies the site-wide access gate.
+
+CRUD modules implement the typed `AdminCrudModule` trait and are registered
+through the `crud::<T>()` adapter. Custom admin pages can implement the
+object-safe `AdminModule` trait directly.
 
 ## Register an admin app
 
@@ -12,12 +16,13 @@ Register modules alongside the app's other contributions. Apps do not construct
 admin routes or install the site-wide predicate:
 
 ```rust,ignore
+use lahak::admin::crud;
 use lahak::core::app::AppRegistration;
 
 pub fn register() -> AppRegistration {
     AppRegistration::new("blog", "/blog", axum::Router::new())
-        .with_admin_module(PostAdmin)
-        .with_admin_module(CategoryAdmin)
+        .with_admin_module(crud::<PostAdmin>())
+        .with_admin_module(crud::<CategoryAdmin>())
         .with_model_permissions(["post", "category"])
 }
 ```
@@ -87,10 +92,9 @@ used by the standard routes. `AdminMeta` defines the URL segment, singular and
 plural labels, the index grouping, and the keys to show in each list row:
 
 ```rust,ignore
-use axum::Router;
 use lahak_admin::admin::list::AdminListConfig;
 use lahak_admin::admin::module::AdminCrudModule;
-use lahak::core::{admin::{AdminMeta, AdminModule}, state::AppState};
+use lahak::core::admin::AdminMeta;
 
 const POST_META: AdminMeta = AdminMeta::new(
     "post",       // URL segment and permission prefix
@@ -111,14 +115,11 @@ impl AdminCrudModule for PostAdmin {
 
     // Implement get_list, get_add_form, get_edit_form, and persistence below.
 }
-
-impl AdminModule for PostAdmin {
-    fn metadata(&self) -> &'static AdminMeta { &POST_META }
-    fn routes(&self) -> Router<AppState> {
-        <Self as AdminCrudModule>::get_routes()
-    }
-}
 ```
+
+The `crud::<PostAdmin>()` adapter supplies the object-safe `AdminModule`
+implementation used by the registry, including metadata and routes. Implement
+`AdminModule` directly only when a module is not a standard CRUD module.
 
 For each row in the `ListPage` returned by `get_list`, include the item's ID (by
 default, a string-valued `id` key) and the keys named by `list_columns`. The
