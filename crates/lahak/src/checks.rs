@@ -447,6 +447,15 @@ impl Check for DeploySecurityChecks {
                 )
                 .hint("Require TLS for database connections in deployment."),
             );
+        } else if !settings.database.verify_tls {
+            messages.push(
+                CheckMessage::new(
+                    CheckLevel::Warning,
+                    "lahak.security.W004",
+                    "database.verify_tls is false",
+                )
+                .hint("Verify the PostgreSQL certificate and hostname in deployment."),
+            );
         }
 
         let headers = owasp_headers::headers();
@@ -496,18 +505,15 @@ impl Check for DeploySecurityChecks {
             );
         }
 
-        if !matches!(
-            settings.application.host.as_str(),
-            "127.0.0.1" | "localhost" | "::1" | "[::1]"
-        ) {
+        if settings.application.allowed_hosts.is_empty() {
             messages.push(
                 CheckMessage::new(
                     CheckLevel::Warning,
                     "lahak.security.W007",
-                    "Host header validation is delegated to the deployment proxy",
+                    "application.allowed_hosts is empty",
                 )
                 .hint(
-                    "Configure the reverse proxy to validate the Host header, or silence this check.",
+                    "Configure allowed_hosts or delegate Host validation to the reverse proxy and silence this check.",
                 ),
             );
         }

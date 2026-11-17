@@ -56,6 +56,7 @@ secret_key = "<random secret provided by the environment or secret manager>"
 secret_key_fallbacks = []
 admin_url = "/admin"
 append_slash = true
+allowed_hosts = ["example.com", "www.example.com"]
 
 [database]
 host = "localhost"
@@ -63,7 +64,8 @@ port = 5432
 username = "postgres"
 password = "secret"
 database_name = "example"
-require_tls = false
+require_tls = true
+verify_tls = true
 
 [i18n]
 language = "en-US"
@@ -93,6 +95,7 @@ silenced = []
 | `secret_key_fallbacks` | array of strings | `[]` | Previous master secrets accepted only for verification during rotation. Requires `secret_key`; each entry must be at least 32 bytes. |
 | `admin_url` | string | `"/admin"` | URL prefix where the host mounts the admin site. |
 | `append_slash` | boolean | `true` | Redirect between registered route paths with and without a trailing slash. See [Trailing slashes](app_registration.md#trailing-slashes). |
+| `allowed_hosts` | array of strings | `[]` | Host names accepted by the built-in Host validation. Empty disables framework validation and leaves it to the deployment proxy. Ports are ignored for matching. |
 
 ### Secret key and rotation
 
@@ -117,6 +120,17 @@ All instances must share the same primary key and fallback set. CSRF fallback
 verification is supported for outstanding CSRF forms; future signed values
 should follow the same current-signs/fallbacks-verify rule.
 
+### Host validation
+
+When `application.allowed_hosts` is non-empty, Lahak rejects requests whose
+`Host` header does not match one of the configured names. Matching is
+case-insensitive, ignores a port, and accepts a trailing dot. IPv6 hosts keep
+their brackets, for example `"[::1]"`.
+
+An empty list disables framework validation and delegates Host checking to the
+deployment proxy. Set at least the public host names in production, or silence
+the `lahak.security.W007` check if the proxy enforces them.
+
 ### `[database]`
 
 | Field | Type | Default | Description |
@@ -127,11 +141,12 @@ should follow the same current-signs/fallbacks-verify rule.
 | `password` | string | `""` | PostgreSQL password. |
 | `database_name` | string | `"lahak"` | Database used by the application, migrations, and session store. |
 | `require_tls` | boolean | `false` | Require an encrypted PostgreSQL connection. When `false`, SQLx prefers TLS but permits a plaintext fallback; when `true`, the connection fails if TLS is unavailable. |
+| `verify_tls` | boolean | `false` | Verify the PostgreSQL server certificate and hostname using SQLx `verify-full` and the system certificate roots. |
 
 Lahak connects with SQLx using its Rustls TLS backend and the operating system's
-certificate roots. `require_tls = true` requires encryption but does not verify
-the server certificate. Certificate verification would require a future
-setting for the PostgreSQL SSL mode and a CA certificate.
+certificate roots. Set `verify_tls = true` to require certificate and hostname
+verification. Without it, `require_tls = true` encrypts the connection but does
+not verify the server certificate.
 
 ### `[i18n]`
 

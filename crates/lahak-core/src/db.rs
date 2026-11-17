@@ -9,7 +9,9 @@ pub enum ConnOpts {
 }
 
 fn connect_options(db_settings: &DatabaseSettings, with_db: ConnOpts) -> PgConnectOptions {
-    let ssl_mode = if db_settings.require_tls {
+    let ssl_mode = if db_settings.verify_tls {
+        PgSslMode::VerifyFull
+    } else if db_settings.require_tls {
         PgSslMode::Require
     } else {
         PgSslMode::Prefer
@@ -71,6 +73,19 @@ mod tests {
         let options = connect_options(&settings, ConnOpts::WithDB);
 
         assert!(matches!(options.get_ssl_mode(), PgSslMode::Require));
+    }
+
+    #[test]
+    fn verify_tls_uses_full_certificate_verification() {
+        let settings = DatabaseSettings {
+            require_tls: true,
+            verify_tls: true,
+            ..DatabaseSettings::default()
+        };
+
+        let options = connect_options(&settings, ConnOpts::WithDB);
+
+        assert!(matches!(options.get_ssl_mode(), PgSslMode::VerifyFull));
     }
 
     #[test]

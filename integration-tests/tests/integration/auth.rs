@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use crate::common::{
-    create_fake_user, get_authentication_token, get_client, get_login_response, FakeUser,
-    TestContext, LOGIN_URL,
+    authentication_token_from_body, create_fake_user, get_authentication_token, get_client,
+    get_login_response, FakeUser, TestContext, LOGIN_URL,
 };
 
 use reqwest::redirect::Policy;
@@ -165,6 +165,16 @@ async fn logout_clears_the_session(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     let resp = client.get(ctx.url("/auth/logout")).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    let authentication_token = authentication_token_from_body(&body);
+
+    let resp = client
+        .post(ctx.url("/auth/logout"))
+        .form(&[("authentication_token", authentication_token.as_str())])
+        .send()
+        .await
+        .unwrap();
     assert!(resp.status().is_success());
     assert!(resp.headers().get("clear-site-data").is_some());
 

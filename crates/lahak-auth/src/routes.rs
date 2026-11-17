@@ -15,7 +15,7 @@ use validator::ValidationError;
 
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
-use lahak_core::forms::LahakForm;
+use lahak_core::forms::{CsrfForm, LahakForm};
 use lahak_core::i18n;
 
 use super::{
@@ -41,7 +41,15 @@ struct LoginFormTemplate {
     form: LoginForm,
 }
 
-/// Logout page template
+/// Logout confirmation page template
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/logout_confirm.html")]
+struct LogoutConfirmTemplate {
+    meta: TemplateMeta,
+    authentication_token: String,
+}
+
+/// Logout success page template
 #[derive(Template, TemplateResponse)]
 #[template(path = "auth/logout.html")]
 struct LogoutTemplate {
@@ -139,8 +147,21 @@ fn rate_limited(retry_after: Duration) -> Response {
     response
 }
 
-/// Logout handler
-pub async fn logout(mut meta: TemplateMeta, mut auth_session: AuthSession) -> Response {
+/// Render the logout confirmation form.
+pub async fn logout_confirm(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
+    let template = LogoutConfirmTemplate {
+        meta,
+        authentication_token: token.authenticity_token().unwrap(),
+    };
+    (token, template)
+}
+
+/// Log out after a CSRF-protected confirmation.
+pub async fn do_logout(
+    mut meta: TemplateMeta,
+    mut auth_session: AuthSession,
+    CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
+) -> Response {
     match auth_session.logout().await {
         Ok(_) => {
             meta.user = None;

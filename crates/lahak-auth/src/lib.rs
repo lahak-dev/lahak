@@ -13,7 +13,7 @@ pub mod session;
 
 use axum::{routing::get, Router};
 use lahak_core::app::AppRegistration;
-use routes::{do_login, login, logout};
+use routes::{do_login, do_logout, login, logout_confirm};
 
 pub use async_trait::async_trait;
 pub use backend::{AuthBackend, AuthConfig, Credentials, DatabaseBackend};
@@ -28,7 +28,7 @@ pub fn register() -> AppRegistration {
         "/auth",
         Router::new()
             .route("/login", get(login).post(do_login))
-            .route("/logout", get(logout)),
+            .route("/logout", get(logout_confirm).post(do_logout)),
     )
     .with_model_permissions(["user", "group"])
     .with_cli(cli::get_auth_commands(), cli::AuthCliHandler)

@@ -178,7 +178,12 @@ authorizer.
 ## Logging in and out
 
 The built-in routes at `/auth/login` and `/auth/logout` use the configured
-backends. In application code, use the `AuthSession` extractor:
+backends. `GET /auth/logout` renders a confirmation form; the actual logout is
+a CSRF-protected `POST /auth/logout`. The session cookie is named
+`lahak_session` in development and `__Host-lahak_session` in production, with
+`Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`.
+
+In application code, use the `AuthSession` extractor:
 
 ```rust,ignore
 use lahak::auth::{AuthSession, Credentials};

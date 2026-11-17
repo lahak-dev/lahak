@@ -68,9 +68,10 @@ Silencing a check does not change its severity; it only removes it from output.
 | `lahak.security.E002` | always | Fallback secrets are configured without a current secret |
 | `lahak.security.W002` | always | A fallback secret is weak |
 | `lahak.security.W003` | deploy | Database TLS is not required |
+| `lahak.security.W004` | deploy | Database TLS does not verify the server certificate |
 | `lahak.security.W005` | deploy | CSP is missing required directives |
 | `lahak.security.W006` | deploy | `Clear-Site-Data` is sent on ordinary responses |
-| `lahak.security.W007` | deploy | Host header validation is delegated to the deployment proxy |
+| `lahak.security.W007` | deploy | `allowed_hosts` is empty; Host validation is delegated to the proxy |
 | `lahak.admin.E001` | always | Empty or duplicate admin model names |
 | `lahak.admin.W001` | always | Admin model has no list columns |
 | `lahak.admin.W002` | always | Admin model has no default ordering |

@@ -115,6 +115,7 @@ for the rotation sequence.
 
 The default server marks the CSRF cookie `Secure` and uses the `__Host-` prefix
 when `application.production` is enabled, and sets `SameSite=Strict`. Session
-cookies use `Secure`, `HttpOnly`, and `SameSite=Strict` by default. `Clear-Site-Data`
-is sent only by the logout endpoint; it must not be sent on ordinary responses
-because it would clear the session and CSRF cookies on every page load.
+cookies use `Secure`, `HttpOnly`, `SameSite=Strict`, and the `__Host-` prefix
+in production. The logout action is a CSRF-protected POST; `Clear-Site-Data`
+is sent only by that logout response, never on ordinary responses, because it
+would clear the session and CSRF cookies on every page load.

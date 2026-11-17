@@ -9,7 +9,7 @@ use clap::{Arg, ArgAction, Command};
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
 use tower_livereload::LiveReloadLayer;
-use tower_sessions::cookie::time::Duration;
+use tower_sessions::cookie::{time::Duration, SameSite as SessionSameSite};
 use tower_sessions::SessionManagerLayer;
 use tower_sessions_core::Expiry;
 use tower_sessions_sqlx_store::PostgresStore;
@@ -21,6 +21,7 @@ use lahak_core::checks::{fails_at, CheckLevel};
 use lahak_core::configuration::Settings;
 use lahak_core::csrf::{csrf_cookie_name, derive_csrf_fallbacks, derive_csrf_material};
 use lahak_core::db::{get_db_conn, ConnOpts};
+use lahak_core::http::host_validation::{validate_host, AllowedHosts};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::state::AppState;
@@ -41,7 +42,17 @@ pub async fn build_application(
 
     let db_pool = get_db_conn(&settings.database, ConnOpts::WithDB).await;
     let session_store = PostgresStore::new(db_pool.clone());
+    let session_cookie_name = if settings.application.production {
+        "__Host-lahak_session"
+    } else {
+        "lahak_session"
+    };
     let session_layer = SessionManagerLayer::new(session_store.clone())
+        .with_name(session_cookie_name)
+        .with_secure(settings.application.production)
+        .with_http_only(true)
+        .with_same_site(SessionSameSite::Strict)
+        .with_path("/")
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
     let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 
@@ -105,6 +116,11 @@ pub async fn build_application(
 
     if !csrf_fallbacks.is_empty() {
         app = app.layer(Extension(Arc::new(csrf_fallbacks)));
+    }
+
+    let allowed_hosts = AllowedHosts::new(&settings.application.allowed_hosts);
+    if !allowed_hosts.is_empty() {
+        app = app.layer(middleware::from_fn_with_state(allowed_hosts, validate_host));
     }
 
     if settings.application.debug && !settings.application.production {

@@ -64,6 +64,14 @@ impl Settings {
             }
         }
 
+        for (index, host) in self.application.allowed_hosts.iter().enumerate() {
+            if host.trim().is_empty() {
+                return Err(format!(
+                    "application.allowed_hosts[{index}] must not be empty"
+                ));
+            }
+        }
+
         Ok(())
     }
 }
@@ -113,6 +121,13 @@ pub struct ApplicationSettings {
     /// Redirect requests to the same path with the trailing slash toggled when
     /// the alternate route exists.
     pub append_slash: bool,
+    /// Host names accepted by the built-in Host header validation.
+    ///
+    /// Empty disables framework validation and leaves Host checking to the
+    /// deployment proxy. Entries are matched case-insensitively; a port is
+    /// ignored for matching.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_hosts: Vec<String>,
 }
 
 impl Default for ApplicationSettings {
@@ -128,6 +143,7 @@ impl Default for ApplicationSettings {
             secret_key_fallbacks: Vec::new(),
             admin_url: defaults::DEFAULT_ADMIN_URL.to_string(),
             append_slash: defaults::DEFAULT_APPEND_SLASH,
+            allowed_hosts: Vec::new(),
         }
     }
 }
@@ -181,8 +197,12 @@ pub struct DatabaseSettings {
     /// connection. When `true`, the connection fails if TLS is unavailable.
     ///
     /// This setting requires encryption but does not verify the server
-    /// certificate.
+    /// certificate unless `verify_tls` is also enabled.
     pub require_tls: bool,
+    /// Verify the PostgreSQL server certificate and hostname.
+    ///
+    /// Uses SQLx's `verify-full` TLS mode with the system certificate roots.
+    pub verify_tls: bool,
 }
 
 impl Default for DatabaseSettings {
@@ -194,6 +214,7 @@ impl Default for DatabaseSettings {
             port: defaults::DEFAULT_DB_PORT,
             database_name: defaults::DEFAULT_DB_NAME.to_string(),
             require_tls: defaults::DEFAULT_DB_REQUIRE_TLS,
+            verify_tls: false,
         }
     }
 }

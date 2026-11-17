@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "csrf.html" as csrf %}
+{% block title%}{{ "logout" | i18n::t }}{% endblock %}
+
+{% block user_panel %}{% endblock %}
+
+{% block content %}
+  <div class="alert alert-warning" role="alert">{{ "confirm-logout" | i18n::t }}</div>
+  <form method="post" action="/auth/logout">
+    {{ csrf::render(authentication_token) }}
+    <button type="submit">{{ "logout" | i18n::t }}</button>
+  </form>
+{% endblock %}
