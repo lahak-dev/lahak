@@ -415,12 +415,13 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         meta.fluent_with_args("add-model", i18n_args!("model_name" => model_name))
     };
     let admin_url = &state.settings.application.admin_url;
+    let list_url = next
+        .clone()
+        .unwrap_or_else(|| format!("{admin_url}/{}/", M::META.model_name));
+    let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
     let breadcrumbs = vec![
         (admin_url.clone(), meta.fluent("admin")),
-        (
-            format!("{admin_url}/{}/", M::META.model_name),
-            meta.fluent(M::META.verbose_name_plural),
-        ),
+        (list_url, meta.fluent(M::META.verbose_name_plural)),
         (
             format!(
                 "{admin_url}/{}/{}",
@@ -430,8 +431,6 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
             action_desc.clone(),
         ),
     ];
-    let cancel_url = next.clone().unwrap_or_else(|| breadcrumbs[1].0.clone());
-    let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
     AdminModelFormTemplate {
         meta,
         form: form.map(|form| Box::new(form) as Box<dyn LahakForm>),
@@ -442,7 +441,6 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         actions: M::get_form_actions(item_id.as_deref()),
         can_delete,
         authentication_token,
-        cancel_url,
         next_query,
     }
 }
@@ -476,12 +474,12 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
     let item_url = format!("{base_item_url}{next_query}");
     let delete_url = format!("{base_item_url}/delete{next_query}");
+    let list_url = next
+        .clone()
+        .unwrap_or_else(|| format!("{admin_url}/{}/", M::META.model_name));
     let breadcrumbs = vec![
         (admin_url.clone(), meta.fluent("admin")),
-        (
-            format!("{admin_url}/{}/", M::META.model_name),
-            meta.fluent(M::META.verbose_name_plural),
-        ),
+        (list_url, meta.fluent(M::META.verbose_name_plural)),
         (item_url, item.clone()),
         (delete_url, meta.fluent("delete")),
     ];

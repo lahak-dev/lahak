@@ -517,11 +517,13 @@ fn password_breadcrumbs(
     meta: &TemplateMeta,
     state: &AppState,
     item_id: &str,
+    username: &str,
 ) -> Vec<(String, String)> {
     let admin_url = &state.settings.application.admin_url;
     vec![
         (admin_url.clone(), meta.fluent("admin")),
         (format!("{admin_url}/user/"), meta.fluent("Users")),
+        (format!("{admin_url}/user/{item_id}/"), username.to_owned()),
         (
             format!("{admin_url}/user/{item_id}/change-password"),
             meta.fluent("change-password"),
@@ -563,7 +565,7 @@ async fn change_password(
         audit_admin_denied("admin.password_change_view", "user", Some(&item_id), actor);
         return StatusCode::FORBIDDEN.into_response();
     }
-    let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id);
+    let breadcrumbs = password_breadcrumbs(&meta, &state, &item_id, &user.username);
     let template = ChangePasswordTemplate {
         meta,
         form: AdminUserPasswordForm::default(),
@@ -594,7 +596,7 @@ async fn do_change_password(
     if !form.is_valid() {
         let authentication_token = form.authentication_token().to_owned();
         let template = ChangePasswordTemplate {
-            breadcrumbs: password_breadcrumbs(&meta, &state, &item_id),
+            breadcrumbs: password_breadcrumbs(&meta, &state, &item_id, &user.username),
             meta,
             form,
             user,

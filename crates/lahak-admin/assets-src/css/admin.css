@@ -234,3 +234,38 @@ table.admin-listing td.admin-empty {
 .admin-pagination [aria-disabled="true"] {
     opacity: 0.5;
 }
+
+/* Form action rows: compact buttons instead of Pico's equal-width grid. */
+.admin-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border: var(--pico-border-width) solid var(--pico-muted-border-color);
+    border-radius: var(--pico-border-radius);
+    background: var(--pico-card-sectioning-background-color);
+}
+
+.admin-form-actions > :is(button, [type="submit"], [type="button"], [role="button"]) {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+/* Keep the destructive action at the far end of the row (left in RTL). */
+.admin-form-actions > .admin-delete:last-child {
+    margin-inline-start: auto;
+}
+
+.admin-form-actions .admin-delete {
+    --pico-background-color: var(--pico-color-red-550, #c52f21);
+    --pico-border-color: var(--pico-color-red-550, #c52f21);
+    --pico-color: #fff;
+    --pico-primary-focus: rgba(197, 47, 33, 0.375);
+}
+
+.admin-form-actions .admin-delete:is(:hover, :active) {
+    filter: brightness(0.88);
+}

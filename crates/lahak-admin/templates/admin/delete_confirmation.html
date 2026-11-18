@@ -8,9 +8,9 @@
     <p>{{ "confirm-delete" | i18n::t(i18n_args!("item" => confirmation_item)) }}</p>
     <form method="post">
         {{ csrf::render(authentication_token) }}
-        <div class="grid">
-            <button type="submit" class="contrast">{{ "delete" | i18n::t }}</button>
-            <p><a role="button" class="outline" href="{{ breadcrumbs[2].0 }}">{{ "cancel" | i18n::t }}</a></p>
+        <div class="admin-form-actions">
+            <button type="submit" class="admin-delete">{{ "delete" | i18n::t }}</button>
+            <a role="button" class="outline" href="{{ breadcrumbs[2].0 }}">{{ "cancel" | i18n::t }}</a>
         </div>
     </form>
 </div>

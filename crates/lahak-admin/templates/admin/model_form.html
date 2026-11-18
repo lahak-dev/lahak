@@ -12,16 +12,15 @@
         {% for field in form.fields() %} {{ field.render(&meta)|safe }}
         {% endfor %}
 
-        <div class="grid">
+        <div class="admin-form-actions">
             <button type="submit">
                 {% if is_edit %}{{ "save" | i18n::t }}{% else %}{{ action_desc }}{% endif %}
             </button>
-            <p><a role="button" class="outline" href="{{ cancel_url }}">{{ "cancel" | i18n::t }}</a></p>
             {% for action in actions %}
-            <p><a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a></p>
+            <a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a>
             {% endfor %}
             {% if can_delete %}
-            <p><a role="button" class="contrast" href="{{ breadcrumbs[2].0 }}/delete{{ next_query }}">{{ "delete" | i18n::t }}</a></p>
+            <a role="button" class="admin-delete" href="{{ breadcrumbs[2].0 }}/delete{{ next_query }}">{{ "delete" | i18n::t }}</a>
             {% endif %}
         </div>
     </form>
