@@ -16,6 +16,15 @@
         <ul>
           <li><strong><a href="/">{{ meta.site_name }}</a></strong></li>
         </ul>
+        {% if meta.supported_languages.len() > 1 %}
+        <ul class="language-selector">
+          {% for option in meta.supported_languages %}
+          {% if !option.current %}
+          <li><a href="/i18n/language?language={{ option.code|urlencode_strict }}&next={{ meta.path|urlencode_strict }}" hreflang="{{ option.code }}">{{ option.name }}</a></li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+        {% endif %}
         <ul>
         {% match meta.user %}
         {%- when Some with (user) -%}

@@ -84,7 +84,7 @@ pub async fn build_application(
         supported_languages: AppState::supported_languages(settings),
     };
 
-    let routes = lahak_core::app::get_routes(registrations);
+    let routes = lahak_core::app::get_routes(registrations).merge(lahak_core::i18n::routes());
     #[cfg(feature = "admin")]
     let routes = routes.merge(lahak_auth::admin::mount_admin(settings, registrations));
 

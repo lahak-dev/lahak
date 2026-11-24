@@ -5,6 +5,7 @@ mod common;
 mod csrf;
 mod health_check;
 mod index;
+mod language;
 mod meta_extractor;
 mod migrations;
 mod owasp_headers;

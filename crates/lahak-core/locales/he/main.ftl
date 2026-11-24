@@ -1,5 +1,7 @@
 welcome = ברוכים הבאים!
 not-found = לא קיים
+language-en-US = אנגלית
+language-he = עברית
 register = רישום
 username = שם משתמש
 email = דואר אלקטרוני

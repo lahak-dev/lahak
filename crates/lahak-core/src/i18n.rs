@@ -1,9 +1,20 @@
 use std::{borrow::Cow, collections::HashMap, fmt};
 
+use axum::{
+    extract::{Query, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{AppendHeaders, IntoResponse, Redirect, Response},
+    routing::get,
+    Router,
+};
+use cookie::{Cookie, SameSite};
 use fluent::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader};
+use serde::Deserialize;
+use time::Duration;
 
-use crate::extractors::TemplateMeta;
+use crate::extractors::{find_supported_language, TemplateMeta, LANGUAGE_COOKIE_NAME};
+use crate::state::AppState;
 
 /// Re-export used by [`i18n_args!`] so callers do not need a direct `fluent`
 /// dependency.
@@ -67,6 +78,75 @@ impl fmt::Debug for AppTranslationContext {
     }
 }
 
+/// Routes that let a visitor change their language preference.
+///
+/// The default Lahak server mounts these routes. Custom stacks can mount them
+/// with `Router::merge(lahak_core::i18n::routes())`.
+pub fn routes() -> Router<AppState> {
+    Router::new().route("/i18n/language", get(set_language))
+}
+
+#[derive(Debug, Deserialize)]
+struct LanguageSelection {
+    language: String,
+    next: Option<String>,
+}
+
+/// Store the selected language in the `lahak_language` cookie and return the
+/// visitor to the page they came from.
+async fn set_language(
+    State(app_state): State<AppState>,
+    Query(selection): Query<LanguageSelection>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(language) =
+        find_supported_language(&app_state.supported_languages, &selection.language)
+    else {
+        return (StatusCode::BAD_REQUEST, "unsupported language").into_response();
+    };
+
+    let target = selection
+        .next
+        .as_deref()
+        .and_then(local_path)
+        .or_else(|| referer_path(&headers))
+        .unwrap_or_else(|| "/".to_owned());
+
+    let cookie = Cookie::build((LANGUAGE_COOKIE_NAME, language))
+        .path("/")
+        .http_only(true)
+        .same_site(SameSite::Lax)
+        .secure(app_state.settings.application.production)
+        .max_age(Duration::days(365))
+        .build();
+
+    (
+        AppendHeaders([(header::SET_COOKIE, cookie.encoded().to_string())]),
+        Redirect::to(&target),
+    )
+        .into_response()
+}
+
+/// Accept only a same-site absolute path, never an absolute URL or a
+/// protocol-relative URL.
+fn local_path(value: &str) -> Option<String> {
+    if !value.starts_with('/')
+        || value.starts_with("//")
+        || value.contains('\\')
+        || value.chars().any(char::is_control)
+        || value.chars().any(char::is_whitespace)
+    {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
+fn referer_path(headers: &HeaderMap) -> Option<String> {
+    let referer = headers.get(header::REFERER)?.to_str().ok()?;
+    let uri = referer.parse::<axum::http::Uri>().ok()?;
+    local_path(uri.path_and_query()?.as_str())
+}
+
 /// A helper macro to simplify creation of arguments for i18n translations.
 ///
 /// It uses a `HashMap`, as expected by `TemplateMeta::fluent_with_args`.
@@ -112,4 +192,51 @@ pub fn t(
     let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
     let text_id = text_id.to_string();
     Ok(meta.fluent_with_args(&text_id, args))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{header, HeaderMap, HeaderValue};
+
+    use super::{local_path, referer_path};
+
+    #[test]
+    fn local_paths_are_accepted() {
+        assert_eq!(local_path("/"), Some("/".to_owned()));
+        assert_eq!(
+            local_path("/posts/42?page=2"),
+            Some("/posts/42?page=2".to_owned())
+        );
+    }
+
+    #[test]
+    fn absolute_and_protocol_relative_urls_are_rejected() {
+        assert_eq!(local_path("https://example.com/"), None);
+        assert_eq!(local_path("//example.com/"), None);
+        assert_eq!(local_path("/\\example.com"), None);
+        assert_eq!(local_path("/path\r\nX-Test: injected"), None);
+        assert_eq!(local_path("relative/path"), None);
+    }
+
+    #[test]
+    fn referer_path_uses_the_local_path_and_query() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::REFERER,
+            HeaderValue::from_static("http://127.0.0.1:8000/posts/42?page=2"),
+        );
+
+        assert_eq!(referer_path(&headers), Some("/posts/42?page=2".to_owned()));
+    }
+
+    #[test]
+    fn referer_with_an_absolute_path_is_still_local() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::REFERER,
+            HeaderValue::from_static("https://elsewhere.example/phish"),
+        );
+
+        assert_eq!(referer_path(&headers), Some("/phish".to_owned()));
+    }
 }

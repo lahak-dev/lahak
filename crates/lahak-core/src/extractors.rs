@@ -59,6 +59,17 @@ where
     }
 }
 
+/// One language the site can be displayed in, prepared for a selector.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguageOption {
+    /// BCP 47 language identifier, for example `en-US` or `he`.
+    pub code: String,
+    /// Human-readable language name resolved from the Fluent catalog.
+    pub name: String,
+    /// Whether this language is selected for the current request.
+    pub current: bool,
+}
+
 /// Metadata for template rendering, including app-scoped localization and user
 /// information.
 ///
@@ -70,10 +81,17 @@ pub struct TemplateMeta {
     pub language: String,
     /// Text direction for the language (e.g., "ltr", "rtl")
     pub direction: String,
+    /// The current request path and query string.
+    ///
+    /// Templates use this to return visitors to the current page after
+    /// changing a preference such as the site language.
+    pub path: String,
     /// The name of the site from application settings
     pub site_name: String,
     /// Whether debug mode is enabled
     pub debug: bool,
+    /// Languages configured for the site, with their display names.
+    pub supported_languages: Vec<LanguageOption>,
     /// Parsed language identifier for Fluent lookups
     parsed_lang: Result<LanguageIdentifier, LanguageIdentifierError>,
     translation_context: Option<AppTranslationContext>,
@@ -85,25 +103,34 @@ pub struct TemplateMeta {
     pub messages: Option<Vec<Message>>,
 }
 
-const LANGUAGE_COOKIE_NAME: &str = "lahak_language";
+pub(crate) const LANGUAGE_COOKIE_NAME: &str = "lahak_language";
+
+/// Find the configured spelling of a requested language.
+///
+/// Exact matches win. When there is no exact match, a language-only match is
+/// used, so `he-IL` selects the configured `he` locale.
+pub(crate) fn find_supported_language(
+    supported_languages: &[(String, LanguageIdentifier)],
+    requested: &str,
+) -> Option<String> {
+    let requested = requested.parse::<LanguageIdentifier>().ok()?;
+    supported_languages
+        .iter()
+        .find(|(_, language)| *language == requested)
+        .or_else(|| {
+            supported_languages
+                .iter()
+                .find(|(_, language)| language.language == requested.language)
+        })
+        .map(|(language, _)| language.clone())
+}
 
 fn language_from_request(
     headers: &HeaderMap,
     default_language: &str,
     supported_languages: &[(String, LanguageIdentifier)],
 ) -> String {
-    let find_supported = |requested: &str| {
-        let requested = requested.parse::<LanguageIdentifier>().ok()?;
-        supported_languages
-            .iter()
-            .find(|(_, language)| *language == requested)
-            .or_else(|| {
-                supported_languages
-                    .iter()
-                    .find(|(_, language)| language.language == requested.language)
-            })
-            .map(|(language, _)| language.clone())
-    };
+    let find_supported = |requested: &str| find_supported_language(supported_languages, requested);
 
     if let Some(language) =
         cookie_value(headers, LANGUAGE_COOKIE_NAME).and_then(|language| find_supported(&language))
@@ -179,6 +206,21 @@ fn language_direction(language: &str, default_language: &str, default_direction:
     }
 }
 
+fn language_display_name(
+    translation_context: Option<&AppTranslationContext>,
+    code: &str,
+) -> String {
+    let Ok(language) = code.parse::<LanguageIdentifier>() else {
+        return code.to_owned();
+    };
+    let text_id = format!("language-{code}");
+    let name = match translation_context {
+        Some(context) => context.try_lookup(&language, &text_id),
+        None => LOCALES.try_lookup(&language, &text_id),
+    };
+    name.unwrap_or_else(|| code.to_owned())
+}
+
 #[cfg(test)]
 pub(crate) fn test_meta() -> TemplateMeta {
     use std::sync::Arc;
@@ -188,8 +230,10 @@ pub(crate) fn test_meta() -> TemplateMeta {
     TemplateMeta {
         language: "en-US".to_owned(),
         direction: "ltr".to_owned(),
+        path: "/".to_owned(),
         site_name: "Test".to_owned(),
         debug: false,
+        supported_languages: vec![],
         parsed_lang: "en-US".parse(),
         translation_context: None,
         user: None,
@@ -364,6 +408,11 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
+        let path = parts
+            .uri
+            .path_and_query()
+            .map(|path| path.as_str().to_owned())
+            .unwrap_or_else(|| "/".to_owned());
         let configured_language = &app_state.settings.i18n.language;
         let lang = language_from_request(
             &parts.headers,
@@ -388,12 +437,23 @@ where
             configured_language,
             &app_state.settings.i18n.direction,
         );
+        let supported_languages = app_state
+            .supported_languages
+            .iter()
+            .map(|(code, _)| LanguageOption {
+                code: code.clone(),
+                name: language_display_name(translation_context.as_ref(), code),
+                current: code == &lang,
+            })
+            .collect();
 
         Ok(Self {
             language: lang,
             direction,
+            path,
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
+            supported_languages,
             parsed_lang,
             translation_context,
             user,
