@@ -130,15 +130,20 @@ async fn set_language(
 /// Accept only a same-site absolute path, never an absolute URL or a
 /// protocol-relative URL.
 fn local_path(value: &str) -> Option<String> {
-    if !value.starts_with('/')
-        || value.starts_with("//")
-        || value.contains('\\')
-        || value.chars().any(char::is_control)
-        || value.chars().any(char::is_whitespace)
+    let uri = value.parse::<axum::http::Uri>().ok()?;
+    if uri.scheme().is_some() || uri.authority().is_some() {
+        return None;
+    }
+    let path = uri.path_and_query()?.as_str();
+    if !path.starts_with('/')
+        || path.starts_with("//")
+        || path.contains('\\')
+        || path.chars().any(char::is_control)
+        || path.chars().any(char::is_whitespace)
     {
         return None;
     }
-    Some(value.to_owned())
+    Some(path.to_owned())
 }
 
 fn referer_path(headers: &HeaderMap) -> Option<String> {

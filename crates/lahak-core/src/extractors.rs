@@ -8,7 +8,7 @@ use super::forms::CsrfProtected;
 use super::i18n::{AppTranslationContext, LOCALES};
 use super::state::AppState;
 
-use axum::extract::{FromRef, FromRequest, FromRequestParts, Request};
+use axum::extract::{FromRef, FromRequest, FromRequestParts, OriginalUri, Request};
 use axum::http::{header, request::Parts, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, RequestPartsExt};
@@ -81,8 +81,9 @@ pub struct TemplateMeta {
     pub language: String,
     /// Text direction for the language (e.g., "ltr", "rtl")
     pub direction: String,
-    /// The current request path and query string.
+    /// The original request path and query string.
     ///
+    /// This keeps the full path for routes inside a nested app router.
     /// Templates use this to return visitors to the current page after
     /// changing a preference such as the site language.
     pub path: String,
@@ -408,8 +409,12 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
-        let path = parts
-            .uri
+        let original_uri = parts
+            .extensions
+            .get::<OriginalUri>()
+            .map(|original| original.0.clone())
+            .unwrap_or_else(|| parts.uri.clone());
+        let path = original_uri
             .path_and_query()
             .map(|path| path.as_str().to_owned())
             .unwrap_or_else(|| "/".to_owned());

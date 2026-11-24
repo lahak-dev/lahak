@@ -75,6 +75,60 @@ async fn language_links_use_each_languages_own_name(ctx: &mut TestContext) {
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn language_links_return_to_the_current_page(ctx: &mut TestContext) {
+    let client = get_client(false, Some(Policy::none()));
+
+    let response = client.get(ctx.url("/auth/login")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.text().await.unwrap();
+
+    let document = Html::parse_document(&body);
+    let selector = Selector::parse(r#"a[href^="/i18n/language"]"#).unwrap();
+    let href = document
+        .select(&selector)
+        .next()
+        .and_then(|link| link.value().attr("href"))
+        .expect("language link was not rendered");
+
+    assert!(
+        href.contains("next=%2Fauth%2Flogin"),
+        "unexpected language link: {href}"
+    );
+
+    let response = client.get(ctx.url(href)).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[LOCATION], "/auth/login");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn language_links_preserve_the_query_string(ctx: &mut TestContext) {
+    let client = get_client(false, Some(Policy::none()));
+
+    let response = client.get(ctx.url("/?page=2")).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.text().await.unwrap();
+
+    let document = Html::parse_document(&body);
+    let selector = Selector::parse(r#"a[href^="/i18n/language"]"#).unwrap();
+    let href = document
+        .select(&selector)
+        .next()
+        .and_then(|link| link.value().attr("href"))
+        .expect("language link was not rendered");
+
+    assert!(
+        href.contains("next=%2F%3Fpage%3D2"),
+        "unexpected language link: {href}"
+    );
+
+    let response = client.get(ctx.url(href)).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[LOCATION], "/?page=2");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn unsupported_languages_are_rejected(ctx: &mut TestContext) {
     let client = get_client(true, Some(Policy::none()));
 
@@ -124,7 +178,12 @@ async fn next_redirects_to_a_local_path(ctx: &mut TestContext) {
 async fn next_rejects_absolute_and_protocol_relative_urls(ctx: &mut TestContext) {
     let client = get_client(false, Some(Policy::none()));
 
-    for next in ["https%3A%2F%2Fevil.example%2F", "%2F%2Fevil.example%2F"] {
+    for next in [
+        "https%3A%2F%2Fevil.example%2F",
+        "%2F%2Fevil.example%2F",
+        "javascript%3Aalert%281%29",
+        "%2F%5Cevil.example%2F",
+    ] {
         let response = client
             .get(ctx.url(&format!("/i18n/language?language=he&next={next}")))
             .send()
