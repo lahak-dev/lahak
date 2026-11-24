@@ -227,3 +227,112 @@ async fn inactive_users_cannot_log_in(ctx: &mut TestContext) {
     let resp = get_login_response(&client, ctx, &user).await;
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn anonymous_pages_link_to_login_with_next(ctx: &mut TestContext) {
+    let response = reqwest::get(ctx.url("/")).await.unwrap();
+    let body = response.text().await.unwrap();
+
+    assert!(body.contains("href=\"/auth/login?next=%2F\""), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_page_carries_a_safe_next_target(ctx: &mut TestContext) {
+    let response = reqwest::get(ctx.url("/auth/login?next=%2Fhealth-check%3Fpage%3D2"))
+        .await
+        .unwrap();
+    let body = response.text().await.unwrap();
+
+    assert!(body.contains("name=\"next\""), "{body}");
+    assert!(body.contains("value=\"/health-check?page=2\""), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_page_drops_an_unsafe_next_target(ctx: &mut TestContext) {
+    let client = get_client(false, Some(Policy::none()));
+    let response = client
+        .get(ctx.url("/auth/login?next=https%3A%2F%2Fevil.example%2Fphish"))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()["Location"], "/auth/login");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_returns_to_the_next_page(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let token =
+        get_authentication_token(&client, ctx, "/auth/login?next=%2Fhealth-check%3Fpage%3D2").await;
+
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("next", "/health-check?page=2".to_owned());
+    form.insert("username", user.username);
+    form.insert("password", user.password);
+
+    let resp = client
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers()["Location"], "/health-check?page=2");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn htmx_login_redirects_to_the_next_page(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("next", "/health-check".to_owned());
+    form.insert("username", user.username);
+    form.insert("password", user.password);
+
+    let resp = client
+        .post(ctx.url(LOGIN_URL))
+        .header("HX-Request", "true")
+        .form(&form)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers().get("HX-Redirect").unwrap(), "/health-check");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn login_ignores_an_unsafe_next_target(ctx: &mut TestContext) {
+    let user = create_fake_user(ctx, false, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+    let token = get_authentication_token(&client, ctx, LOGIN_URL).await;
+
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("next", "https://evil.example/phish".to_owned());
+    form.insert("username", user.username);
+    form.insert("password", user.password);
+
+    let resp = client
+        .post(ctx.url(LOGIN_URL))
+        .form(&form)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers()["Location"], "/");
+}

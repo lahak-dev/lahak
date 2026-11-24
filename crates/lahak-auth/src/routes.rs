@@ -3,19 +3,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use askama::Template;
-use axum::extract::ConnectInfo;
+use axum::extract::{ConnectInfo, Query};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Extension;
 use axum_csrf::CsrfToken;
 use axum_htmx::{HxRedirect, HxRequest};
 use lahak_derive::TemplateResponse;
+use serde::Deserialize;
 use tracing::instrument;
 use validator::ValidationError;
 
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
+use lahak_core::http::redirect::{encode_query_value, local_redirect_path};
 use lahak_core::i18n;
 
 use super::{
@@ -56,15 +58,31 @@ struct LogoutTemplate {
     meta: TemplateMeta,
 }
 
-pub async fn login(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
+#[derive(Debug, Deserialize)]
+pub struct LoginQuery {
+    #[serde(default)]
+    pub next: Option<String>,
+}
+
+pub async fn login(
+    meta: TemplateMeta,
+    token: CsrfToken,
+    Query(query): Query<LoginQuery>,
+) -> Response {
+    let next = query.next.as_deref().and_then(local_redirect_path);
+    if query.next.is_some() && next.is_none() {
+        return Redirect::to("/auth/login").into_response();
+    }
+
     let form = LoginForm {
         authentication_token: token.authenticity_token().unwrap(),
+        next: next.unwrap_or_default(),
         ..LoginForm::default()
     };
 
     let template = LoginTemplate { meta, form };
 
-    (token, template)
+    (token, template).into_response()
 }
 
 /// login POST handler (full and htmx boosted)
@@ -128,10 +146,11 @@ pub async fn do_login(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
     limiter.record_success(&limit_key);
+    let target = local_redirect_path(&creds.next).unwrap_or_else(|| "/".to_owned());
     if !hx_request {
-        return Redirect::to("/").into_response();
+        return Redirect::to(&target).into_response();
     } else {
-        return (HxRedirect("/".to_string()), "").into_response();
+        return (HxRedirect(target), "").into_response();
     }
 }
 
@@ -185,4 +204,17 @@ pub async fn do_logout(
 
 pub fn create_redirect_for_login() -> Redirect {
     Redirect::temporary("/auth/login")
+}
+
+/// Redirect to the login page and return to `next` after a successful login.
+///
+/// Unsafe external targets are ignored and the visitor lands on `/` after
+/// logging in.
+pub fn create_redirect_for_login_to(next: &str) -> Redirect {
+    match local_redirect_path(next) {
+        Some(next) => {
+            Redirect::temporary(&format!("/auth/login?next={}", encode_query_value(&next)))
+        }
+        None => create_redirect_for_login(),
+    }
 }

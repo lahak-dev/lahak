@@ -32,7 +32,7 @@
           <li>{{ "hello-user" | i18n::t(i18n_args!("user" => username)) }}</li>
           <li><a href="/auth/logout">{{ "logout" | i18n::t }}</a></li>
         {%- when None %}
-          <li><a href="/auth/login">{{ "login" | i18n::t }}</a></li>
+          <li><a href="/auth/login?next={{ meta.path|urlencode_strict }}">{{ "login" | i18n::t }}</a></li>
         {%- endmatch %}
         </ul>
       </nav>

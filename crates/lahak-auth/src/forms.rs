@@ -2,7 +2,7 @@ use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use lahak_core::forms::{FormErrors, PasswordInput};
+use lahak_core::forms::{FormErrors, HiddenInput, PasswordInput};
 
 /// Validates a username using Django's Unicode username rules: letters,
 /// digits, and `@/./+/-/_` only.
@@ -70,6 +70,9 @@ impl NewUserForm {
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Clone)]
 pub struct LoginForm {
     pub authentication_token: String,
+    #[widget(HiddenInput::new())]
+    #[serde(default)]
+    pub next: String,
     #[validate(length(min = 1, max = 150))]
     pub username: String,
     #[widget(PasswordInput::new())]

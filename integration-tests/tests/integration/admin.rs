@@ -6,6 +6,7 @@ use lahak_demo::auth::models::Permission;
 use reqwest::header::{ACCEPT_LANGUAGE, LOCATION};
 use reqwest::{redirect::Policy, StatusCode};
 use scraper::{Html, Selector};
+use std::collections::HashMap;
 use test_context::test_context;
 
 fn listing_headers(body: &str) -> Vec<String> {
@@ -170,8 +171,43 @@ async fn test_admin_index_page_anonymous(ctx: &mut TestContext) {
     // anonumous user should not be able to access the admin page
     let client = get_client(true, Some(Policy::none()));
     let resp = get_admin_page(&client, ctx, None).await;
-    let status = resp.status();
-    assert!(status.is_redirection());
+    assert!(resp.status().is_redirection());
+
+    let location = resp.headers()[LOCATION].to_str().unwrap();
+    assert!(
+        location.starts_with("/auth/login?next="),
+        "unexpected redirect: {location}"
+    );
+    assert!(location.contains("%2Fadmin"), "{location}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn admin_login_returns_to_the_admin_page(ctx: &mut TestContext) {
+    let operator = create_fake_user(ctx, true, false, None).await;
+    let client = get_client(true, Some(Policy::none()));
+
+    let resp = get_admin_page(&client, ctx, None).await;
+    assert!(resp.status().is_redirection());
+    let login_url = resp.headers()[LOCATION].to_str().unwrap().to_owned();
+    assert_eq!(login_url, "/auth/login?next=%2Fadmin");
+
+    let token = get_authentication_token(&client, ctx, &login_url).await;
+    let mut form = HashMap::new();
+    form.insert("authentication_token", token);
+    form.insert("next", "/admin".to_owned());
+    form.insert("username", operator.username);
+    form.insert("password", operator.password);
+
+    let resp = client
+        .post(ctx.url("/auth/login"))
+        .form(&form)
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers()[LOCATION], "/admin");
 }
 
 #[test_context(TestContext)]

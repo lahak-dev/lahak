@@ -14,6 +14,7 @@ use serde::Deserialize;
 use time::Duration;
 
 use crate::extractors::{find_supported_language, TemplateMeta, LANGUAGE_COOKIE_NAME};
+use crate::http::redirect::local_redirect_path;
 use crate::state::AppState;
 
 /// Re-export used by [`i18n_args!`] so callers do not need a direct `fluent`
@@ -108,7 +109,7 @@ async fn set_language(
     let target = selection
         .next
         .as_deref()
-        .and_then(local_path)
+        .and_then(local_redirect_path)
         .or_else(|| referer_path(&headers))
         .unwrap_or_else(|| "/".to_owned());
 
@@ -129,27 +130,10 @@ async fn set_language(
 
 /// Accept only a same-site absolute path, never an absolute URL or a
 /// protocol-relative URL.
-fn local_path(value: &str) -> Option<String> {
-    let uri = value.parse::<axum::http::Uri>().ok()?;
-    if uri.scheme().is_some() || uri.authority().is_some() {
-        return None;
-    }
-    let path = uri.path_and_query()?.as_str();
-    if !path.starts_with('/')
-        || path.starts_with("//")
-        || path.contains('\\')
-        || path.chars().any(char::is_control)
-        || path.chars().any(char::is_whitespace)
-    {
-        return None;
-    }
-    Some(path.to_owned())
-}
-
 fn referer_path(headers: &HeaderMap) -> Option<String> {
     let referer = headers.get(header::REFERER)?.to_str().ok()?;
     let uri = referer.parse::<axum::http::Uri>().ok()?;
-    local_path(uri.path_and_query()?.as_str())
+    local_redirect_path(uri.path_and_query()?.as_str())
 }
 
 /// A helper macro to simplify creation of arguments for i18n translations.
@@ -203,25 +187,7 @@ pub fn t(
 mod tests {
     use axum::http::{header, HeaderMap, HeaderValue};
 
-    use super::{local_path, referer_path};
-
-    #[test]
-    fn local_paths_are_accepted() {
-        assert_eq!(local_path("/"), Some("/".to_owned()));
-        assert_eq!(
-            local_path("/posts/42?page=2"),
-            Some("/posts/42?page=2".to_owned())
-        );
-    }
-
-    #[test]
-    fn absolute_and_protocol_relative_urls_are_rejected() {
-        assert_eq!(local_path("https://example.com/"), None);
-        assert_eq!(local_path("//example.com/"), None);
-        assert_eq!(local_path("/\\example.com"), None);
-        assert_eq!(local_path("/path\r\nX-Test: injected"), None);
-        assert_eq!(local_path("relative/path"), None);
-    }
+    use super::referer_path;
 
     #[test]
     fn referer_path_uses_the_local_path_and_query() {

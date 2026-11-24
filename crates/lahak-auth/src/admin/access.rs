@@ -1,5 +1,5 @@
 use axum::{
-    extract::{FromRequestParts, Request},
+    extract::{FromRequestParts, OriginalUri, Request},
     http::request::Parts,
     middleware::Next,
     response::{IntoResponse, Response},
@@ -35,7 +35,16 @@ pub async fn admin_guard(auth_session: AuthSession, mut request: Request, next: 
         request.extensions_mut().insert(actor);
         next.run(request).await
     } else {
-        crate::routes::create_redirect_for_login().into_response()
+        let original_uri = request
+            .extensions()
+            .get::<OriginalUri>()
+            .map(|uri| uri.0.clone())
+            .unwrap_or_else(|| request.uri().clone());
+        let next = original_uri
+            .path_and_query()
+            .map(|path| path.as_str())
+            .unwrap_or("/");
+        crate::routes::create_redirect_for_login_to(next).into_response()
     }
 }
 
