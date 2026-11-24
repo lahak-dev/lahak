@@ -32,7 +32,11 @@ date-hierarchy = היררכיית תאריכים
 all-dates = כל התאריכים
 search = חיפוש
 search-placeholder = חיפוש…
-clear-search = ניקוי
+result-count = { $count ->
+    [one] תוצאה {$count}
+   *[other] {$count} תוצאות
+}
+total-count = סה"כ {$count}
 username = שם משתמש
 first-name = שם פרטי
 last-name = שם משפחה

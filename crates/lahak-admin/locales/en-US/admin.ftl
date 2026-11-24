@@ -32,7 +32,11 @@ date-hierarchy = Date hierarchy
 all-dates = All dates
 search = Search
 search-placeholder = Search…
-clear-search = Clear
+result-count = { $count ->
+    [one] {$count} result
+   *[other] {$count} results
+}
+total-count = {$count} total
 username = Username
 first-name = First name
 last-name = Last name

@@ -185,6 +185,29 @@ fn apply_date_filter(
     Ok(())
 }
 
+/// Count every row in a table when the list has active constraints.
+///
+/// The result is used for the Django-style "N results (M total)" summary. An
+/// unfiltered list already knows its full count, so skip the extra query.
+async fn unfiltered_total(
+    state: &AppState,
+    query: &ListQuery,
+    table: &'static str,
+) -> Result<Option<usize>, AdminError> {
+    if query.filters.is_empty() && query.date.is_none() && query.search.is_none() {
+        return Ok(None);
+    }
+
+    let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM ");
+    builder.push(table);
+    let count: i64 = builder
+        .build_query_scalar()
+        .fetch_one(&state.db_pool)
+        .await
+        .map_err(database_error)?;
+    Ok(Some(usize::try_from(count).unwrap_or(usize::MAX)))
+}
+
 pub(crate) struct UserAdmin {}
 
 const USER_META: AdminMeta = AdminMeta::new(
@@ -265,9 +288,12 @@ impl AdminCrudModule for UserAdmin {
             .await
             .map_err(database_error)?;
         let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let full_total = unfiltered_total(state, query, "users")
+            .await?
+            .unwrap_or(total);
         let offset = query.offset().min(total);
         if offset >= total {
-            return Ok(ListPage::new(Vec::new(), total));
+            return Ok(ListPage::new(Vec::new(), total).with_full_total(full_total));
         }
 
         let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
@@ -304,7 +330,7 @@ impl AdminCrudModule for UserAdmin {
             .map(|row| serde_json::to_value(row).unwrap())
             .collect();
 
-        Ok(ListPage::new(rows, total))
+        Ok(ListPage::new(rows, total).with_full_total(full_total))
     }
 
     async fn get_list_filter_options(
@@ -705,9 +731,12 @@ impl AdminCrudModule for GroupAdmin {
             .await
             .map_err(database_error)?;
         let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let full_total = unfiltered_total(state, query, "groups")
+            .await?
+            .unwrap_or(total);
         let offset = query.offset().min(total);
         if offset >= total {
-            return Ok(ListPage::new(Vec::new(), total));
+            return Ok(ListPage::new(Vec::new(), total).with_full_total(full_total));
         }
 
         let mut builder =
@@ -730,7 +759,7 @@ impl AdminCrudModule for GroupAdmin {
             .map(|row| serde_json::to_value(row).unwrap())
             .collect();
 
-        Ok(ListPage::new(rows, total))
+        Ok(ListPage::new(rows, total).with_full_total(full_total))
     }
 
     async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {

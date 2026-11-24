@@ -102,6 +102,21 @@ fn hidden_input_value(body: &str, name: &str) -> Option<String> {
         .and_then(|input| input.value().attr("value").map(str::to_owned))
 }
 
+/// Return the rendered search summary text and its "total" link target.
+fn search_result_summary(body: &str) -> Option<(String, String)> {
+    let document = Html::parse_document(body);
+    let summary_selector = Selector::parse("span.admin-search-count").unwrap();
+    let link_selector = Selector::parse("a").unwrap();
+    let summary = document.select(&summary_selector).next()?;
+    let href = summary
+        .select(&link_selector)
+        .next()?
+        .value()
+        .attr("href")
+        .map(str::to_owned)?;
+    Some((summary.text().collect(), href))
+}
+
 fn date_hierarchy_links(body: &str) -> Vec<String> {
     let document = Html::parse_document(body);
     let selector = Selector::parse("nav.admin-date-hierarchy a").unwrap();
@@ -820,7 +835,8 @@ async fn test_admin_listing_search(ctx: &mut TestContext) {
         "INSERT INTO users (email, username, password_hash, is_active)
          VALUES ('alice@example.com', 'alice-search', 'x', TRUE),
                 ('bob@example.com', 'bob-search', 'x', TRUE),
-                ('alice-other@example.com', 'other-alice', 'x', TRUE)",
+                ('alice-other@example.com', 'other-alice', 'x', TRUE),
+                ('carol@example.com', 'carol-inactive', 'x', FALSE)",
     )
     .execute(&ctx.db_pool)
     .await
@@ -841,6 +857,50 @@ async fn test_admin_listing_search(ctx: &mut TestContext) {
     assert!(!names.iter().any(|name| name == "bob-search"));
     assert!(body.contains(r#"name="q""#), "{body}");
     assert!(body.contains(r#"value="alice""#), "{body}");
+    let (summary, total_href) =
+        search_result_summary(&body).expect("filtered search shows a result summary");
+    assert_eq!(without_bidi_isolates(&summary), "2 results (5 total)");
+    assert_eq!(total_href, user_list_url);
+
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?q=alice")))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let (summary, total_href) =
+        search_result_summary(&body).expect("Hebrew search shows a result summary");
+    assert_eq!(without_bidi_isolates(&summary), "2 תוצאות (סה\"כ 5)");
+    assert_eq!(total_href, user_list_url);
+
+    // The summary is also shown when a filter (rather than the search box)
+    // reduced the list, and the total link clears every list constraint.
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?filter.is_active=false")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let (summary, total_href) =
+        search_result_summary(&body).expect("filtered list shows a result summary");
+    assert_eq!(without_bidi_isolates(&summary), "1 result (5 total)");
+    assert_eq!(total_href, user_list_url);
+
+    // An unfiltered list already shows the full count in the footer.
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(search_result_summary(&body).is_none());
 
     // Search is case-insensitive and wildcard characters are treated literally.
     let body = client

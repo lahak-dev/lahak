@@ -127,6 +127,7 @@ pub async fn admin_list<M: AdminCrudModule>(
         params: &params,
         query: &query,
         total: page.total,
+        full_total: page.full_total,
         filters: resolved_filters.views,
         date_hierarchy,
         path: original_uri.path(),

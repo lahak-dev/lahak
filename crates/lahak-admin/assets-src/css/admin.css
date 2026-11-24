@@ -326,7 +326,7 @@ html[dir="rtl"] .admin-date-level + .admin-date-level::before {
     color: var(--pico-primary-inverse);
 }
 
-/* Search: a full-width field with a compact submit button. */
+/* Search: a compact Django-style toolbar with an icon and result summary. */
 .admin-search-form {
     display: flex;
     flex-wrap: wrap;
@@ -390,11 +390,11 @@ html[dir="rtl"] .admin-date-level + .admin-date-level::before {
     margin-inline-start: calc(var(--pico-border-width) * -1);
 }
 
-.admin-search-form > [role="button"] {
-    flex: 0 0 auto;
+.admin-search-count {
     margin: 0;
-    padding: 0.4rem 0.65rem;
-    font-size: 0.8rem;
+    color: var(--pico-muted-color);
+    font-size: 0.85rem;
+    white-space: nowrap;
 }
 
 @media (max-width: 768px) {

@@ -59,8 +59,8 @@
             <input type="search" name="q" value="{{ list.search_value }}" placeholder="{{ list.search_placeholder }}" aria-label="{{ list.search_label }}">
             <button type="submit">{{ list.search_label }}</button>
           </div>
-          {% if list.has_active_search %}
-          <a href="{{ list.clear_search_url }}" role="button" class="outline secondary">{{ "clear-search" | i18n::t }}</a>
+          {% if list.show_result_count %}
+          <span class="admin-search-count">{{ list.result_count_text }} (<a href="{{ list.clear_all_url }}">{{ list.total_count_text }}</a>)</span>
           {% endif %}
         </form>
         {% endif %}

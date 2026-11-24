@@ -445,12 +445,28 @@ impl ListQuery {
 /// Rows for one page plus the total number of matching rows.
 pub struct ListPage {
     pub rows: Vec<Value>,
+    /// Number of rows matching the current list constraints.
     pub total: usize,
+    /// Number of rows before any search, filter or date constraint was applied.
+    ///
+    /// Modules that know this can supply it so the list can show Django-style
+    /// "N results (M total)" text while the list is filtered.
+    pub full_total: Option<usize>,
 }
 
 impl ListPage {
     pub fn new(rows: Vec<Value>, total: usize) -> Self {
-        Self { rows, total }
+        Self {
+            rows,
+            total,
+            full_total: None,
+        }
+    }
+
+    /// Supply the unfiltered row count used for the result summary.
+    pub fn with_full_total(mut self, full_total: usize) -> Self {
+        self.full_total = Some(full_total);
+        self
     }
 }
 
@@ -665,9 +681,11 @@ pub struct ListView {
     pub search_value: String,
     pub search_label: String,
     pub search_placeholder: String,
-    pub has_active_search: bool,
-    pub clear_search_url: String,
     pub search_hidden_inputs: Vec<(String, String)>,
+    pub show_result_count: bool,
+    pub result_count_text: String,
+    pub total_count_text: String,
+    pub clear_all_url: String,
     pub next_query: String,
 }
 
@@ -679,6 +697,7 @@ pub struct ListViewInput<'a> {
     pub params: &'a ListParams,
     pub query: &'a ListQuery,
     pub total: usize,
+    pub full_total: Option<usize>,
     pub filters: Vec<FilterView>,
     pub date_hierarchy: Option<DateHierarchyOptions>,
     pub path: &'a str,
@@ -693,6 +712,7 @@ impl ListView {
             params,
             query,
             total,
+            full_total,
             filters,
             date_hierarchy,
             path,
@@ -807,14 +827,6 @@ impl ListView {
             page: None,
         }
         .to_query();
-        let clear_search_url = ListUrlState {
-            sort: explicit_sort.clone(),
-            filters: active_filters.clone(),
-            date,
-            search: None,
-            page: None,
-        }
-        .to_query();
 
         let current_query = ListUrlState {
             sort: explicit_sort.clone(),
@@ -889,6 +901,18 @@ impl ListView {
             })
         });
 
+        let full_total = full_total.unwrap_or(total);
+        let show_result_count =
+            !config.search_columns.is_empty() && total > 0 && full_total != total;
+        let (result_count_text, total_count_text) = if show_result_count {
+            (
+                meta.fluent_with_args("result-count", i18n_args!("count" => total as i64)),
+                meta.fluent_with_args("total-count", i18n_args!("count" => full_total as i64)),
+            )
+        } else {
+            (String::new(), String::new())
+        };
+
         Self {
             page,
             per_page,
@@ -926,9 +950,11 @@ impl ListView {
             search_value: search.clone().unwrap_or_default(),
             search_label: meta.fluent("search"),
             search_placeholder: meta.fluent("search-placeholder"),
-            has_active_search: search.is_some(),
-            clear_search_url,
             search_hidden_inputs,
+            show_result_count,
+            result_count_text,
+            total_count_text,
+            clear_all_url: path.to_owned(),
             next_query,
         }
     }

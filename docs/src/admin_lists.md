@@ -280,6 +280,30 @@ Apply the search predicate to both the count and row queries. If using
 The search box preserves the current sort, filters and date selection. The
 filter form and all list links preserve the active search.
 
+When the list is filtered, the search toolbar shows a Django-style summary such
+as “1 result (3 total)”, where the total is a link that clears the search,
+filters and date selection. Supply the unfiltered count from `get_list`:
+
+```rust,ignore
+let full_total = if query.filters.is_empty() && query.date.is_none() && query.search.is_none() {
+    total
+} else {
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM posts")
+        .fetch_one(&state.db_pool)
+        .await
+        .map_err(AdminError::internal)?;
+    usize::try_from(count).unwrap_or(usize::MAX)
+};
+
+Ok(ListPage::new(rows, total).with_full_total(full_total))
+```
+
+An unfiltered list already has the full count, so skip the extra query when
+`query.filters`, `query.date` and `query.search` are all empty. Modules that do
+not call `with_full_total` simply omit the summary. Because the summary lives in
+the search toolbar, it is only rendered when the module declares searchable
+columns.
+
 ## Date hierarchy
 
 A date hierarchy adds a calendar drill-down above the list:
@@ -382,7 +406,7 @@ The list template renders:
 - sortable column headers with `aria-sort` and a direction indicator when sorting is enabled;
 - a single-select filter sidebar with All / Yes / No radios and dynamic dropdowns when filters are declared;
 - a date hierarchy above the list when configured;
-- a search box when search columns are declared;
+- a search box with a filtered-result summary when search columns are declared;
 - previous/next links and a bounded set of page numbers with ellipses;
 - translations through the admin catalog.
 
@@ -405,7 +429,8 @@ provide the labels:
 | `date-hierarchy` | Date hierarchy navigation label |
 | `all-dates` | Clear date selection |
 | `search` / `search-placeholder` | Search box |
-| `clear-search` | Clear search action |
+| `result-count` | Number of matching results |
+| `total-count` | Unfiltered total shown next to the result count |
 
 ## Migrating a module
 
