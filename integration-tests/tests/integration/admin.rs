@@ -246,6 +246,12 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     );
     assert!(body.contains("Hello"));
     assert!(body.contains("Logout"));
+    assert!(
+        body.contains("/static/auth/css/admin.min.css"),
+        "the admin index should load the admin stylesheet: {body}"
+    );
+    assert!(body.contains("class=\"admin-dashboard\""));
+    assert!(body.contains("Recent actions"));
 
     let resp = client
         .get(ctx.url(&ctx.settings.application.admin_url))
@@ -1825,4 +1831,328 @@ async fn test_admin_password_form_does_not_reflect_passwords(ctx: &mut TestConte
     let body = resp.text().await.unwrap();
     assert!(!body.contains("unique-secret-value"), "{body}");
     assert!(!body.contains("different-value"), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_recent_actions_and_object_history(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let new_url = format!("{}/group/new", ctx.settings.application.admin_url);
+    let token = get_authentication_token(&client, ctx, &new_url).await;
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("name", "History Group"),
+            ("authentication_token", token.as_str()),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM groups WHERE name = $1")
+        .bind("History Group")
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let group_url = format!("{}/group/{group_id}", ctx.settings.application.admin_url);
+
+    let body = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("Recent actions"), "{body}");
+    assert!(body.contains("My actions"), "{body}");
+    assert!(body.contains("History Group"), "{body}");
+    assert_eq!(body.matches(&format!("href=\"{group_url}\"")).count(), 1);
+
+    let history_url = format!("{group_url}/history");
+    let body = client
+        .get(ctx.url(&history_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        without_bidi_isolates(&body).contains("Change history: History Group"),
+        "{body}"
+    );
+    assert!(body.contains("Date/time"), "{body}");
+    assert!(body.contains("Added"), "{body}");
+    assert!(body.contains(&operator.username), "{body}");
+
+    let token = get_authentication_token(&client, ctx, &group_url).await;
+    let resp = client
+        .post(ctx.url(&group_url))
+        .form(&[
+            ("name", "History Group Renamed"),
+            ("authentication_token", token.as_str()),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let body = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("History Group Renamed"), "{body}");
+    assert_eq!(body.matches(&format!("href=\"{group_url}\"")).count(), 2);
+
+    let delete_url = format!("{group_url}/delete");
+    let confirmation = client
+        .get(ctx.url(&delete_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let token = authentication_token_from_body(&confirmation);
+    let resp = client
+        .post(ctx.url(&delete_url))
+        .form(&[("authentication_token", token.as_str())])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let rows: Vec<(i16, String)> = sqlx::query_as(
+        "SELECT action_flag, object_repr FROM admin_log
+         WHERE model_name = 'group' AND object_id = $1
+         ORDER BY action_time, id",
+    )
+    .bind(group_id.to_string())
+    .fetch_all(&ctx.db_pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        rows,
+        [
+            (1, "History Group".to_owned()),
+            (2, "History Group Renamed".to_owned()),
+            (3, "History Group Renamed".to_owned()),
+        ]
+    );
+
+    let body = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("History Group Renamed"), "{body}");
+    // The add and change entries stay linked; the delete entry is unlinked.
+    assert_eq!(body.matches(&format!("href=\"{group_url}\"")).count(), 2);
+    assert!(
+        !body.contains(&format!("href=\"{group_url}/delete\"")),
+        "{body}"
+    );
+
+    let resp = client.get(ctx.url(&history_url)).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+    let hebrew = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(hebrew.contains("פעולות אחרונות"), "{hebrew}");
+    assert!(hebrew.contains("הפעולות שלי"), "{hebrew}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_recent_actions_are_per_user(ctx: &mut TestContext) {
+    let first_client = get_client(true, Some(Policy::none()));
+    let first = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&first_client, ctx, &first).await;
+    assert!(resp.status().is_redirection());
+
+    let new_url = format!("{}/group/new", ctx.settings.application.admin_url);
+    let token = get_authentication_token(&first_client, ctx, &new_url).await;
+    let resp = first_client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("name", "First Operator Group"),
+            ("authentication_token", token.as_str()),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let second_client = get_client(true, Some(Policy::none()));
+    let second = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&second_client, ctx, &second).await;
+    assert!(resp.status().is_redirection());
+
+    let first_body = first_client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(first_body.contains("First Operator Group"), "{first_body}");
+
+    let second_body = second_client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        !second_body.contains("First Operator Group"),
+        "{second_body}"
+    );
+    assert!(second_body.contains("None available"), "{second_body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_history_access_follows_view_or_change_permission(ctx: &mut TestContext) {
+    let target = create_fake_user(ctx, false, false, None).await;
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO admin_log (user_id, model_name, object_id, object_repr, action_flag)
+         SELECT id, 'user', $1, $2, 2 FROM users WHERE username = $3",
+    )
+    .bind(target_id.to_string())
+    .bind(&target.username)
+    .bind(&target.username)
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+    let history_url = format!(
+        "{}/user/{target_id}/history",
+        ctx.settings.application.admin_url
+    );
+
+    let viewer_client = get_client(true, Some(Policy::none()));
+    let viewer = create_fake_user(ctx, true, false, Some(&[Permission::from("user_view")])).await;
+    let resp = get_login_response(&viewer_client, ctx, &viewer).await;
+    assert!(resp.status().is_redirection());
+    let resp = viewer_client
+        .get(ctx.url(&history_url))
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("Changed"), "{body}");
+    assert!(body.contains(&target.username), "{body}");
+
+    let editor_client = get_client(true, Some(Policy::none()));
+    let editor = create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let resp = get_login_response(&editor_client, ctx, &editor).await;
+    assert!(resp.status().is_redirection());
+    let resp = editor_client
+        .get(ctx.url(&history_url))
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+
+    let other_client = get_client(true, Some(Policy::none()));
+    let other = create_fake_user(ctx, true, false, Some(&[Permission::from("group_view")])).await;
+    let resp = get_login_response(&other_client, ctx, &other).await;
+    assert!(resp.status().is_redirection());
+    let resp = other_client
+        .get(ctx.url(&history_url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_history_survives_user_deletion(ctx: &mut TestContext) {
+    let actor = create_fake_user(ctx, false, true, None).await;
+    let target = create_fake_user(ctx, false, false, None).await;
+    let actor_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&actor.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO admin_log (user_id, model_name, object_id, object_repr, action_flag)
+         VALUES ($1, 'user', $2, $3, 2)",
+    )
+    .bind(actor_id)
+    .bind(target_id.to_string())
+    .bind(&target.username)
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(actor_id)
+        .execute(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let (user_id, object_repr): (Option<uuid::Uuid>, String) = sqlx::query_as(
+        "SELECT user_id, object_repr FROM admin_log
+         WHERE model_name = 'user' AND object_id = $1",
+    )
+    .bind(target_id.to_string())
+    .fetch_one(&ctx.db_pool)
+    .await
+    .unwrap();
+    assert!(user_id.is_none(), "history should survive user deletion");
+    assert_eq!(object_repr, target.username);
+
+    let client = get_client(true, Some(Policy::none()));
+    let viewer = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &viewer).await;
+    assert!(resp.status().is_redirection());
+    let history_url = format!(
+        "{}/user/{target_id}/history",
+        ctx.settings.application.admin_url
+    );
+    let body = client
+        .get(ctx.url(&history_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("Unknown user"), "{body}");
+    assert!(body.contains("Changed"), "{body}");
 }

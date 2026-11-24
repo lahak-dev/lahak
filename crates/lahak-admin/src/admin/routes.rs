@@ -11,14 +11,18 @@ use tower_sessions::Session;
 use url::form_urlencoded;
 
 use crate::admin::errors::AdminError;
+use crate::admin::history::{
+    build_history_pagination, encode_path_segment, format_action_time, AdminAction, AdminHistory,
+    AdminLogEntry, NewAdminLogEntry, HISTORY_PAGE_SIZE, RECENT_ACTION_LIMIT,
+};
 use crate::admin::list::{
     list_page_url, AdminListConfig, AdminListFilterKind, DateSelection, FilterLabel,
     FilterOptionView, FilterView, ListFilterValue, ListOrder, ListParams, ListView, ListViewInput,
 };
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
-    AdminDeleteConfirmationTemplate, AdminFormSection, AdminIndexTemplate, AdminModelFormTemplate,
-    AdminModelIndexTemplate,
+    AdminDeleteConfirmationTemplate, AdminFormSection, AdminHistoryEntryView, AdminHistoryTemplate,
+    AdminIndexTemplate, AdminModelFormTemplate, AdminModelIndexTemplate, RecentActionView,
 };
 use lahak_core::admin::{
     audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminAuthorizer,
@@ -31,17 +35,22 @@ use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
 
-use super::extractors::{AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminListAccess};
+use super::extractors::{
+    AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminHistoryAccess, AdminListAccess,
+};
 
 pub async fn admin_index(
     State(state): State<AppState>,
     meta: TemplateMeta,
+    actor: AdminActor,
     Extension(modules): Extension<Arc<Vec<&'static AdminMeta>>>,
     Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     request: Request,
 ) -> Response {
     let (mut parts, _) = request.into_parts();
     let mut grouped_admins: HashMap<&str, Vec<&'static AdminMeta>> = HashMap::new();
+    let mut authorized_modules: HashMap<&str, &'static AdminMeta> = HashMap::new();
     for admin_meta in modules.iter().copied() {
         if authorizer
             .is_allowed(
@@ -56,14 +65,66 @@ pub async fn admin_index(
                 .entry(admin_meta.group_title)
                 .or_default()
                 .push(admin_meta);
+            authorized_modules.insert(admin_meta.model_name, admin_meta);
         }
     }
+
+    let history_enabled = history.is_some();
+    let recent_actions = match (actor.user_id, history) {
+        (Some(user_id), Some(Extension(history))) => history
+            .recent_for_user(&state, user_id, RECENT_ACTION_LIMIT)
+            .await
+            .map(|entries| build_recent_actions(&state, &meta, &authorized_modules, entries))
+            .unwrap_or_else(|error| {
+                tracing::error!(error = %error, "failed to load recent admin actions");
+                Vec::new()
+            }),
+        _ => Vec::new(),
+    };
+
     AdminIndexTemplate {
         meta,
         grouped_admins,
+        recent_actions,
+        history_enabled,
         admin_url: state.settings.application.admin_url,
     }
     .into_response()
+}
+
+fn build_recent_actions(
+    state: &AppState,
+    meta: &TemplateMeta,
+    modules: &HashMap<&str, &'static AdminMeta>,
+    entries: Vec<AdminLogEntry>,
+) -> Vec<RecentActionView> {
+    let admin_url = state.settings.application.admin_url.trim_end_matches('/');
+    entries
+        .into_iter()
+        .filter_map(|entry| {
+            let admin_meta = modules.get(entry.model_name.as_str())?;
+            let url = if entry.action.is_deletion() {
+                None
+            } else {
+                entry.object_id.as_deref().map(|object_id| {
+                    format!(
+                        "{admin_url}/{}/{}",
+                        admin_meta.model_name,
+                        encode_path_segment(object_id)
+                    )
+                })
+            };
+            Some(RecentActionView {
+                object_repr: entry.object_repr,
+                model_label: meta.fluent(admin_meta.verbose_name),
+                url,
+                is_addition: entry.action.is_addition(),
+                is_change: entry.action.is_change(),
+                is_deletion: entry.action.is_deletion(),
+                action_label: meta.fluent(entry.action.message_id()),
+            })
+        })
+        .collect()
 }
 
 pub async fn admin_list<M: AdminCrudModule>(
@@ -139,6 +200,109 @@ pub async fn admin_list<M: AdminCrudModule>(
         breadcrumbs,
         can_add,
         list,
+    }
+    .into_response()
+}
+
+fn history_page(raw_query: Option<&str>) -> usize {
+    raw_query
+        .and_then(|raw| {
+            form_urlencoded::parse(raw.as_bytes())
+                .find_map(|(key, value)| (key == "page").then_some(value))
+        })
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn admin_item_history<M: AdminCrudModule>(
+    _access: AdminHistoryAccess<M>,
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    actor: AdminActor,
+    Path(item_id): Path<String>,
+    RawQuery(raw_query): RawQuery,
+    OriginalUri(original_uri): OriginalUri,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
+) -> Response {
+    let Some(Extension(history)) = history else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+
+    if let Err(error) = M::authorize_view(&state, actor, &item_id).await {
+        audit_admin_denied(
+            "admin.history_view",
+            M::META.model_name,
+            Some(&item_id),
+            actor,
+        );
+        return error.into_response();
+    }
+
+    let object_repr = match M::get_delete_item(&state, &item_id).await {
+        Ok(repr) => repr,
+        Err(error) => return error.into_response(),
+    };
+    let page = history_page(raw_query.as_deref());
+    let page = match history
+        .object_history(
+            &state,
+            M::META.model_name,
+            &item_id,
+            page,
+            HISTORY_PAGE_SIZE,
+        )
+        .await
+    {
+        Ok(page) => page,
+        Err(error) => {
+            tracing::error!(error = %error, "failed to load admin history");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+
+    let pagination = build_history_pagination(
+        &meta,
+        original_uri.path(),
+        page.total,
+        page.page,
+        page.per_page,
+    );
+    let entries = page
+        .entries
+        .into_iter()
+        .map(|entry| AdminHistoryEntryView {
+            action_time: format_action_time(entry.action_time),
+            username: entry
+                .username
+                .unwrap_or_else(|| meta.fluent("unknown-user")),
+            action_label: meta.fluent(entry.action.message_id()),
+        })
+        .collect();
+    let admin_url = state.settings.application.admin_url;
+    let item_url = format!(
+        "{admin_url}/{}/{}",
+        M::META.model_name,
+        encode_path_segment(&item_id)
+    );
+    let breadcrumbs = vec![
+        (admin_url.clone(), meta.fluent("admin")),
+        (
+            format!("{admin_url}/{}/", M::META.model_name),
+            meta.fluent(M::META.verbose_name_plural),
+        ),
+        (item_url, object_repr.clone()),
+        (original_uri.path().to_owned(), meta.fluent("history")),
+    ];
+
+    let title = meta.fluent_with_args("history-for", i18n_args!("item" => object_repr.clone()));
+    AdminHistoryTemplate {
+        meta,
+        breadcrumbs,
+        title,
+        entries,
+        pagination,
     }
     .into_response()
 }
@@ -349,6 +513,7 @@ pub async fn admin_item_new<M: AdminCrudModule>(
         false,
         token.authenticity_token().unwrap(),
         next,
+        None,
     );
     (token, template).into_response()
 }
@@ -363,6 +528,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
     RawQuery(raw_query): RawQuery,
     token: CsrfToken,
     Extension(authorizer): Extension<Arc<dyn AdminAuthorizer>>,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     request: Request,
 ) -> Response {
     if let Err(error) = M::authorize_edit(&state, actor, &item_id).await {
@@ -385,6 +551,14 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
                 AdminPermission::Delete,
             )
             .await;
+    let history_url = history.map(|_| {
+        format!(
+            "{}/{}/{}/history",
+            state.settings.application.admin_url,
+            M::META.model_name,
+            encode_path_segment(&item_id)
+        )
+    });
     let template = render_form::<M, M::EditForm>(
         &state,
         meta,
@@ -394,6 +568,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
         can_delete,
         token.authenticity_token().unwrap(),
         next,
+        history_url,
     );
     (token, template).into_response()
 }
@@ -464,6 +639,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     can_delete: bool,
     authentication_token: String,
     next: Option<String>,
+    history_url: Option<String>,
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
@@ -506,6 +682,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         can_delete,
         authentication_token,
         next_query,
+        history_url,
     }
 }
 
@@ -567,6 +744,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     is_edit: bool,
     mut form: F,
     next: Option<&str>,
+    history: Option<Arc<dyn AdminHistory>>,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     let action = if is_edit {
@@ -590,6 +768,18 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
 
     if !form.is_valid() {
         let authentication_token = form.authentication_token().to_owned();
+        let history_url = if is_edit && history.is_some() {
+            item_id.map(|id| {
+                format!(
+                    "{}/{}/{}/history",
+                    state.settings.application.admin_url,
+                    M::META.model_name,
+                    encode_path_segment(id)
+                )
+            })
+        } else {
+            None
+        };
         return render_form::<M, F>(
             state,
             meta,
@@ -599,13 +789,31 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             false,
             authentication_token,
             next.map(str::to_owned),
+            history_url,
         )
         .into_response();
     }
     match form.submit(state, item_id).await {
-        Ok(desc) => {
-            audit_admin_success(action, M::META.model_name, item_id, actor);
-            let args = i18n_args!("model_name" => verbose_name, "item" => desc);
+        Ok(result) => {
+            let object_id = result.object_id.as_deref().or(item_id);
+            record_history(
+                state,
+                history.as_deref(),
+                NewAdminLogEntry {
+                    actor,
+                    model_name: M::META.model_name,
+                    object_id,
+                    object_repr: &result.object_repr,
+                    action: if is_edit {
+                        AdminAction::Change
+                    } else {
+                        AdminAction::Addition
+                    },
+                },
+            )
+            .await;
+            audit_admin_success(action, M::META.model_name, object_id, actor);
+            let args = i18n_args!("model_name" => verbose_name, "item" => result.object_repr);
             let message = if is_edit {
                 meta.fluent_with_args("model-updated", args)
             } else {
@@ -628,6 +836,21 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     }
 }
 
+/// Append an operation to the admin log without failing an already-successful
+/// mutation when the history store is unavailable.
+async fn record_history(
+    state: &AppState,
+    history: Option<&dyn AdminHistory>,
+    entry: NewAdminLogEntry<'_>,
+) {
+    let Some(history) = history else {
+        return;
+    };
+    if let Err(error) = history.record(state, entry).await {
+        tracing::error!(error = %error, "failed to record admin history");
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn admin_item_delete<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
@@ -637,6 +860,7 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
     actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
     if !M::supports_delete() {
@@ -650,6 +874,20 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
     let next = valid_next(&state, requested_next.as_deref());
     match M::delete(&state, &item_id).await {
         Ok(item) => {
+            record_history(
+                &state,
+                history
+                    .as_ref()
+                    .map(|Extension(history)| history.as_ref() as &dyn AdminHistory),
+                NewAdminLogEntry {
+                    actor,
+                    model_name: M::META.model_name,
+                    object_id: Some(&item_id),
+                    object_repr: &item,
+                    action: AdminAction::Deletion,
+                },
+            )
+            .await;
             audit_admin_success("admin.delete", M::META.model_name, Some(&item_id), actor);
             add_message(
                 &session,
@@ -676,6 +914,7 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn admin_item_add_post<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
@@ -683,6 +922,7 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
     session: Session,
     actor: AdminActor,
     RawQuery(raw_query): RawQuery,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
 ) -> Response {
     let requested_next = next_param(raw_query.as_deref());
@@ -696,6 +936,7 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
         false,
         form,
         next.as_deref(),
+        history.map(|Extension(history)| history),
     )
     .await
 }
@@ -709,6 +950,7 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
     actor: AdminActor,
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
 ) -> Response {
     let requested_next = next_param(raw_query.as_deref());
@@ -722,6 +964,7 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
         true,
         form,
         next.as_deref(),
+        history.map(|Extension(history)| history),
     )
     .await
 }

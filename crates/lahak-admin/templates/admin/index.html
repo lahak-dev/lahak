@@ -1,18 +1,45 @@
 {% extends "base.html" %}
 {% block title%}{{ "admin" | i18n::t}}{% endblock %}
 
+{% block styles %}
+  <link rel="stylesheet" href="/static/auth/css/admin.min.css">
+{% endblock %}
+
 {% block content %}
 <nav aria-label="Breadcrumb" class="breadcrumb">
   <ul>
     <li><a href="{{admin_url}}" aria-current="page">{{ "admin" | i18n::t }}</a></li>
   </ul>
 </nav>
-{% for (group_title, admin_models) in grouped_admins %}
-<details open>
-  <summary role="button">{{ group_title | i18n::t }}</summary>
-  {% for admin_model in admin_models %}
-  <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ admin_model.verbose_name_plural | i18n::t }}</a></p>
-  {% endfor %}
-</details>
-{% endfor %}
+<div class="admin-dashboard{% if !history_enabled %} admin-dashboard-single{% endif %}">
+  <div class="admin-dashboard-main">
+    {% for (group_title, admin_models) in grouped_admins %}
+    <details open>
+      <summary role="button">{{ group_title | i18n::t }}</summary>
+      {% for admin_model in admin_models %}
+      <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ admin_model.verbose_name_plural | i18n::t }}</a></p>
+      {% endfor %}
+    </details>
+    {% endfor %}
+  </div>
+  {% if history_enabled %}
+  <aside class="admin-recent-actions" aria-labelledby="admin-recent-actions-heading">
+    <h2 id="admin-recent-actions-heading">{{ "recent-actions" | i18n::t }}</h2>
+    <h3>{{ "my-actions" | i18n::t }}</h3>
+    {% if recent_actions.is_empty() %}
+    <p class="admin-recent-empty">{{ "none-available" | i18n::t }}</p>
+    {% else %}
+    <ul class="admin-actionlist">
+      {% for action in recent_actions %}
+      <li class="admin-action{% if action.is_addition %} admin-action-add{% endif %}{% if action.is_change %} admin-action-change{% endif %}{% if action.is_deletion %} admin-action-delete{% endif %}">
+        <span class="visually-hidden">{{ action.action_label }}:</span>
+        {% if let Some(url) = action.url %}<a href="{{ url }}">{{ action.object_repr }}</a>{% else %}{{ action.object_repr }}{% endif %}
+        <span class="admin-action-model">{{ action.model_label }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
 {% endblock %}

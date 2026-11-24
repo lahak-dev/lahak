@@ -2243,13 +2243,16 @@ dependencies = [
  "lahak-assets-build",
  "lahak-core",
  "lahak_derive",
+ "percent-encoding",
  "rust-embed",
  "serde",
  "serde_json",
  "thiserror",
+ "time",
  "tower-sessions",
  "tracing",
  "url",
+ "uuid",
  "validator",
 ]
 

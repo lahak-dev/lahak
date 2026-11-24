@@ -60,3 +60,20 @@ is-staff-help = מציין האם המשתמש יכול להתחבר לאתר ה
 is-superuser-help = מציין שלמשתמש זה יש את כל ההרשאות בלי להקצות אותן במפורש.
 groups-help = הקבוצות שמשתמש זה שייך אליהן. משתמש יקבל את כל ההרשאות שניתנו לכל אחת מהקבוצות שלו.
 user-permissions-help = הרשאות ספציפיות למשתמש זה.
+recent-actions = פעולות אחרונות
+my-actions = הפעולות שלי
+none-available = אין פעולות להצגה
+action-added = נוסף
+action-changed = שונה
+action-deleted = נמחק
+history = היסטוריה
+history-for = היסטוריית שינויים: {$item}
+no-history = לפריט זה אין היסטוריית שינויים. ייתכן שהוא לא נוסף דרך אתר הניהול.
+date-time = תאריך/שעה
+user = משתמש
+action = פעולה
+unknown-user = משתמש לא ידוע
+history-entry-count = { $count ->
+    [one] רשומה {$count}
+   *[other] {$count} רשומות
+}

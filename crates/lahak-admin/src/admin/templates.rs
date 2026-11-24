@@ -5,10 +5,22 @@ use askama::Template;
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
+use crate::admin::history::HistoryPaginationView;
 use crate::admin::list::ListView;
 use crate::admin::module::AdminFormAction;
 use lahak_core::i18n;
 use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
+
+/// One entry in the dashboard's recent-actions list.
+pub struct RecentActionView {
+    pub object_repr: String,
+    pub model_label: String,
+    pub url: Option<String>,
+    pub is_addition: bool,
+    pub is_change: bool,
+    pub is_deletion: bool,
+    pub action_label: String,
+}
 
 /// Template for the index page
 #[derive(Template, TemplateResponse)]
@@ -16,6 +28,8 @@ use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
 pub struct AdminIndexTemplate {
     pub meta: TemplateMeta,
     pub grouped_admins: HashMap<&'static str, Vec<&'static AdminMeta>>,
+    pub recent_actions: Vec<RecentActionView>,
+    pub history_enabled: bool,
     pub admin_url: String,
 }
 
@@ -57,6 +71,25 @@ pub struct AdminModelFormTemplate {
     pub can_delete: bool,
     pub authentication_token: String,
     pub next_query: String,
+    pub history_url: Option<String>,
+}
+
+/// One row in an object's history table.
+pub struct AdminHistoryEntryView {
+    pub action_time: String,
+    pub username: String,
+    pub action_label: String,
+}
+
+/// Per-object change history page.
+#[derive(Template, TemplateResponse)]
+#[template(path = "admin/object_history.html")]
+pub struct AdminHistoryTemplate {
+    pub meta: TemplateMeta,
+    pub breadcrumbs: Vec<(String, String)>,
+    pub title: String,
+    pub entries: Vec<AdminHistoryEntryView>,
+    pub pagination: HistoryPaginationView,
 }
 
 /// Confirmation page shown before an admin item is deleted.

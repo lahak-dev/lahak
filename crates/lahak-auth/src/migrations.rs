@@ -62,4 +62,11 @@ pub const AUTH_MIGRATIONS: &[AppMigration] = &[
         include_str!("../migrations/0006_drop_full_name.up.sql"),
         Some(include_str!("../migrations/0006_drop_full_name.down.sql")),
     ),
+    AppMigration::new(
+        "0007_create_admin_log",
+        "Create the admin operation log",
+        &[MigrationDependency::new("auth", "0006_drop_full_name")],
+        include_str!("../migrations/0007_create_admin_log.up.sql"),
+        Some(include_str!("../migrations/0007_create_admin_log.down.sql")),
+    ),
 ];

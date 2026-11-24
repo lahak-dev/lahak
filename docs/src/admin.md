@@ -50,7 +50,8 @@ returned router before building their trailing-slash middleware. `mount_admin`
 builds the `AdminSite`, applies `AuthAdminAuthorizer`, the admin catalog, and
 the `admin_guard` gate, and nests the result at
 `settings.application.admin_url`. Use `mount_admin_with` to keep the gate but
-resolve per-model permissions through a different authorizer.
+resolve per-model permissions through a different authorizer, or
+`mount_admin_with_history` to also supply a custom operation-history store.
 
 ## Access and permissions
 
@@ -113,6 +114,40 @@ tokens, and password hashes are never included. Enable them with a tracing
 filter such as `RUST_LOG=lahak::audit=info`. Audit records are written through
 the host's tracing subscriber; route them to the host's normal log or audit
 pipeline.
+
+## Operation history
+
+The built-in auth integration also stores successful admin operations in the
+`admin_log` table and renders them in the admin site:
+
+- The dashboard shows the current user's ten most recent actions under
+  “Recent actions” → “My actions”. Add and change entries link to the affected
+  object; delete entries are shown without a link.
+- Each edit page has a “History” link to `/{model_name}/{item_id}/history`,
+  which lists the object's operations with date/time, user, and action. The
+  page is paginated at 100 entries and requires view or change permission, plus
+  the module's object-level view check (`authorize_view`, which defaults to
+  `authorize_edit`).
+
+Only successful add, change, delete, and password-change operations are
+recorded. Denied and failed requests remain tracing audit events only. The log
+stores the model name, object ID, object display string, action kind, timestamp,
+and acting user; it does not store submitted field values or sensitive data.
+History survives user deletion, and such entries show “Unknown user”.
+
+The log is implemented through the storage-neutral `AdminHistory` trait in
+`lahak_admin::admin::history`. `lahak-auth` provides `DbAdminHistory` and mounts
+it automatically. Hosts that assemble `AdminSite` directly without that
+extension keep the CRUD flows but do not record or display history. Provide a
+custom implementation with `mount_admin_with_history`, or layer your own
+`Extension<Arc<dyn AdminHistory>>` when assembling the site yourself.
+
+History entries are capped to the admin site's registered models: if a model is
+removed or the current user loses access to it, its entries are hidden from the
+dashboard. The table has indexes for recent actions and per-object lookups.
+There is currently no automatic retention policy; prune old rows in the host's
+operational tooling if the log grows unbounded. Run the `migrate` command after
+upgrading so the `admin_log` table exists.
 
 ## Define a module
 
@@ -194,9 +229,13 @@ Implement these methods for the module's data source:
 - **`get_edit_form`**: Load an item and return its populated edit form, or
   `None` if unavailable.
 - **`AdminForm::submit`**: Insert when `id` is `None`; otherwise update the
-  item identified by `Some(id)`. Return a display name for the success message.
+  item identified by `Some(id)`. Return an `AdminSubmitResult` with the display
+  name used in the success message and the object ID used by history links.
+  `AdminSubmitResult::created`, `updated`, and `without_id` are convenience
+  constructors; `without_id` keeps custom modules working when they cannot
+  expose an identifier.
 - **`delete` / `get_delete_item`**: Delete an item and return its display name,
-  or load its name for the confirmation page.
+  or load its name for the confirmation and history pages.
 
 `AdminError` is backend-neutral: use `NotFound`, `BadRequest`, `Internal`, or
 `Message` and map your own storage or service errors to them. Lahak supplies the
@@ -233,9 +272,12 @@ impl lahak_admin::admin::module::AdminForm for PostForm {
         &self,
         state: &lahak::core::state::AppState,
         id: Option<&str>,
-    ) -> Result<String, lahak_admin::admin::errors::AdminError> {
+    ) -> Result<
+        lahak_admin::admin::module::AdminSubmitResult,
+        lahak_admin::admin::errors::AdminError,
+    > {
         // Insert when id is None; update the existing item otherwise.
-        // Return a display name for the success message.
+        // Return the object ID and display name for messages and history.
         todo!()
     }
 }

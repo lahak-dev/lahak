@@ -36,6 +36,9 @@
             {% for action in actions %}
             <a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a>
             {% endfor %}
+            {% if let Some(history_url) = history_url %}
+            <a role="button" class="secondary" href="{{ history_url }}">{{ "history" | i18n::t }}</a>
+            {% endif %}
             {% if can_delete %}
             <a role="button" class="admin-delete" href="{{ breadcrumbs[2].0 }}/delete{{ next_query }}">{{ "delete" | i18n::t }}</a>
             {% endif %}

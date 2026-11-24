@@ -8,6 +8,7 @@ use lahak_core::{
 pub mod adapter;
 pub mod errors;
 pub mod extractors;
+pub mod history;
 pub mod list;
 pub mod module;
 pub mod routes;

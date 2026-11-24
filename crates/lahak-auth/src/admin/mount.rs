@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::{middleware, Extension, Router};
 
+use lahak_admin::admin::history::AdminHistory;
 use lahak_admin::AdminSite;
 use lahak_core::{
     admin::AdminAuthorizer, app::AppRegistration, configuration::Settings,
@@ -11,6 +12,7 @@ use lahak_core::{
 };
 
 use super::access::{admin_guard, AuthAdminAuthorizer};
+use super::history::DbAdminHistory;
 
 /// Build the admin router, gated by the built-in auth integration and mounted
 /// at `settings.application.admin_url`.
@@ -34,12 +36,28 @@ pub fn mount_admin_with<A>(
 where
     A: AdminAuthorizer,
 {
+    mount_admin_with_history(settings, registrations, authorizer, DbAdminHistory)
+}
+
+/// Like [`mount_admin_with`], but with a caller-supplied history store.
+pub fn mount_admin_with_history<A, H>(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+    authorizer: A,
+    history: H,
+) -> Router<AppState>
+where
+    A: AdminAuthorizer,
+    H: AdminHistory,
+{
     let site = AdminSite::from_registrations(registrations);
     let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(authorizer);
+    let history: Arc<dyn AdminHistory> = Arc::new(history);
 
     let routes = site
         .routes()
         .layer(Extension(authorizer))
+        .layer(Extension(history))
         .layer(Extension(AppTranslationContext::new(
             "auth-admin".to_owned(),
             Some(&*lahak_admin::LOCALES),

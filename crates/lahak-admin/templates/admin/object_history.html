@@ -1,0 +1,62 @@
+{% extends "admin/admin_base.html" %}
+
+{% block content %}
+{{ super() }}
+<div class="admin-history">
+  <h1>{{ title }}</h1>
+  {% if entries.is_empty() %}
+  <p class="admin-history-empty">{{ "no-history" | i18n::t }}</p>
+  {% else %}
+  <div class="admin-results">
+    <table class="admin-listing admin-history-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ "date-time" | i18n::t }}</th>
+          <th scope="col">{{ "user" | i18n::t }}</th>
+          <th scope="col">{{ "action" | i18n::t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <th scope="row">{{ entry.action_time }}</th>
+          <td>{{ entry.username }}</td>
+          <td>{{ entry.action_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <footer class="admin-list-footer">
+    <p class="admin-list-count">{{ pagination.entry_count_text }}</p>
+    {% if pagination.total_pages > 1 %}
+    <nav class="admin-pagination" aria-label="{{ pagination.pagination_label }}">
+      <ul>
+        {% if pagination.has_previous %}
+        <li><a href="{{ pagination.previous_url }}" rel="prev">{{ pagination.previous_label }}</a></li>
+        {% else %}
+        <li><span aria-disabled="true">{{ pagination.previous_label }}</span></li>
+        {% endif %}
+        {% for link in pagination.page_links %}
+          {% if let Some(number) = link.number %}
+            {% if link.current %}
+            <li><span aria-current="page">{{ number }}</span></li>
+            {% else %}
+            <li><a href="{{ link.url }}">{{ number }}</a></li>
+            {% endif %}
+          {% else %}
+            <li><span aria-hidden="true">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+        <li><a href="{{ pagination.next_url }}" rel="next">{{ pagination.next_label }}</a></li>
+        {% else %}
+        <li><span aria-disabled="true">{{ pagination.next_label }}</span></li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  </footer>
+  {% endif %}
+</div>
+{% endblock %}

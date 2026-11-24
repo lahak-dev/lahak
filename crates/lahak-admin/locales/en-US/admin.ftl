@@ -60,3 +60,20 @@ is-staff-help = Designates whether the user can log into this admin site.
 is-superuser-help = Designates that this user has all permissions without explicitly assigning them.
 groups-help = The groups this user belongs to. A user will get all permissions granted to each of their groups.
 user-permissions-help = Specific permissions for this user.
+recent-actions = Recent actions
+my-actions = My actions
+none-available = None available
+action-added = Added
+action-changed = Changed
+action-deleted = Deleted
+history = History
+history-for = Change history: {$item}
+no-history = This object doesn't have a change history. It probably wasn't added via this admin site.
+date-time = Date/time
+user = User
+action = Action
+unknown-user = Unknown user
+history-entry-count = { $count ->
+    [one] {$count} entry
+   *[other] {$count} entries
+}

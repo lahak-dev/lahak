@@ -88,6 +88,44 @@ where
     }
 }
 
+/// Access to an object's history: view or change permission, matching Django.
+pub struct AdminHistoryAccess<M: AdminCrudModule>(PhantomData<M>);
+
+impl<S, M> FromRequestParts<S> for AdminHistoryAccess<M>
+where
+    AppState: FromRef<S>,
+    S: Send + Sync,
+    M: AdminCrudModule,
+{
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let app_state = AppState::from_ref(state);
+        let authorizer = parts
+            .extensions
+            .get::<Arc<dyn AdminAuthorizer>>()
+            .cloned()
+            .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+        if authorizer
+            .is_allowed(parts, &app_state, M::META.model_name, AdminPermission::View)
+            .await
+            || authorizer
+                .is_allowed(
+                    parts,
+                    &app_state,
+                    M::META.model_name,
+                    AdminPermission::Change,
+                )
+                .await
+        {
+            Ok(Self(PhantomData))
+        } else {
+            audit_denied::<M>(parts, AdminPermission::View);
+            Err(StatusCode::FORBIDDEN)
+        }
+    }
+}
+
 pub struct AdminAddAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminAddAccess<M>

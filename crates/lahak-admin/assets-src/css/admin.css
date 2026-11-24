@@ -735,3 +735,162 @@ html[dir="rtl"] .admin-form details.admin-fieldset:not([open]) > summary::after 
 .admin-form-actions .admin-delete:is(:hover, :active) {
     filter: brightness(0.88);
 }
+
+/* Admin dashboard: module navigation and recent actions. */
+.admin-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.admin-dashboard-main {
+    min-width: 0;
+}
+
+.admin-recent-actions {
+    border: var(--pico-border-width) solid var(--pico-muted-border-color);
+    border-radius: var(--pico-border-radius);
+    background: var(--pico-card-background-color);
+    padding: 0.85rem 1rem 1rem;
+}
+
+.admin-recent-actions h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+    line-height: 1.3;
+}
+
+.admin-recent-actions h3 {
+    margin: 0 0 0.75rem;
+    color: var(--pico-muted-color);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.admin-recent-empty {
+    margin: 0;
+    color: var(--pico-muted-color);
+    font-size: 0.85rem;
+}
+
+.admin-actionlist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-actionlist li {
+    position: relative;
+    padding-block: 0.4rem;
+    padding-inline-start: 1.35rem;
+    border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+    font-size: 0.875rem;
+    line-height: 1.35;
+}
+
+.admin-actionlist li:last-child {
+    border-bottom: 0;
+    padding-block-end: 0;
+}
+
+.admin-actionlist li::before {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0.4rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.admin-actionlist a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.admin-actionlist a:hover {
+    color: var(--pico-primary);
+    text-decoration: underline;
+}
+
+.admin-action-add::before {
+    content: "+";
+    color: var(--pico-color-green-550, #33790f);
+}
+
+.admin-action-change::before {
+    content: "\270E";
+    color: var(--pico-primary);
+}
+
+.admin-action-delete::before {
+    content: "\2212";
+    color: var(--pico-color-red-550, #c52f21);
+}
+
+.admin-action-model {
+    display: block;
+    color: var(--pico-muted-color);
+    font-size: 0.75rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.admin-history > h1 {
+    margin-block: 0 1rem;
+    font-size: 1.5rem;
+}
+
+.admin-history-table th[scope="row"] {
+    padding: 0.55rem 0.9rem;
+    border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+}
+
+.admin-history-table tbody tr:last-child th {
+    border-bottom: 0;
+}
+
+.admin-history-empty {
+    color: var(--pico-muted-color);
+}
+
+@media (max-width: 768px) {
+    .admin-dashboard {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media only screen and (prefers-color-scheme: dark) {
+    .admin-action-add::before {
+        color: #6fcf7f;
+    }
+
+    .admin-action-delete::before {
+        color: #ff8f87;
+    }
+}
+
+:root[data-theme="dark"] .admin-action-add::before {
+    color: #6fcf7f;
+}
+
+:root[data-theme="dark"] .admin-action-delete::before {
+    color: #ff8f87;
+}
+
+.admin-dashboard-single {
+    grid-template-columns: minmax(0, 1fr);
+}

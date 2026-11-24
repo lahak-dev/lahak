@@ -1,4 +1,5 @@
 use std::str::FromStr;
+use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::Request;
@@ -8,6 +9,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     routing::get,
+    Extension,
 };
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
@@ -18,11 +20,12 @@ use crate::admin::forms::{
 use crate::models::User;
 use lahak_admin::admin::errors::AdminError;
 use lahak_admin::admin::extractors::AdminChangeAccess;
+use lahak_admin::admin::history::{AdminAction, AdminHistory, NewAdminLogEntry};
 use lahak_admin::admin::list::{
     AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions, DateSelection,
     FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
-use lahak_admin::admin::module::{AdminCrudModule, AdminFieldset, AdminForm};
+use lahak_admin::admin::module::{AdminCrudModule, AdminFieldset, AdminForm, AdminSubmitResult};
 use lahak_core::admin::{
     audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminMeta,
 };
@@ -641,6 +644,7 @@ async fn change_password(
     (token, template).into_response()
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn do_change_password(
     _access: AdminChangeAccess<UserAdmin>,
     State(state): State<AppState>,
@@ -648,6 +652,7 @@ async fn do_change_password(
     session: Session,
     actor: AdminActor,
     Path(item_id): Path<String>,
+    history: Option<Extension<Arc<dyn AdminHistory>>>,
     CsrfProtectedForm(mut form): CsrfProtectedForm<AdminUserPasswordForm>,
 ) -> Response {
     let user = match get_user_for_password(&state, &item_id).await {
@@ -680,6 +685,23 @@ async fn do_change_password(
     {
         audit_admin_failure("admin.password_change", "user", Some(&item_id), actor);
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    if let Some(Extension(history)) = history {
+        if let Err(error) = history
+            .record(
+                &state,
+                NewAdminLogEntry {
+                    actor,
+                    model_name: "user",
+                    object_id: Some(&item_id),
+                    object_repr: &user.username,
+                    action: AdminAction::Change,
+                },
+            )
+            .await
+        {
+            tracing::error!(error = %error, "failed to record admin history");
+        }
     }
     audit_admin_success("admin.password_change", "user", Some(&item_id), actor);
     add_message(
@@ -899,7 +921,11 @@ impl AdminForm for AdminUserFormNew {
         Ok(())
     }
 
-    async fn submit(&self, state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
+    async fn submit(
+        &self,
+        state: &AppState,
+        _id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError> {
         let user = User::create(
             &state.db_pool,
             &self.username,
@@ -911,7 +937,10 @@ impl AdminForm for AdminUserFormNew {
         )
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
-        Ok(user.username)
+        Ok(AdminSubmitResult::created(
+            user.id.to_string(),
+            user.username,
+        ))
     }
 }
 
@@ -1003,7 +1032,11 @@ impl AdminForm for AdminUserFormEdit {
         Ok(())
     }
 
-    async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
+    async fn submit(
+        &self,
+        state: &AppState,
+        id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError> {
         let id = id.ok_or_else(|| AdminError::FormError("Missing id for edit".into()))?;
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let user = User::update(
@@ -1021,7 +1054,10 @@ impl AdminForm for AdminUserFormEdit {
         .map_err(|e| AdminError::Message(e.to_string()))?;
         set_user_groups(state, user.id, &self.groups).await?;
         set_user_permissions(state, user.id, &self.user_permissions).await?;
-        Ok(user.username)
+        Ok(AdminSubmitResult::updated(
+            user.id.to_string(),
+            user.username,
+        ))
     }
 
     async fn prepare(&mut self, state: &AppState, id: Option<&str>) -> Result<(), AdminError> {
@@ -1230,7 +1266,11 @@ impl AdminForm for AdminGroupForm {
         Ok(())
     }
 
-    async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError> {
+    async fn submit(
+        &self,
+        state: &AppState,
+        id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError> {
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let (group_id, name): (uuid::Uuid, String) = if let Some(id) = id {
             sqlx::query_as("UPDATE groups SET name = $1 WHERE id = $2 RETURNING id, name")
@@ -1248,7 +1288,10 @@ impl AdminForm for AdminGroupForm {
         };
         replace_group_permissions(&mut tx, group_id, &self.permissions).await?;
         tx.commit().await.map_err(database_error)?;
-        Ok(name)
+        Ok(AdminSubmitResult {
+            object_id: Some(group_id.to_string()),
+            object_repr: name,
+        })
     }
 
     async fn prepare(&mut self, state: &AppState, _id: Option<&str>) -> Result<(), AdminError> {

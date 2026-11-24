@@ -18,7 +18,7 @@ use super::list::{
 };
 use super::routes::{
     admin_item_add_post, admin_item_delete, admin_item_delete_confirm, admin_item_edit,
-    admin_item_edit_post, admin_item_new, admin_list,
+    admin_item_edit_post, admin_item_history, admin_item_new, admin_list,
 };
 
 /// Data passed to form template methods for rendering add/edit pages.
@@ -86,10 +86,49 @@ impl AdminFormAction {
     }
 }
 
+/// Result of persisting an admin form.
+///
+/// `object_id` is used to link history entries back to the affected object. It
+/// is optional so custom modules that do not expose an identifier still work;
+/// built-in forms return the created or updated ID.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdminSubmitResult {
+    pub object_id: Option<String>,
+    pub object_repr: String,
+}
+
+impl AdminSubmitResult {
+    pub fn created(id: impl Into<String>, repr: impl Into<String>) -> Self {
+        Self {
+            object_id: Some(id.into()),
+            object_repr: repr.into(),
+        }
+    }
+
+    pub fn updated(id: impl Into<String>, repr: impl Into<String>) -> Self {
+        Self {
+            object_id: Some(id.into()),
+            object_repr: repr.into(),
+        }
+    }
+
+    /// A result for modules that cannot provide an object identifier.
+    pub fn without_id(repr: impl Into<String>) -> Self {
+        Self {
+            object_id: None,
+            object_repr: repr.into(),
+        }
+    }
+}
+
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
 pub trait AdminForm: LahakForm + CsrfProtected + Sync {
-    async fn submit(&self, state: &AppState, id: Option<&str>) -> Result<String, AdminError>;
+    async fn submit(
+        &self,
+        state: &AppState,
+        id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError>;
 
     /// Authorize the submitted form for the current actor.
     ///
@@ -147,7 +186,11 @@ impl CsrfProtected for NoAdminForm {
 
 #[async_trait::async_trait]
 impl AdminForm for NoAdminForm {
-    async fn submit(&self, _state: &AppState, _id: Option<&str>) -> Result<String, AdminError> {
+    async fn submit(
+        &self,
+        _state: &AppState,
+        _id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError> {
         Err(AdminError::Message(
             "No form handler for this module".into(),
         ))
@@ -188,6 +231,18 @@ pub trait AdminCrudModule: Send + Sync + 'static {
         Ok(())
     }
 
+    /// Authorize viewing an item and its history.
+    ///
+    /// The default delegates to [`Self::authorize_edit`] so object-level
+    /// restrictions also protect read-only history pages.
+    async fn authorize_view(
+        state: &AppState,
+        actor: AdminActor,
+        id: &str,
+    ) -> Result<(), AdminError> {
+        Self::authorize_edit(state, actor, id).await
+    }
+
     /// Authorize deleting an item for the current actor.
     ///
     /// Modules that must protect privileged objects override this hook. It is
@@ -219,6 +274,7 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     {
         Router::new()
             .route("/", get(admin_list::<Self>))
+            .route("/{item_id}/history", get(admin_item_history::<Self>))
             .route(
                 "/{item_id}",
                 get(admin_item_edit::<Self>).post(admin_item_edit_post::<Self>),
