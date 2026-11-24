@@ -62,8 +62,10 @@ pub struct AdminUserFormEdit {
     #[widget(label = "email-address")]
     #[validate(email)]
     pub email: String,
+    #[widget(required = false)]
     #[validate(length(max = 150))]
     pub first_name: String,
+    #[widget(required = false)]
     #[validate(length(max = 150))]
     pub last_name: String,
     #[widget(label = "active", help_text = "is-active-help")]

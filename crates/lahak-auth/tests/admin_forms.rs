@@ -145,6 +145,21 @@ fn admin_user_form_renders_group_choices() {
 }
 
 #[test]
+fn admin_edit_form_names_are_optional() {
+    let form = AdminUserFormEdit::default();
+    let fields = form.fields();
+
+    for name in ["first_name", "last_name"] {
+        let field = fields
+            .iter()
+            .find(|field| field.name == name)
+            .expect("name field should be rendered");
+
+        assert!(!field.required, "{name} should not be required");
+    }
+}
+
+#[test]
 fn admin_edit_form_checkboxes_are_optional() {
     let form = AdminUserFormEdit::default();
     let fields = form.fields();

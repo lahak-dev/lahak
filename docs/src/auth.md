@@ -14,7 +14,7 @@ mirror Django's `AbstractUser` closely:
 | --- | --- |
 | `id` | UUID primary key |
 | `username` | Unique, at most 150 characters; letters, digits and `@/./+/-/_` |
-| `first_name`, `last_name` | At most 150 characters each |
+| `first_name`, `last_name` | Optional, at most 150 characters each |
 | `email` | Required and unique (Lahak-specific; Django's email is optional) |
 | `password_hash` | Django-compatible encoded hash |
 | `is_active` | Whether the account can log in |
