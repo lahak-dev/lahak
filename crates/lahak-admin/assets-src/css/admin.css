@@ -634,7 +634,9 @@ html[dir="rtl"] .admin-form details.admin-fieldset:not([open]) > summary::after 
     margin: 0;
 }
 
-/* Read-only values, such as password summaries and timestamps. */
+/* Read-only values, such as password summaries and timestamps. Keep them the
+   same size as form controls instead of inheriting Pico's responsive root
+   font size. */
 .readonly {
     margin: 0;
     padding: 0.4rem 0;
@@ -642,6 +644,7 @@ html[dir="rtl"] .admin-form details.admin-fieldset:not([open]) > summary::after 
     border-radius: 0;
     background: none;
     font-family: inherit;
+    font-size: 0.9rem;
     overflow-wrap: anywhere;
 }
 
