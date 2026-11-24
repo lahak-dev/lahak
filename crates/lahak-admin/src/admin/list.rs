@@ -708,11 +708,15 @@ impl ListView {
                 .saturating_add(1)
         };
         let last = page.saturating_mul(per_page).min(total);
+        // Build the range as one bidi-isolated string. Fluent isolates each
+        // interpolation separately, so passing the two numbers as separate
+        // arguments would let an en dash reorder in RTL ("2–1"). A single
+        // left-to-right isolate keeps "1–2" together.
+        let range = format!("\u{2066}{first}\u{2013}{last}\u{2069}");
         let showing_text = meta.fluent_with_args(
             "showing-items",
             i18n_args!(
-                "first" => first as i64,
-                "last" => last as i64,
+                "range" => range,
                 "total" => total as i64
             ),
         );

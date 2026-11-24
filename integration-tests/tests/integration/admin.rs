@@ -24,7 +24,7 @@ fn listing_row_count(body: &str) -> usize {
 }
 
 fn without_bidi_isolates(body: &str) -> String {
-    body.replace(['\u{2068}', '\u{2069}'], "")
+    body.replace(['\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'], "")
 }
 
 fn listing_usernames(body: &str) -> Vec<String> {
@@ -315,6 +315,18 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
     assert!(text.contains("Showing 1–100 of 101"), "{body}");
     assert!(body.contains("?page=2"), "{body}");
     assert!(!body.to_lowercase().contains("show all"), "{body}");
+
+    // The range is bidi-isolated so RTL locales keep "1–100" in order.
+    let hebrew = client
+        .get(ctx.url(&user_list_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(hebrew.contains("\u{2066}1–100\u{2069}"), "{hebrew}");
 
     let body = client
         .get(ctx.url(&format!("{user_list_url}?page=2")))

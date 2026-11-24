@@ -1,22 +1,22 @@
 {% extends "admin/admin_base.html" %}
 
-{% block toolbox %}
-    {% if can_add %}
-    {% let verbos_name -%}
-    {{- admin_meta.verbose_name | i18n::t -}}
-    {%- endlet %}
-    <ul>
-        <li><a href="new{{ list.next_query }}" role="button">{{ "add-model" | i18n::t(i18n_args!("model_name" => verbos_name)) }}</a></li>
-    </ul>
-    {% endif %}
-{% endblock %}
-
 {% block content %}
     {{ super() }}
+    <div class="admin-page-heading">
+      <h1>{{ admin_meta.verbose_name_plural | i18n::t }}</h1>
+      {% if can_add %}
+      {% let model_name -%}
+      {{- admin_meta.verbose_name | i18n::t -}}
+      {%- endlet %}
+      <a href="new{{ list.next_query }}" role="button" class="admin-add">{{ "add-model" | i18n::t(i18n_args!("model_name" => model_name)) }}</a>
+      {% endif %}
+    </div>
     <div class="admin-list-layout{% if !list.filters.is_empty() %} with-filters{% endif %}">
       {% if !list.filters.is_empty() %}
-      <aside class="admin-filters">
-        <h2>{{ "filters" | i18n::t }}</h2>
+      <aside class="admin-filters" aria-label="{{ "filters" | i18n::t }}">
+        <header class="admin-filters-header">
+          <h2>{{ "filters" | i18n::t }}</h2>
+        </header>
         <form method="get" class="admin-filter-form">
           {% for (name, value) in list.filter_hidden_inputs %}
           <input type="hidden" name="{{ name }}" value="{{ value }}">
@@ -32,9 +32,9 @@
             </select>
             {% else %}
             {% for option in filter.options %}
-            <label>
+            <label class="admin-filter-option{% if option.selected %} is-selected{% endif %}">
               <input type="radio" name="filter.{{ filter.key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
-              {{ option.label }}
+              <span>{{ option.label }}</span>
             </label>
             {% endfor %}
             {% endif %}
@@ -84,51 +84,57 @@
           {% endfor %}
         </nav>
         {% endif %}
-        <table class="admin-listing">
-          <thead>
-            <tr>
-            {% for column in list.columns -%}
-              <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
-              {%- if let Some(sort_url) = column.sort_url -%}
-              <a href="{{ sort_url }}">{{ column.title }}</a>
-              {%- else -%}
-              {{ column.title }}
-              {%- endif -%}
-              </th>
-            {% endfor -%}
-            </tr>
-          </thead>
-          <tbody>
-        {% if rows.is_empty() %}
-            <tr>
-              <td class="admin-empty" colspan="{{ admin_meta.list_columns.len() }}">{{ "no-items" | i18n::t }}</td>
-            </tr>
-        {% endif %}
-        {% for row in rows %}
-            <tr>
-            {%- for col in admin_meta.list_columns %}
-              <td>
-              {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
-              {%- let link = admin_meta.link_value(row) -%}
-              {%- let has_link = is_link_col && link.is_some() -%}
-              {%- if has_link %}<a href="{{ link.unwrap_or("") }}{{ list.next_query }}">{% endif -%}
-              {%- if let Some(json_value) = row.get(col) -%}
-                {%- match json_value -%}
-                  {%- when serde_json::Value::String with (value) -%}
-                    {{- value -}}
-                  {%- when serde_json::Value::Bool with (value) -%}
-                  <div style="text-align:center">{% if value %}&check;{% else %}&cross;{% endif %}</div>
-                  {%- when _ -%}
-                    {{- json_value -}}
-                {%~ endmatch %}
-              {%- endif -%}
-              {%- if has_link %}</a>{% endif -%}
-              </td>
-            {%- endfor %}
-            </tr>
-        {% endfor %}
-          </tbody>
-        </table>
+        <div class="admin-results">
+          <table class="admin-listing">
+            <thead>
+              <tr>
+              {% for column in list.columns -%}
+                <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
+                {%- if let Some(sort_url) = column.sort_url -%}
+                <a href="{{ sort_url }}">{{ column.title }}</a>
+                {%- else -%}
+                {{ column.title }}
+                {%- endif -%}
+                </th>
+              {% endfor -%}
+              </tr>
+            </thead>
+            <tbody>
+          {% if rows.is_empty() %}
+              <tr>
+                <td class="admin-empty" colspan="{{ admin_meta.list_columns.len() }}">{{ "no-items" | i18n::t }}</td>
+              </tr>
+          {% endif %}
+          {% for row in rows %}
+              <tr>
+              {%- for col in admin_meta.list_columns %}
+                <td>
+                {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
+                {%- let link = admin_meta.link_value(row) -%}
+                {%- let has_link = is_link_col && link.is_some() -%}
+                {%- if has_link %}<a href="{{ link.unwrap_or("") }}{{ list.next_query }}">{% endif -%}
+                {%- if let Some(json_value) = row.get(col) -%}
+                  {%- match json_value -%}
+                    {%- when serde_json::Value::String with (value) -%}
+                      {{- value -}}
+                    {%- when serde_json::Value::Bool with (value) -%}
+                    {%- if value -%}
+                    <span class="admin-bool admin-bool-yes" role="img" aria-label="{{ "yes" | i18n::t }}" title="{{ "yes" | i18n::t }}">&check;</span>
+                    {%- else -%}
+                    <span class="admin-bool admin-bool-no" role="img" aria-label="{{ "no" | i18n::t }}" title="{{ "no" | i18n::t }}">&cross;</span>
+                    {%- endif -%}
+                    {%- when _ -%}
+                      {{- json_value -}}
+                  {%~ endmatch %}
+                {%- endif -%}
+                {%- if has_link %}</a>{% endif -%}
+                </td>
+              {%- endfor %}
+              </tr>
+          {% endfor %}
+            </tbody>
+          </table>
+        </div>
         {% if list.total > 0 %}
         <footer class="admin-list-footer">
           <p class="admin-list-count">{{ list.showing_text }}</p>
