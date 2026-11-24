@@ -48,6 +48,72 @@ fn admin_edit_form_does_not_render_password_widgets() {
 }
 
 #[test]
+fn admin_edit_form_renders_a_read_only_password_display() {
+    let form = AdminUserFormEdit {
+        password_display: "********".to_owned(),
+        password_change_url: "/admin/user/1/change-password".to_owned(),
+        ..AdminUserFormEdit::default()
+    };
+    let fields = form.fields();
+    let password = fields
+        .iter()
+        .find(|field| field.name == "password_display")
+        .expect("password display should be rendered");
+
+    assert_eq!(password.widget.name(), "DisplayText");
+    assert_eq!(password.value, "********");
+    assert_eq!(password.label, "password");
+    assert_eq!(password.help_text.as_deref(), Some("password-help"));
+    assert!(fields
+        .iter()
+        .all(|field| field.name != "password_change_url"));
+}
+
+#[test]
+fn admin_edit_form_renders_django_fields() {
+    let form = AdminUserFormEdit::default();
+    let fields = form.fields();
+
+    for name in [
+        "first_name",
+        "last_name",
+        "user_permissions",
+        "last_login_display",
+        "date_joined_display",
+    ] {
+        assert!(
+            fields.iter().any(|field| field.name == name),
+            "{name} should be rendered"
+        );
+    }
+}
+
+#[test]
+fn admin_edit_form_exposes_django_help_texts() {
+    let form = AdminUserFormEdit::default();
+    let fields = form.fields();
+
+    for (name, help_text) in [
+        ("username", "username-help"),
+        ("is_active", "is-active-help"),
+        ("is_admin", "is-staff-help"),
+        ("is_superuser", "is-superuser-help"),
+        ("groups", "groups-help"),
+        ("user_permissions", "user-permissions-help"),
+    ] {
+        let field = fields
+            .iter()
+            .find(|field| field.name == name)
+            .expect("field should be rendered");
+        assert_eq!(
+            field.help_text.as_deref(),
+            Some(help_text),
+            "{name} help text"
+        );
+    }
+}
+
+#[test]
 fn admin_new_form_renders_password_widgets() {
     let form = AdminUserFormNew::default();
     let fields = form.fields();
@@ -79,19 +145,36 @@ fn admin_user_form_renders_group_choices() {
 }
 
 #[test]
-fn admin_user_form_checkboxes_are_optional() {
-    let new_form = AdminUserFormNew::default();
-    let edit_form = AdminUserFormEdit::default();
+fn admin_edit_form_checkboxes_are_optional() {
+    let form = AdminUserFormEdit::default();
+    let fields = form.fields();
 
-    for fields in [new_form.fields(), edit_form.fields()] {
-        for name in ["is_admin", "is_superuser", "is_active"] {
-            let field = fields
-                .iter()
-                .find(|field| field.name == name)
-                .expect("user flag should be rendered");
+    for name in ["is_admin", "is_superuser", "is_active"] {
+        let field = fields
+            .iter()
+            .find(|field| field.name == name)
+            .expect("user flag should be rendered");
 
-            assert!(!field.required, "{name} should not be required");
-        }
+        assert!(!field.required, "{name} should not be required");
+    }
+}
+
+#[test]
+fn admin_new_form_is_minimal_and_hides_privileged_flags() {
+    let form = AdminUserFormNew::default();
+    let fields = form.fields();
+
+    for name in ["is_admin", "is_superuser", "is_active", "groups"] {
+        assert!(
+            fields.iter().all(|field| field.name != name),
+            "{name} should not be rendered on the add page"
+        );
+    }
+    for name in ["username", "email", "password", "password_again"] {
+        assert!(
+            fields.iter().any(|field| field.name == name),
+            "{name} should be rendered on the add page"
+        );
     }
 }
 

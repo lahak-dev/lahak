@@ -25,6 +25,7 @@ belong to the form and are supplied to the widget at render time.
 | `HiddenInput` | hidden input with no wrapper |
 | `FileInput` | file input, marks the form as multipart |
 | `CheckboxInput` | single boolean checkbox |
+| `DisplayText` | read-only value, optionally with a link |
 | `Textarea` | `<textarea>` |
 | `Select` | single `<select>` |
 | `SelectMultiple` | `<select multiple>` |
@@ -59,6 +60,16 @@ The default wrapper renders a `<fieldset>`, a `<label for="id_...">`, the
 control, optional help text, and translated field errors. Checkbox and
 multiple-choice widgets use label/legend layouts appropriate to their controls.
 `HiddenInput` renders only the hidden input.
+
+`DisplayText` shows a value that cannot be edited, such as a timestamp or a
+redacted password. It renders no form control, is never required, and can add a
+link below the value:
+
+```rust,ignore
+#[serde(skip)]
+#[widget(DisplayText::new().link(self.change_url.clone(), "change-link"))]
+pub password_display: String,
+```
 
 ## Widget attributes
 

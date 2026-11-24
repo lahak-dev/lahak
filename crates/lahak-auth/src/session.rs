@@ -142,9 +142,11 @@ impl AuthSession {
     /// [`authenticate`](Self::authenticate), such as an OIDC callback that
     /// resolves an external identity to a local user.
     pub async fn login_with(&mut self, backend: &str, user: &User) -> Result<(), AuthError> {
-        if self.config.get(backend).is_none() {
-            return Err(AuthError::UnknownBackend(backend.to_owned()));
-        }
+        let backend_impl = self
+            .config
+            .get(backend)
+            .ok_or_else(|| AuthError::UnknownBackend(backend.to_owned()))?
+            .clone();
 
         // Cycle the session ID before storing the authenticated state to
         // mitigate session fixation.
@@ -158,6 +160,12 @@ impl AuthSession {
             auth_hash: user.session_auth_hash().to_vec(),
         };
         self.session.insert(AUTH_SESSION_KEY, data).await?;
+
+        // Recording the login is metadata only; a failure must not prevent an
+        // otherwise successful login.
+        if let Err(error) = backend_impl.record_login(user).await {
+            tracing::warn!(%error, "failed to record login");
+        }
 
         self.user = Some(user.clone());
         self.pending_backend = None;
@@ -363,13 +371,15 @@ mod tests {
             id: Uuid::new_v4(),
             email: "test@example.com".to_owned(),
             username: "test".to_owned(),
-            full_name: None,
+            first_name: "Test".to_owned(),
+            last_name: "User".to_owned(),
             password_hash: "password-hash".to_owned(),
             is_admin: false,
             is_superuser: false,
             is_active: true,
             is_email_confirmed: true,
             properties: serde_json::json!({}),
+            last_login: None,
             created_at: OffsetDateTime::now_utc(),
             updated_at: OffsetDateTime::now_utc(),
         }

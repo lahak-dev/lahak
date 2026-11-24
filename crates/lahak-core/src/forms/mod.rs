@@ -10,9 +10,9 @@ pub mod widgets;
 
 pub use widgets::{
     render_non_field_errors, Attrs, BoundField, CheckboxInput, CheckboxSelectMultiple, Choices,
-    ChoicesSource, ColorInput, DateInput, DateTimeInput, EmailInput, FileInput, HiddenInput, Media,
-    NumberInput, PasswordInput, RadioSelect, RangeInput, SearchInput, Select, SelectMultiple,
-    TelInput, TextInput, Textarea, TimeInput, URLInput, Widget,
+    ChoicesSource, ColorInput, DateInput, DateTimeInput, DisplayText, EmailInput, FileInput,
+    HiddenInput, Media, NumberInput, PasswordInput, RadioSelect, RangeInput, SearchInput, Select,
+    SelectMultiple, TelInput, TextInput, Textarea, TimeInput, URLInput, Widget,
 };
 
 // Type for the form errors

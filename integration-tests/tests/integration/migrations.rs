@@ -11,7 +11,7 @@ async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestCont
         .await
         .unwrap();
 
-    assert_eq!(migrations.len(), 4);
+    assert_eq!(migrations.len(), 6);
     assert!(migrations.iter().all(|migration| migration.applied));
     assert!(migrations
         .iter()

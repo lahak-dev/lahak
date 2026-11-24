@@ -31,12 +31,24 @@ pub struct AdminModelIndexTemplate {
     pub list: ListView,
 }
 
+/// One rendered section of an admin form.
+///
+/// Fields are pre-rendered to HTML because the template's form is stored as a
+/// boxed trait object; borrowing its bound fields into the template would make
+/// the template struct self-referential.
+pub struct AdminFormSection {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub fields: Vec<String>,
+}
+
 /// Template for admin item form (create/edit)
 #[derive(Template, TemplateResponse)]
 #[template(path = "admin/model_form.html")]
 pub struct AdminModelFormTemplate {
     pub meta: TemplateMeta,
     pub form: Option<Box<dyn lahak_core::forms::LahakForm>>,
+    pub sections: Vec<AdminFormSection>,
     pub is_edit: bool,
     pub item_id: Option<String>,
     pub action_desc: String,

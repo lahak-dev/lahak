@@ -1,9 +1,39 @@
-use lahak_auth::forms::LoginForm;
+use lahak_auth::forms::{LoginForm, NewUserForm};
 use lahak_core::forms::CsrfProtected;
 use lahak_core::forms::{
     CheckboxInput, CheckboxSelectMultiple, FormErrors, LahakForm, NumberInput, SelectMultiple,
     TextInput,
 };
+use validator::Validate;
+
+#[test]
+fn new_user_form_accepts_django_username_characters() {
+    let form = NewUserForm::new(
+        "alice+admin@example.com",
+        "alice@example.com",
+        "password1",
+        "password1",
+        false,
+        false,
+    );
+
+    assert!(form.validate().is_ok());
+}
+
+#[test]
+fn new_user_form_rejects_other_username_characters() {
+    let form = NewUserForm::new(
+        "alice admin",
+        "alice@example.com",
+        "password1",
+        "password1",
+        false,
+        false,
+    );
+
+    let errors = form.validate().unwrap_err();
+    assert!(errors.field_errors().contains_key("username"));
+}
 
 #[test]
 fn login_form_decodes_submitted_values() {

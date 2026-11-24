@@ -241,13 +241,7 @@ async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) 
         .unwrap();
     assert_eq!(
         listing_headers(&body),
-        [
-            "User name",
-            "Email",
-            "Can use admin",
-            "Super user with all permissions",
-            "Active",
-        ]
+        ["Username", "Email", "First name", "Last name", "Staff",]
     );
 
     let body = client
@@ -261,13 +255,7 @@ async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) 
         .unwrap();
     assert_eq!(
         listing_headers(&body),
-        [
-            "שם משתמש",
-            "דואר אלקטרוני",
-            "יכול להשתמש בממשק הניהול",
-            "משתמש על עם כל ההרשאות",
-            "פעיל",
-        ]
+        ["שם משתמש", "דואר אלקטרוני", "שם פרטי", "שם משפחה", "צוות",]
     );
 
     let group_list_url = format!("{}/group/", ctx.settings.application.admin_url);
@@ -384,7 +372,7 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         Some("?sort=username&dir=desc&filter.is_active=true&page=2")
     );
     assert_eq!(
-        listing_header_link(&body, "User name").as_deref(),
+        listing_header_link(&body, "Username").as_deref(),
         Some("?sort=username&filter.is_active=true")
     );
     assert_eq!(
@@ -447,22 +435,19 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     let names = listing_usernames(&body);
     assert!(position(&names, "aaa-sort") < position(&names, "zzz-sort"));
     assert_eq!(
-        listing_header_aria_sort(&body, "User name").as_deref(),
+        listing_header_aria_sort(&body, "Username").as_deref(),
         Some("ascending")
     );
     assert_eq!(
-        listing_header_link(&body, "User name").as_deref(),
+        listing_header_link(&body, "Username").as_deref(),
         Some("?sort=username&dir=desc")
     );
     assert_eq!(
         listing_header_link(&body, "Email").as_deref(),
         Some("?sort=email")
     );
-    assert_eq!(
-        listing_header_aria_sort(&body, "Can use admin").as_deref(),
-        None
-    );
-    assert_eq!(listing_header_link(&body, "Can use admin"), None);
+    assert_eq!(listing_header_aria_sort(&body, "Staff").as_deref(), None);
+    assert_eq!(listing_header_link(&body, "Staff"), None);
 
     // Clicking the active header toggles the direction.
     let body = client
@@ -476,11 +461,11 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     let names = listing_usernames(&body);
     assert!(position(&names, "zzz-sort") < position(&names, "aaa-sort"));
     assert_eq!(
-        listing_header_aria_sort(&body, "User name").as_deref(),
+        listing_header_aria_sort(&body, "Username").as_deref(),
         Some("descending")
     );
     assert_eq!(
-        listing_header_link(&body, "User name").as_deref(),
+        listing_header_link(&body, "Username").as_deref(),
         Some("?sort=username")
     );
 
@@ -496,7 +481,7 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     let names = listing_usernames(&body);
     assert!(position(&names, "aaa-sort") < position(&names, "zzz-sort"));
     assert_eq!(
-        listing_header_aria_sort(&body, "User name").as_deref(),
+        listing_header_aria_sort(&body, "Username").as_deref(),
         Some("ascending")
     );
 }
@@ -764,7 +749,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
         .text()
         .await
         .unwrap();
-    let header = listing_header_link(&body, "User name").unwrap();
+    let header = listing_header_link(&body, "Username").unwrap();
     assert!(header.contains("date=2024"), "{header}");
     assert!(header.contains("filter.is_active=true"), "{header}");
     assert_eq!(hidden_input_value(&body, "date").as_deref(), Some("2024"));
@@ -845,7 +830,7 @@ async fn test_admin_listing_search(ctx: &mut TestContext) {
         .text()
         .await
         .unwrap();
-    let header = listing_header_link(&body, "User name").unwrap();
+    let header = listing_header_link(&body, "Username").unwrap();
     assert!(header.contains("q=alice"), "{header}");
     assert!(header.contains("filter.is_active=true"), "{header}");
     assert_eq!(hidden_input_value(&body, "q").as_deref(), Some("alice"));
@@ -1023,6 +1008,13 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
         !edit_body.contains("name=\"password\""),
         "the edit form should not render password fields: {edit_body}"
     );
+    assert!(edit_body.contains("<details class=\"admin-fieldset\""));
+    assert!(edit_body.contains("<summary>Personal info</summary>"));
+    assert!(edit_body.contains("Personal info"));
+    assert!(edit_body.contains("Permissions"));
+    assert!(edit_body.contains("Important dates"));
+    assert!(edit_body.contains("********"));
+    assert!(edit_body.contains(&format!("href=\"{edit_url}/change-password\"")));
 
     let new_url = format!("{}/user/new", ctx.settings.application.admin_url);
     let resp = client.get(ctx.url(&new_url)).send().await.unwrap();
@@ -1030,12 +1022,17 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     let new_body = resp.text().await.unwrap();
     assert!(new_body.contains("name=\"password\""));
     assert!(new_body.contains("name=\"password_again\""));
+    assert!(!new_body.contains("name=\"is_superuser\""));
+    assert!(!new_body.contains("name=\"is_admin\""));
+    assert!(!new_body.contains("name=\"groups\""));
 
     let password_url = format!("{edit_url}/change-password");
     let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
     assert!(resp.status().is_success());
     let body = resp.text().await.unwrap();
     let authentication_token = authentication_token_from_body(&body);
+    assert!(body.contains("/static/auth/css/admin.min.css"));
+    assert!(body.contains("class=\"admin-fieldset\""));
     assert_eq!(
         body.matches("name=\"authentication_token\"").count(),
         1,
@@ -1148,6 +1145,73 @@ async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut
         &target.password,
         &password_hash
     ));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_user_edit_manages_direct_permissions(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let target = create_fake_user(ctx, false, false, None).await;
+    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!("{}/user/{target_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", target.username.as_str()),
+            ("email", target.email.as_str()),
+            ("is_active", "true"),
+            ("user_permissions", "user_view"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+
+    let granted: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+            SELECT 1
+            FROM user_permissions
+            JOIN permissions ON permissions.id = user_permissions.permission_id
+            WHERE user_permissions.user_id = $1 AND permissions.name = 'user_view'
+        )",
+    )
+    .bind(target_id)
+    .fetch_one(&ctx.db_pool)
+    .await
+    .unwrap();
+    assert!(granted, "the edit form should assign direct permissions");
+
+    // A non-superuser may not change the target's direct permissions.
+    let editor = create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let editor_client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&editor_client, ctx, &editor).await;
+    assert!(resp.status().is_redirection());
+    let authentication_token = get_authentication_token(&editor_client, ctx, &edit_url).await;
+    let resp = editor_client
+        .post(ctx.url(&edit_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", target.username.as_str()),
+            ("email", target.email.as_str()),
+            ("is_active", "true"),
+            ("user_permissions", "user_view"),
+            ("user_permissions", "user_delete"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 }
 
 #[test_context(TestContext)]

@@ -43,4 +43,23 @@ pub const AUTH_MIGRATIONS: &[AppMigration] = &[
             "../migrations/0004_cascade_group_relationships.down.sql"
         )),
     ),
+    AppMigration::new(
+        "0005_user_django_fields",
+        "Add first name, last name, and last login to users",
+        &[MigrationDependency::new(
+            "auth",
+            "0004_cascade_group_relationships",
+        )],
+        include_str!("../migrations/0005_user_django_fields.up.sql"),
+        Some(include_str!(
+            "../migrations/0005_user_django_fields.down.sql"
+        )),
+    ),
+    AppMigration::new(
+        "0006_drop_full_name",
+        "Drop the legacy full name column",
+        &[MigrationDependency::new("auth", "0005_user_django_fields")],
+        include_str!("../migrations/0006_drop_full_name.up.sql"),
+        Some(include_str!("../migrations/0006_drop_full_name.down.sql")),
+    ),
 ];

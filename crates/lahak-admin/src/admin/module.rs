@@ -32,6 +32,45 @@ pub struct AdminFormContext<F: LahakForm> {
     pub can_delete: bool,
 }
 
+/// A titled group of admin form fields, mirroring Django's `fieldsets`.
+///
+/// Titles and descriptions are Fluent message IDs. An empty slice returned from
+/// [`AdminCrudModule::fieldsets`] keeps the flat form layout.
+#[derive(Clone, Copy, Debug)]
+pub struct AdminFieldset {
+    pub title: Option<&'static str>,
+    pub description: Option<&'static str>,
+    pub classes: &'static [&'static str],
+    pub fields: &'static [&'static str],
+}
+
+impl AdminFieldset {
+    /// Create an untitled fieldset, or one titled by a Fluent message ID.
+    pub const fn new(title: Option<&'static str>) -> Self {
+        Self {
+            title,
+            description: None,
+            classes: &[],
+            fields: &[],
+        }
+    }
+
+    pub const fn description(mut self, description: &'static str) -> Self {
+        self.description = Some(description);
+        self
+    }
+
+    pub const fn classes(mut self, classes: &'static [&'static str]) -> Self {
+        self.classes = classes;
+        self
+    }
+
+    pub const fn fields(mut self, fields: &'static [&'static str]) -> Self {
+        self.fields = fields;
+        self
+    }
+}
+
 /// A link displayed alongside the standard admin form buttons.
 pub struct AdminFormAction {
     pub label: &'static str,
@@ -66,7 +105,12 @@ pub trait AdminForm: LahakForm + CsrfProtected + Sync {
         Ok(())
     }
 
-    async fn prepare(&mut self, _state: &AppState) -> Result<(), AdminError> {
+    /// Populate dynamic data before validation.
+    ///
+    /// `id` is the item being edited, or `None` on the add page. It lets forms
+    /// rebuild item-specific values such as read-only displays or links when a
+    /// submitted form is redisplayed with errors.
+    async fn prepare(&mut self, _state: &AppState, _id: Option<&str>) -> Result<(), AdminError> {
         Ok(())
     }
 }
@@ -199,6 +243,15 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     /// Return links to actions available on an edit form.
     fn get_form_actions(_item_id: Option<&str>) -> Vec<AdminFormAction> {
         vec![]
+    }
+
+    /// Return titled sections for the add or edit form.
+    ///
+    /// Field names refer to the rendered form fields, not database columns.
+    /// Fields omitted from every section are appended to an untitled section,
+    /// so a stale configuration cannot silently hide a field.
+    fn fieldsets(_is_add: bool) -> &'static [AdminFieldset] {
+        &[]
     }
 
     /// Return one page of rows and the total number of matching rows.

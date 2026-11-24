@@ -1,4 +1,4 @@
-<fieldset{% if field.has_errors() %} aria-invalid="true"{% endif %}>
+<fieldset class="form-row-checkbox"{% if field.has_errors() %} aria-invalid="true"{% endif %}>
     <label>
         {{ control | safe }}
         {{ field.label | i18n::t }}

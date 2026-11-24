@@ -156,6 +156,14 @@ pub trait AuthBackend: Send + Sync + 'static {
     /// Loads the user for an existing session.
     async fn get_user(&self, user_id: Uuid) -> Result<Option<User>, AuthError>;
 
+    /// Called after the user successfully logs in through this backend.
+    ///
+    /// The default does nothing. Backends that store login metadata, such as
+    /// the built-in database backend's `last_login`, override it.
+    async fn record_login(&self, _user: &User) -> Result<(), AuthError> {
+        Ok(())
+    }
+
     /// Returns all permissions this backend grants to the user.
     ///
     /// Backends that only authenticate can ignore this method; the default
@@ -260,6 +268,11 @@ impl AuthBackend for DatabaseBackend {
             .await?;
 
         Ok(user)
+    }
+
+    async fn record_login(&self, user: &User) -> Result<(), AuthError> {
+        User::record_login(&self.pool, user.id).await?;
+        Ok(())
     }
 
     async fn get_all_permissions(&self, user: &User) -> Result<HashSet<Permission>, AuthError> {

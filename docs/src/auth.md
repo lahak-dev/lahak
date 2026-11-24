@@ -5,6 +5,29 @@ an external authentication crate. The host chooses one or more authentication
 backends, and Lahak handles login, logout, session persistence, and permission
 checks.
 
+## User model
+
+The built-in database backend stores users in the `users` table. Its fields
+mirror Django's `AbstractUser` closely:
+
+| Field | Notes |
+| --- | --- |
+| `id` | UUID primary key |
+| `username` | Unique, at most 150 characters; letters, digits and `@/./+/-/_` |
+| `first_name`, `last_name` | At most 150 characters each |
+| `email` | Required and unique (Lahak-specific; Django's email is optional) |
+| `password_hash` | Django-compatible encoded hash |
+| `is_active` | Whether the account can log in |
+| `is_admin` | Django's `is_staff`: may enter the admin site |
+| `is_superuser` | Has every permission without explicit grants |
+| `last_login` | Updated after a successful login |
+| `created_at` | Displayed as Django's "date joined" |
+| `updated_at` | Last profile update |
+| `is_email_confirmed`, `properties` | Lahak-specific extras |
+
+The admin presents `is_admin` as "Staff status" and `created_at` as "Date
+joined", so the user forms match Django's user admin.
+
 ## Configure backends
 
 Backends are configured when the host assembles its router. The default
@@ -141,6 +164,10 @@ such as OIDC or LDAP should resolve the external identity to a local user
 (either by linking an existing user or provisioning one).
 
 Wrap backend-specific errors with `AuthError::backend(error)`.
+
+Backends may also override `record_login` to persist login metadata. The
+database backend uses it to update `last_login`. The default implementation
+does nothing, and a failure is logged without blocking the login.
 
 ## Permissions
 

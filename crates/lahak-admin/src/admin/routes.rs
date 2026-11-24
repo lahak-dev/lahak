@@ -17,7 +17,7 @@ use crate::admin::list::{
 };
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::templates::{
-    AdminDeleteConfirmationTemplate, AdminIndexTemplate, AdminModelFormTemplate,
+    AdminDeleteConfirmationTemplate, AdminFormSection, AdminIndexTemplate, AdminModelFormTemplate,
     AdminModelIndexTemplate,
 };
 use lahak_core::admin::{
@@ -397,6 +397,62 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
     (token, template).into_response()
 }
 
+/// Group rendered form fields into the module's configured sections.
+///
+/// Returns an empty vector when the module does not configure fieldsets, so the
+/// template keeps its flat layout. Fields that are not named by any section are
+/// appended to an untitled section.
+fn build_sections<M: AdminCrudModule>(
+    fields: Vec<lahak_core::forms::BoundField<'_>>,
+    meta: &TemplateMeta,
+    is_add: bool,
+) -> Vec<AdminFormSection> {
+    let fieldsets = M::fieldsets(is_add);
+    if fieldsets.is_empty() {
+        // Modules without a fieldset configuration still get the admin row
+        // layout, wrapped in one untitled section.
+        return vec![AdminFormSection {
+            title: None,
+            description: None,
+            fields: fields.iter().map(|field| field.render(meta)).collect(),
+        }];
+    }
+
+    let mut used = std::collections::HashSet::new();
+    let mut sections = Vec::new();
+    for fieldset in fieldsets {
+        let mut rendered = Vec::new();
+        for name in fieldset.fields {
+            if let Some(field) = fields.iter().find(|field| field.name == *name) {
+                used.insert(field.name.clone());
+                rendered.push(field.render(meta));
+            }
+        }
+        if !rendered.is_empty() || fieldset.title.is_some() {
+            sections.push(AdminFormSection {
+                title: fieldset.title.map(|title| meta.fluent(title)),
+                description: fieldset.description.map(|text| meta.fluent(text)),
+                fields: rendered,
+            });
+        }
+    }
+
+    let leftover: Vec<String> = fields
+        .iter()
+        .filter(|field| !used.contains(&field.name))
+        .map(|field| field.render(meta))
+        .collect();
+    if !leftover.is_empty() {
+        sections.push(AdminFormSection {
+            title: None,
+            description: None,
+            fields: leftover,
+        });
+    }
+
+    sections
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_form<M: AdminCrudModule, F: AdminForm>(
     state: &AppState,
@@ -431,9 +487,16 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
             action_desc.clone(),
         ),
     ];
+    // Render section HTML before boxing the form, because the box owns the
+    // form's bound fields and cannot be borrowed by the template afterward.
+    let sections = form
+        .as_ref()
+        .map(|form| build_sections::<M>(form.fields(), &meta, !is_edit))
+        .unwrap_or_default();
     AdminModelFormTemplate {
         meta,
         form: form.map(|form| Box::new(form) as Box<dyn LahakForm>),
+        sections,
         is_edit,
         item_id: item_id.clone(),
         action_desc,
@@ -520,7 +583,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
 
     // Populate dynamic choices and other application data before validation,
     // mirroring Django's Form.__init__ + ChoiceField.clean ordering.
-    if let Err(e) = form.prepare(state).await {
+    if let Err(e) = form.prepare(state, item_id).await {
         return e.into_response();
     }
 

@@ -336,6 +336,57 @@ impl Widget for HiddenInput {
     }
 }
 
+/// Read-only display of a value, optionally followed by a link.
+///
+/// Used for fields that are shown but not editable, such as timestamps or a
+/// password hash summary. The widget renders no form control, so the value is
+/// never submitted or required.
+#[derive(Clone, Debug, Default)]
+pub struct DisplayText {
+    link_url: Option<String>,
+    link_text: Option<String>,
+}
+
+impl DisplayText {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Append a link below the displayed value.
+    ///
+    /// `text` is a Fluent message ID resolved against the current catalog.
+    pub fn link(mut self, url: impl Into<String>, text: impl Into<String>) -> Self {
+        self.link_url = Some(url.into());
+        self.link_text = Some(text.into());
+        self
+    }
+}
+
+impl Widget for DisplayText {
+    fn name(&self) -> &'static str {
+        "DisplayText"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        render_with_meta(&DisplayTemplate { field }, meta)
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_display_layout(
+            field,
+            control,
+            self.link_url.as_deref(),
+            self.link_text.as_deref(),
+            meta,
+        )
+    }
+
+    fn use_required_attribute(&self) -> bool {
+        false
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct FileInput {
     attrs: Attrs,
@@ -578,6 +629,25 @@ fn render_group_layout(field: &BoundField<'_>, control: String, meta: &TemplateM
     )
 }
 
+fn render_display_layout(
+    field: &BoundField<'_>,
+    control: String,
+    link_url: Option<&str>,
+    link_text: Option<&str>,
+    meta: &TemplateMeta,
+) -> String {
+    render_with_meta(
+        &DisplayFieldTemplate {
+            field,
+            control,
+            link_url,
+            link_text,
+            meta,
+        },
+        meta,
+    )
+}
+
 fn render_with_meta<T: Template>(template: &T, meta: &TemplateMeta) -> String {
     let values = [("meta", meta as &dyn Any)];
     template
@@ -647,6 +717,22 @@ struct CheckboxMultipleTemplate<'a> {
 struct HiddenTemplate<'a> {
     field: &'a BoundField<'a>,
     attrs: &'a Attrs,
+}
+
+#[derive(Template)]
+#[template(path = "form/_display.html")]
+struct DisplayTemplate<'a> {
+    field: &'a BoundField<'a>,
+}
+
+#[derive(Template)]
+#[template(path = "form/_display_field.html")]
+struct DisplayFieldTemplate<'a> {
+    field: &'a BoundField<'a>,
+    control: String,
+    link_url: Option<&'a str>,
+    link_text: Option<&'a str>,
+    meta: &'a TemplateMeta,
 }
 
 #[derive(Template)]
@@ -892,5 +978,28 @@ mod tests {
         let html = field.render(&test_meta());
 
         assert!(html.contains("class=\"help-text\">name-help</small>"));
+    }
+
+    #[test]
+    fn display_text_renders_a_read_only_value_and_link() {
+        let mut field =
+            field(DisplayText::new().link("/admin/user/1/change-password", "change-password"));
+        field.value = "********".to_owned();
+        field.help_text = Some("name-help".to_owned());
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<div class=\"readonly\">********</div>"));
+        assert!(html.contains("href=\"/admin/user/1/change-password\""));
+        assert!(html.contains("Change password"));
+        assert!(html.contains("<label>name</label>"));
+        assert!(!html.contains("<input"));
+        assert!(!field.use_required_attribute());
+
+        // The value comes first, then the help text, then the link.
+        let value = html.find("********").unwrap();
+        let help = html.find("name-help").unwrap();
+        let link = html.find("href=").unwrap();
+        assert!(value < help && help < link, "{html}");
     }
 }

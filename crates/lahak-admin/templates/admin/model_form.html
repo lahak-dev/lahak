@@ -9,8 +9,25 @@
     <form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %}>
         {{ csrf::render(authentication_token) }}
         {{ form.render_non_field_errors(&meta)|safe }}
+        {% if sections.is_empty() %}
         {% for field in form.fields() %} {{ field.render(&meta)|safe }}
         {% endfor %}
+        {% else %}
+        {% for section in sections %}
+        {% if let Some(title) = section.title %}
+        <details class="admin-fieldset" open>
+            <summary>{{ title }}</summary>
+            {% if let Some(description) = section.description %}<p class="help-text">{{ description }}</p>{% endif %}
+            {% for field in section.fields %}{{ field|safe }}{% endfor %}
+        </details>
+        {% else %}
+        <section class="admin-fieldset">
+            {% if let Some(description) = section.description %}<p class="help-text">{{ description }}</p>{% endif %}
+            {% for field in section.fields %}{{ field|safe }}{% endfor %}
+        </section>
+        {% endif %}
+        {% endfor %}
+        {% endif %}
 
         <div class="admin-form-actions">
             <button type="submit">

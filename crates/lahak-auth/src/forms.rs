@@ -4,10 +4,23 @@ use validator::Validate;
 
 use lahak_core::forms::{FormErrors, PasswordInput};
 
+/// Validates a username using Django's Unicode username rules: letters,
+/// digits, and `@/./+/-/_` only.
+pub(crate) fn validate_username(username: &str) -> Result<(), validator::ValidationError> {
+    if username
+        .chars()
+        .all(|ch| ch.is_alphanumeric() || matches!(ch, '@' | '.' | '+' | '-' | '_'))
+    {
+        Ok(())
+    } else {
+        Err(validator::ValidationError::new("username"))
+    }
+}
+
 /// Struct for validating and saving new users
 #[derive(Validate)]
 pub struct NewUserForm {
-    #[validate(length(min = 3, max = 250))]
+    #[validate(length(min = 3, max = 150), custom(function = "validate_username"))]
     pub username: String,
     #[validate(email)]
     pub email: String,
@@ -57,7 +70,7 @@ impl NewUserForm {
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate, Clone)]
 pub struct LoginForm {
     pub authentication_token: String,
-    #[validate(length(min = 1, max = 250))]
+    #[validate(length(min = 1, max = 150))]
     pub username: String,
     #[widget(PasswordInput::new())]
     #[validate(length(min = 1, max = 1024))]

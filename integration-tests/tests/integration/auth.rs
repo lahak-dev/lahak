@@ -136,7 +136,15 @@ async fn login_page_success(ctx: &mut TestContext) {
     let status = resp.status();
     let location = resp.headers().get("Location").unwrap();
     assert_eq!(status, StatusCode::SEE_OTHER);
-    assert_eq!(location, "/")
+    assert_eq!(location, "/");
+
+    let last_login_recorded: bool =
+        sqlx::query_scalar("SELECT last_login IS NOT NULL FROM users WHERE username = $1")
+            .bind(&user.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert!(last_login_recorded, "login should record last_login");
 }
 
 #[test_context(TestContext)]

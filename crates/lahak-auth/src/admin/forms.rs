@@ -2,14 +2,20 @@ use lahak_derive::{CsrfProtected, LahakForm};
 use serde::Deserialize;
 use validator::Validate;
 
-use lahak_core::forms::{CheckboxSelectMultiple, Choices, FormErrors, PasswordInput};
+use crate::forms::validate_username;
+use lahak_core::forms::{CheckboxSelectMultiple, Choices, DisplayText, FormErrors, PasswordInput};
 
-/// Admin form for creating a new user
+/// Admin form for creating a new user.
+///
+/// Mirrors Django's minimal add form: the account details are entered here and
+/// the permission flags, groups, and direct permissions are managed on the edit
+/// page.
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Validate)]
 #[serde(default)]
 pub struct AdminUserFormNew {
     pub authentication_token: String,
-    #[validate(length(min = 3, max = 250))]
+    #[widget(help_text = "username-help")]
+    #[validate(length(min = 3, max = 150), custom(function = "validate_username"))]
     pub username: String,
     #[validate(email)]
     pub email: String,
@@ -19,17 +25,12 @@ pub struct AdminUserFormNew {
     #[widget(PasswordInput::new())]
     #[validate(must_match(other = "password"), length(min = 8, max = 1024))]
     pub password_again: String,
+    // Not rendered. They are still decoded so an injected privilege flag is
+    // rejected by `authorize` instead of being silently ignored.
+    #[widget(skip)]
     pub is_admin: bool,
+    #[widget(skip)]
     pub is_superuser: bool,
-    pub is_active: bool,
-    #[widget(
-        CheckboxSelectMultiple::new(),
-        label = "Groups",
-        options = "group_options",
-        required = false
-    )]
-    pub groups: Vec<String>,
-    pub group_options: Choices,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
@@ -43,35 +44,68 @@ impl std::fmt::Debug for AdminUserFormNew {
             .field("password_again", &"<redacted>")
             .field("is_admin", &self.is_admin)
             .field("is_superuser", &self.is_superuser)
-            .field("is_active", &self.is_active)
-            .field("groups", &self.groups)
             .finish_non_exhaustive()
     }
 }
 
 /// Admin form for editing an existing user.
 ///
-/// Passwords are intentionally absent: changing a user's password has its own
-/// admin page so they are never edited (or displayed) as part of the profile.
+/// The password is shown as a read-only placeholder with a link to the separate
+/// password form; it is never edited (or displayed) here.
 #[derive(LahakForm, CsrfProtected, Deserialize, Default, Debug, Validate)]
 #[serde(default)]
 pub struct AdminUserFormEdit {
     pub authentication_token: String,
-    #[validate(length(min = 3, max = 250))]
+    #[widget(help_text = "username-help")]
+    #[validate(length(min = 3, max = 150), custom(function = "validate_username"))]
     pub username: String,
+    #[widget(label = "email-address")]
     #[validate(email)]
     pub email: String,
-    pub is_admin: bool,
-    pub is_superuser: bool,
+    #[validate(length(max = 150))]
+    pub first_name: String,
+    #[validate(length(max = 150))]
+    pub last_name: String,
+    #[widget(label = "active", help_text = "is-active-help")]
     pub is_active: bool,
+    #[widget(label = "staff-status", help_text = "is-staff-help")]
+    pub is_admin: bool,
+    #[widget(label = "superuser-status", help_text = "is-superuser-help")]
+    pub is_superuser: bool,
     #[widget(
         CheckboxSelectMultiple::new(),
-        label = "Groups",
+        label = "groups",
         options = "group_options",
+        help_text = "groups-help",
         required = false
     )]
     pub groups: Vec<String>,
     pub group_options: Choices,
+    #[widget(
+        CheckboxSelectMultiple::new(),
+        label = "user-permissions",
+        options = "permission_options",
+        help_text = "user-permissions-help",
+        required = false
+    )]
+    pub user_permissions: Vec<String>,
+    pub permission_options: Choices,
+    #[serde(skip)]
+    #[widget(
+        DisplayText::new().link(self.password_change_url.clone(), "change-password-link"),
+        label = "password",
+        help_text = "password-help"
+    )]
+    pub password_display: String,
+    #[serde(skip)]
+    #[widget(skip)]
+    pub password_change_url: String,
+    #[serde(skip)]
+    #[widget(DisplayText::new(), label = "last-login")]
+    pub last_login_display: String,
+    #[serde(skip)]
+    #[widget(DisplayText::new(), label = "date-joined")]
+    pub date_joined_display: String,
     #[serde(skip)]
     pub _form_errors: Option<FormErrors>,
 }
@@ -109,7 +143,7 @@ pub struct AdminGroupForm {
     pub name: String,
     #[widget(
         CheckboxSelectMultiple::new(),
-        label = "Permissions",
+        label = "permissions",
         options = "permission_options",
         required = false
     )]

@@ -22,7 +22,7 @@ use lahak_admin::admin::list::{
     AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions, DateSelection,
     FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
-use lahak_admin::admin::module::{AdminCrudModule, AdminForm, AdminFormAction};
+use lahak_admin::admin::module::{AdminCrudModule, AdminFieldset, AdminForm};
 use lahak_core::admin::{
     audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminMeta,
 };
@@ -33,9 +33,10 @@ use lahak_core::i18n;
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
+use time::macros::format_description;
 use tower_sessions::Session;
 
-use crate::admin::models::{GroupInAdminList, UserInAdminList};
+use crate::admin::models::{GroupInAdminList, UserAdminEdit, UserInAdminList, UserPasswordHeader};
 
 fn database_error(error: sqlx::Error) -> AdminError {
     match error {
@@ -191,12 +192,12 @@ const USER_META: AdminMeta = AdminMeta::new(
     "User",
     "Users",
     "authentication-and-permissions",
-    &["username", "email", "is_admin", "is_superuser", "is_active"],
+    &["username", "email", "first_name", "last_name", "is_admin"],
 );
 
 const USER_LIST: AdminListConfig = AdminListConfig::new()
     // Boolean columns are better exposed as filters than as sort keys.
-    .sortable(&["username", "email"])
+    .sortable(&["username", "email", "first_name", "last_name"])
     .default_ordering(&["username"])
     .filters(&[
         AdminListFilter::boolean("is_admin"),
@@ -205,7 +206,22 @@ const USER_LIST: AdminListConfig = AdminListConfig::new()
         AdminListFilter::dynamic("group").title("Group"),
     ])
     .date_hierarchy("created_at")
-    .search(&["username", "email"]);
+    .search(&["username", "first_name", "last_name", "email"]);
+
+/// Django-style sections for the user edit form.
+const USER_EDIT_FIELDSETS: &[AdminFieldset] = &[
+    AdminFieldset::new(None).fields(&["username", "password_display"]),
+    AdminFieldset::new(Some("personal-info")).fields(&["first_name", "last_name", "email"]),
+    AdminFieldset::new(Some("permissions")).fields(&[
+        "is_active",
+        "is_admin",
+        "is_superuser",
+        "groups",
+        "user_permissions",
+    ]),
+    AdminFieldset::new(Some("important-dates"))
+        .fields(&["last_login_display", "date_joined_display"]),
+];
 
 #[async_trait::async_trait]
 impl AdminCrudModule for UserAdmin {
@@ -221,15 +237,12 @@ impl AdminCrudModule for UserAdmin {
         )
     }
 
-    fn get_form_actions(item_id: Option<&str>) -> Vec<AdminFormAction> {
-        item_id
-            .map(|id| {
-                vec![AdminFormAction::new(
-                    "change-password",
-                    format!("{id}/change-password"),
-                )]
-            })
-            .unwrap_or_default()
+    fn fieldsets(is_add: bool) -> &'static [AdminFieldset] {
+        if is_add {
+            &[]
+        } else {
+            USER_EDIT_FIELDSETS
+        }
     }
 
     async fn get_list(
@@ -244,7 +257,7 @@ impl AdminCrudModule for UserAdmin {
         apply_search(
             &mut count_builder,
             query.search.as_deref(),
-            &["username", "email"],
+            &["username", "first_name", "last_name", "email"],
         );
         let total: i64 = count_builder
             .build_query_scalar()
@@ -258,7 +271,7 @@ impl AdminCrudModule for UserAdmin {
         }
 
         let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
-            "SELECT id, username, email, is_admin, is_superuser, is_active \
+            "SELECT id, username, email, first_name, last_name, is_admin, is_superuser, is_active \
              FROM users WHERE TRUE",
         );
         apply_user_filters(&mut builder, &query.filters)?;
@@ -266,11 +279,16 @@ impl AdminCrudModule for UserAdmin {
         apply_search(
             &mut builder,
             query.search.as_deref(),
-            &["username", "email"],
+            &["username", "first_name", "last_name", "email"],
         );
         builder.push(" ORDER BY ").push(order_by(
             &query.ordering,
-            &[("username", "username"), ("email", "email")],
+            &[
+                ("username", "username"),
+                ("email", "email"),
+                ("first_name", "first_name"),
+                ("last_name", "last_name"),
+            ],
         ));
         builder.push(" LIMIT ").push_bind(query.per_page as i64);
         builder
@@ -383,40 +401,38 @@ impl AdminCrudModule for UserAdmin {
         Ok(options)
     }
 
-    async fn get_add_form(state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
-        let form = AdminUserFormNew {
-            group_options: Choices::new(group_options(state).await?),
-            ..AdminUserFormNew::default()
-        };
-        Ok(Some(form))
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(Some(AdminUserFormNew::default()))
     }
 
     async fn get_edit_form(
         state: &AppState,
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
-        let user: UserInAdminList = sqlx::query_as(
-            "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
+        let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+        let user: UserAdminEdit = sqlx::query_as(
+            "SELECT id, username, email, first_name, last_name, is_admin, is_superuser, \
+             is_active, last_login, created_at FROM users WHERE id = $1",
         )
-        .bind(uuid::Uuid::from_str(id).map_err(invalid_id)?)
+        .bind(user_id)
         .fetch_one(&state.db_pool)
-        .await.map_err(database_error)?;
+        .await
+        .map_err(database_error)?;
         let mut form = AdminUserFormEdit {
             username: user.username,
             email: user.email,
+            first_name: user.first_name,
+            last_name: user.last_name,
             is_admin: user.is_admin,
             is_superuser: user.is_superuser,
             is_active: user.is_active,
             ..AdminUserFormEdit::default()
         };
         form.group_options = Choices::new(group_options(state).await?);
-        form.groups = sqlx::query_scalar(
-            "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
-        )
-        .bind(user.id)
-        .fetch_all(&state.db_pool)
-        .await
-        .map_err(database_error)?;
+        form.permission_options = Choices::new(permission_options(state).await?);
+        form.groups = user_group_ids(state, user.id).await?;
+        form.user_permissions = user_permission_names(state, user.id).await?;
+        populate_user_displays(&mut form, state, user.id, user.last_login, user.created_at);
         Ok(Some(form))
     }
 
@@ -508,7 +524,7 @@ impl AdminCrudModule for UserAdmin {
 struct ChangePasswordTemplate {
     meta: TemplateMeta,
     form: AdminUserPasswordForm,
-    user: UserInAdminList,
+    user: UserPasswordHeader,
     breadcrumbs: Vec<(String, String)>,
     authentication_token: String,
 }
@@ -531,21 +547,44 @@ fn password_breadcrumbs(
     ]
 }
 
+fn display_datetime(value: Option<time::OffsetDateTime>) -> String {
+    const FORMAT: &[time::format_description::FormatItem<'static>] =
+        format_description!("[year]-[month]-[day] [hour]:[minute]");
+    value
+        .and_then(|value| value.format(FORMAT).ok())
+        .unwrap_or_else(|| "—".to_owned())
+}
+
+/// Fill the read-only fields shown on the edit form.
+fn populate_user_displays(
+    form: &mut AdminUserFormEdit,
+    state: &AppState,
+    user_id: uuid::Uuid,
+    last_login: Option<time::OffsetDateTime>,
+    created_at: time::OffsetDateTime,
+) {
+    form.password_display = "********".to_owned();
+    form.password_change_url = format!(
+        "{}/user/{user_id}/change-password",
+        state.settings.application.admin_url
+    );
+    form.last_login_display = display_datetime(last_login);
+    form.date_joined_display = display_datetime(Some(created_at));
+}
+
 async fn get_user_for_password(
     state: &AppState,
     item_id: &str,
-) -> Result<UserInAdminList, StatusCode> {
+) -> Result<UserPasswordHeader, StatusCode> {
     let user_id = uuid::Uuid::from_str(item_id).map_err(|_| StatusCode::NOT_FOUND)?;
-    sqlx::query_as(
-        "SELECT id, username, email, is_admin, is_superuser, is_active FROM users WHERE id = $1",
-    )
-    .bind(user_id)
-    .fetch_one(&state.db_pool)
-    .await
-    .map_err(|_| StatusCode::NOT_FOUND)
+    sqlx::query_as("SELECT username, email, is_admin, is_superuser FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_one(&state.db_pool)
+        .await
+        .map_err(|_| StatusCode::NOT_FOUND)
 }
 
-fn can_manage_password(actor: AdminActor, user: &UserInAdminList) -> bool {
+fn can_manage_password(actor: AdminActor, user: &UserPasswordHeader) -> bool {
     actor.is_superuser || (!user.is_admin && !user.is_superuser)
 }
 
@@ -814,21 +853,18 @@ impl AdminCrudModule for GroupAdmin {
 impl AdminForm for AdminUserFormNew {
     async fn authorize(
         &self,
-        state: &AppState,
+        _state: &AppState,
         actor: AdminActor,
         _id: Option<&str>,
     ) -> Result<(), AdminError> {
         if actor.is_superuser {
             return Ok(());
         }
+        // These flags are not rendered on the add page, but they are decoded
+        // so an injected submission is rejected rather than silently ignored.
         if self.is_admin || self.is_superuser {
             return Err(AdminError::forbidden(
                 "only superusers can grant admin access",
-            ));
-        }
-        if groups_have_permissions(state, &self.groups).await? {
-            return Err(AdminError::forbidden(
-                "only superusers can assign groups that grant permissions",
             ));
         }
         Ok(())
@@ -840,19 +876,13 @@ impl AdminForm for AdminUserFormNew {
             &self.username,
             &self.email,
             &self.password,
-            self.is_admin,
-            self.is_superuser,
+            false,
+            false,
             true,
         )
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
-        set_user_groups(state, user.id, &self.groups).await?;
         Ok(user.username)
-    }
-
-    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
-        self.group_options = Choices::new(group_options(state).await?);
-        Ok(())
     }
 }
 
@@ -931,6 +961,16 @@ impl AdminForm for AdminUserFormEdit {
             ));
         }
 
+        let mut current_permissions = user_permission_names(state, user_id).await?;
+        let mut requested_permissions = self.user_permissions.clone();
+        current_permissions.sort();
+        requested_permissions.sort();
+        if current_permissions != requested_permissions {
+            return Err(AdminError::forbidden(
+                "only superusers can change user permissions",
+            ));
+        }
+
         Ok(())
     }
 
@@ -942,6 +982,8 @@ impl AdminForm for AdminUserFormEdit {
             user_id,
             &self.username,
             &self.email,
+            &self.first_name,
+            &self.last_name,
             self.is_admin,
             self.is_superuser,
             self.is_active,
@@ -949,11 +991,23 @@ impl AdminForm for AdminUserFormEdit {
         .await
         .map_err(|e| AdminError::Message(e.to_string()))?;
         set_user_groups(state, user.id, &self.groups).await?;
+        set_user_permissions(state, user.id, &self.user_permissions).await?;
         Ok(user.username)
     }
 
-    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
+    async fn prepare(&mut self, state: &AppState, id: Option<&str>) -> Result<(), AdminError> {
         self.group_options = Choices::new(group_options(state).await?);
+        self.permission_options = Choices::new(permission_options(state).await?);
+        if let Some(id) = id {
+            let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
+            let (last_login, created_at): (Option<time::OffsetDateTime>, time::OffsetDateTime) =
+                sqlx::query_as("SELECT last_login, created_at FROM users WHERE id = $1")
+                    .bind(user_id)
+                    .fetch_one(&state.db_pool)
+                    .await
+                    .map_err(database_error)?;
+            populate_user_displays(self, state, user_id, last_login, created_at);
+        }
         Ok(())
     }
 }
@@ -997,6 +1051,23 @@ async fn group_permission_names(
 async fn user_group_ids(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<String>, AdminError> {
     sqlx::query_scalar(
         "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
+    )
+    .bind(user_id)
+    .fetch_all(&state.db_pool)
+    .await
+    .map_err(database_error)
+}
+
+async fn user_permission_names(
+    state: &AppState,
+    user_id: uuid::Uuid,
+) -> Result<Vec<String>, AdminError> {
+    sqlx::query_scalar(
+        "SELECT permissions.name
+         FROM user_permissions
+         JOIN permissions ON permissions.id = user_permissions.permission_id
+         WHERE user_permissions.user_id = $1
+         ORDER BY permissions.name",
     )
     .bind(user_id)
     .fetch_all(&state.db_pool)
@@ -1072,6 +1143,31 @@ async fn set_user_groups(
     Ok(())
 }
 
+async fn set_user_permissions(
+    state: &AppState,
+    user_id: uuid::Uuid,
+    permissions: &[String],
+) -> Result<(), AdminError> {
+    let mut tx = state.db_pool.begin().await.map_err(database_error)?;
+    sqlx::query("DELETE FROM user_permissions WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(database_error)?;
+    sqlx::query(
+        "INSERT INTO user_permissions (user_id, permission_id)
+         SELECT $1, id FROM permissions WHERE name = ANY($2)
+         ON CONFLICT (user_id, permission_id) DO NOTHING",
+    )
+    .bind(user_id)
+    .bind(permissions)
+    .execute(&mut *tx)
+    .await
+    .map_err(database_error)?;
+    tx.commit().await.map_err(database_error)?;
+    Ok(())
+}
+
 #[async_trait::async_trait]
 impl AdminForm for AdminGroupForm {
     async fn authorize(
@@ -1126,7 +1222,7 @@ impl AdminForm for AdminGroupForm {
         Ok(name)
     }
 
-    async fn prepare(&mut self, state: &AppState) -> Result<(), AdminError> {
+    async fn prepare(&mut self, state: &AppState, _id: Option<&str>) -> Result<(), AdminError> {
         self.permission_options = Choices::new(permission_options(state).await?);
         Ok(())
     }

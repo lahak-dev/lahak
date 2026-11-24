@@ -12,6 +12,7 @@ validate-length-max =
 validate-length-min-max =
     Ensure this value has between {$min} to {$max} characters
 validate-email = Enter a valid email address
+validate-username = Enter a valid username. This value may contain only letters, numbers, and @/./+/-/_ characters.
 validate-user-or-email-already-exists = Username and/or Email already exists
 validate-database-error = Database Error
 validate-invalid-choice = Select a valid choice. {$value} is not one of the available choices.

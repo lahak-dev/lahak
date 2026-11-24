@@ -252,9 +252,35 @@ other data after validation fails. Multiple-choice fields declare their choices
 with `#[widget(CheckboxSelectMultiple::new(), options = "choices_field")]`
 and a `Choices` field for the choices; the choices field is skipped
 automatically. `AdminForm::prepare` populates dynamic choices before
-validation. See [Widgets](forms/widgets.md#multiple-values-and-choices). See
+validation. It receives the item ID, so it can also rebuild item-specific
+values such as read-only displays and links. See
+[Widgets](forms/widgets.md#multiple-values-and-choices). See
 [Forms](forms.md) for the form lifecycle and [CSRF Protection](csrf.md) for the
 token flow.
+
+### Form sections
+
+`AdminCrudModule::fieldsets` groups rendered fields into Django-style sections.
+Return an empty slice (the default) to render one untitled section containing
+all fields:
+
+```rust,ignore
+const POST_FIELDSETS: &[AdminFieldset] = &[
+    AdminFieldset::new(None).fields(&["title"]),
+    AdminFieldset::new(Some("content")).fields(&["body", "status"]),
+    AdminFieldset::new(Some("dates")).fields(&["created_at"]),
+];
+```
+
+Titles and descriptions are Fluent message IDs. Sections refer to rendered form
+field names, not database columns. Fields that are not named by any section are
+appended to an untitled section so a stale configuration cannot hide them. Use
+the `is_add` argument to return a different layout for the add page.
+
+The admin renders fields in Django-style label/value rows. Titled sections get a
+header bar and can be collapsed; untitled sections render without a header. Add
+pages and modules without a fieldset configuration use one untitled section, so
+every admin form shares the same row layout.
 
 ## Change and delete behavior
 
@@ -289,3 +315,12 @@ The built-in group form assigns permissions with a checkbox list populated from
 the `permissions` table and sorted by name. Saving a group replaces its
 `groups_permissions` rows with the selected permissions, so clearing the
 selection removes all permissions from the group.
+
+The built-in user admin mirrors Django's layout with sections for the account,
+personal info, permissions, and important dates. The add page only creates the
+account (username, email, and password); flags, groups, and direct permissions
+are edited afterwards. The edit page shows the password as a read-only
+placeholder linked to the separate change-password form, displays `last_login`
+and `created_at` as read-only "Last login" and "Date joined" fields, and labels
+`is_admin` as "Staff status". Non-superusers cannot change direct permissions or
+membership in groups that grant permissions.

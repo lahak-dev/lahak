@@ -14,7 +14,8 @@ pub struct User {
     pub id: Uuid,
     pub email: String,
     pub username: String,
-    pub full_name: Option<String>,
+    pub first_name: String,
+    pub last_name: String,
     #[educe(Debug(ignore))]
     pub password_hash: String,
     pub is_admin: bool,
@@ -22,6 +23,7 @@ pub struct User {
     pub is_active: bool,
     pub is_email_confirmed: bool,
     pub properties: serde_json::Value,
+    pub last_login: Option<OffsetDateTime>,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
 }
@@ -47,8 +49,8 @@ impl User {
     }
 
     const fn fields_to_select() -> &'static str {
-        "id, email, username, full_name, password_hash, is_admin, is_superuser,
-         is_active, is_email_confirmed, properties, created_at, updated_at"
+        "id, email, username, first_name, last_name, password_hash, is_admin, is_superuser,
+         is_active, is_email_confirmed, properties, last_login, created_at, updated_at"
     }
 
     pub async fn create(
@@ -87,11 +89,14 @@ impl User {
         Ok(user)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn update(
         pool: &PgPool,
         user_id: Uuid,
         username: &str,
         email: &str,
+        first_name: &str,
+        last_name: &str,
         is_admin: bool,
         is_superuser: bool,
         is_active: bool,
@@ -102,10 +107,12 @@ impl User {
             SET
                 username = $1, 
                 email = $2,
-                is_admin = $3,
-                is_superuser = $4,
-                is_active = $5
-            WHERE id = $6
+                first_name = $3,
+                last_name = $4,
+                is_admin = $5,
+                is_superuser = $6,
+                is_active = $7
+            WHERE id = $8
             RETURNING {}
             "#,
             User::fields_to_select(),
@@ -113,6 +120,8 @@ impl User {
         let user = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .bind(username)
             .bind(email)
+            .bind(first_name)
+            .bind(last_name)
             .bind(is_admin)
             .bind(is_superuser)
             .bind(is_active)
@@ -136,6 +145,15 @@ impl User {
     ) -> Result<(), sqlx::Error> {
         sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
             .bind(make_password(password))
+            .bind(user_id)
+            .execute(pool)
+            .await
+            .map(|_| ())
+    }
+
+    /// Records a successful login for the user.
+    pub async fn record_login(pool: &PgPool, user_id: Uuid) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE users SET last_login = now() WHERE id = $1")
             .bind(user_id)
             .execute(pool)
             .await
