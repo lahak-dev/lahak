@@ -164,6 +164,12 @@ impl Default for ApplicationSettings {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
 pub struct I18nSettings {
+    /// Whether request language negotiation is enabled.
+    ///
+    /// When disabled, the site always renders in `language`. Translation
+    /// catalogs remain available, and the language-switching route is not
+    /// mounted.
+    pub enabled: bool,
     /// Default language used when a request does not select a supported
     /// language.
     pub language: String,
@@ -179,6 +185,7 @@ pub struct I18nSettings {
 impl Default for I18nSettings {
     fn default() -> Self {
         Self {
+            enabled: true,
             language: defaults::DEFAULT_LANGUAGE.to_string(),
             supported_languages: defaults::DEFAULT_SUPPORTED_LANGUAGES
                 .iter()

@@ -2,6 +2,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use super::configuration::Settings;
+use super::extractors::TemplateMetaProvider;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use sqlx::PgPool;
@@ -12,6 +13,7 @@ pub struct AppState {
     pub settings: Settings,
     pub db_pool: PgPool,
     pub supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
+    pub template_meta_providers: Arc<Vec<Arc<dyn TemplateMetaProvider>>>,
 }
 
 impl AppState {

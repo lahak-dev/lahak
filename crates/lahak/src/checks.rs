@@ -91,31 +91,33 @@ impl Check for ConfigChecks {
             );
         }
 
-        if settings.i18n.supported_languages.is_empty() {
-            messages.push(CheckMessage::new(
-                CheckLevel::Warning,
-                "lahak.config.W005",
-                "i18n.supported_languages is empty",
-            ));
-        }
-        let mut languages = HashSet::new();
-        for language in &settings.i18n.supported_languages {
-            if language.parse::<unic_langid::LanguageIdentifier>().is_err() {
-                messages.push(
-                    CheckMessage::new(
-                        CheckLevel::Warning,
-                        "lahak.config.W004",
-                        format!("invalid supported language `{language}`"),
-                    )
-                    .hint("Use BCP 47 language identifiers such as `en-US`."),
-                );
-            }
-            if !languages.insert(language.to_ascii_lowercase()) {
+        if settings.i18n.enabled {
+            if settings.i18n.supported_languages.is_empty() {
                 messages.push(CheckMessage::new(
                     CheckLevel::Warning,
-                    "lahak.config.W004",
-                    format!("duplicate supported language `{language}`"),
+                    "lahak.config.W005",
+                    "i18n.supported_languages is empty",
                 ));
+            }
+            let mut languages = HashSet::new();
+            for language in &settings.i18n.supported_languages {
+                if language.parse::<unic_langid::LanguageIdentifier>().is_err() {
+                    messages.push(
+                        CheckMessage::new(
+                            CheckLevel::Warning,
+                            "lahak.config.W004",
+                            format!("invalid supported language `{language}`"),
+                        )
+                        .hint("Use BCP 47 language identifiers such as `en-US`."),
+                    );
+                }
+                if !languages.insert(language.to_ascii_lowercase()) {
+                    messages.push(CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.config.W004",
+                        format!("duplicate supported language `{language}`"),
+                    ));
+                }
             }
         }
 

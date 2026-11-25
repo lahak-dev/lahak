@@ -11,6 +11,7 @@ use thiserror::Error;
 use super::admin::AdminModule;
 use super::checks::Check;
 use super::configuration::settings::Settings;
+use super::extractors::TemplateMetaProvider;
 use super::i18n::AppTranslationContext;
 use super::migrations::AppMigration;
 use super::state::AppState;
@@ -48,6 +49,7 @@ pub struct AppRegistration {
     pub(crate) migrations: Option<&'static [AppMigration]>,
     pub(crate) admin_modules: Vec<Box<dyn AdminModule>>,
     pub(crate) checks: Vec<Box<dyn Check>>,
+    pub(crate) template_meta_providers: Vec<Arc<dyn TemplateMetaProvider>>,
 }
 
 impl AppRegistration {
@@ -73,6 +75,7 @@ impl AppRegistration {
             migrations: None,
             admin_modules: vec![],
             checks: vec![],
+            template_meta_providers: vec![],
         }
     }
 
@@ -104,6 +107,25 @@ impl AppRegistration {
     /// Return the project checks contributed by this app.
     pub fn checks(&self) -> &[Box<dyn Check>] {
         &self.checks
+    }
+
+    /// Return the global template metadata providers contributed by this app.
+    pub fn template_meta_providers(&self) -> &[Arc<dyn TemplateMetaProvider>] {
+        &self.template_meta_providers
+    }
+
+    /// Contribute a global template metadata provider.
+    ///
+    /// Providers run for every request that extracts
+    /// [`TemplateMeta`](crate::extractors::TemplateMeta), regardless of which
+    /// app owns the route. Use a route layer instead when the data should only
+    /// apply to this app's routes.
+    pub fn with_template_meta_provider(
+        mut self,
+        provider: impl TemplateMetaProvider + 'static,
+    ) -> Self {
+        self.template_meta_providers.push(Arc::new(provider));
+        self
     }
 
     /// Contribute a project check.

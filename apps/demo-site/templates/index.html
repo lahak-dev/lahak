@@ -5,4 +5,7 @@
 {% block content %}
   {{ "main-content" | i18n::t}}
   {{ "hello-user" | i18n::t(i18n_args!("user" => "Lahak")) }}
+  {% if let Some(demo) = meta.extension::<DemoTemplateMeta>() %}
+  <p data-provider-meta>{{ demo.greeting }}</p>
+  {% endif %}
 {% endblock %}

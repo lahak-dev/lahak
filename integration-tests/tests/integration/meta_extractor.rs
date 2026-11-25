@@ -38,6 +38,19 @@ async fn template_meta_extractor_default_settings_works(ctx: &mut TestContext) {
     assert!(title.contains(&app_settings.site_name));
 }
 
+#[test_context(TestContext)]
+#[tokio::test]
+async fn template_meta_providers_contribute_to_rendered_pages(ctx: &mut TestContext) {
+    let response = reqwest::get(ctx.url("/")).await.unwrap();
+    let body = response.text().await.unwrap();
+
+    assert!(
+        body.contains("Hello from a template metadata provider"),
+        "provider metadata was not rendered: {body}"
+    );
+    assert!(body.contains("data-provider-meta"));
+}
+
 #[tokio::test]
 async fn template_meta_extractor_custom_settings_works() {
     // we do it manually here, not via TestContext, to override settings

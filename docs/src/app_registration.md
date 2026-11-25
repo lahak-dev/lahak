@@ -167,6 +167,70 @@ AppRegistration::new("blog", "/blog", routes)
 Checks implement `lahak::core::checks::Check`. See [Project checks](checks.md)
 for the trait, tags, severities, and stable message IDs.
 
+## Template metadata providers
+
+An app can contribute typed values to `TemplateMeta` for every rendered page,
+not just the routes it owns. Implement `TemplateMetaProvider` and register it
+with `.with_template_meta_provider(...)`:
+
+```rust,ignore
+use axum::http::request::Parts;
+use lahak::core::app::AppRegistration;
+use lahak::core::extractors::{TemplateMetaExtensions, TemplateMetaProvider};
+use lahak::core::state::AppState;
+
+#[derive(Clone, Debug)]
+pub struct SiteBanner {
+    pub text: String,
+}
+
+pub struct SiteBannerProvider;
+
+#[async_trait::async_trait]
+impl TemplateMetaProvider for SiteBannerProvider {
+    async fn contribute(
+        &self,
+        _state: &AppState,
+        _parts: &Parts,
+        extensions: &mut TemplateMetaExtensions,
+    ) {
+        extensions.insert(SiteBanner {
+            text: "Welcome to the site".to_owned(),
+        });
+    }
+}
+
+pub fn register() -> AppRegistration {
+    AppRegistration::new("blog", "/blog", routes)
+        .with_template_meta_provider(SiteBannerProvider)
+}
+```
+
+Providers are global: once registered, they run for every request that
+extracts `TemplateMeta`, regardless of which app owns the route. They receive
+`&AppState`, so a provider can load database-backed data before inserting it.
+The example uses the `async-trait` crate, which your app must depend on when it
+implements the async trait directly.
+
+Read the value in a template with the typed accessor:
+
+```html
+{% if let Some(banner) = meta.extension::<SiteBanner>() %}
+  <p class="site-banner">{{ banner.text }}</p>
+{% endif %}
+```
+
+The value type must be in scope in the module that defines the Askama template
+struct. Providers run in registration order; a later provider can replace a
+value inserted earlier for the same type.
+
+Use a provider when the data should appear on every page, such as navigation,
+branding, or a notification count. For data that belongs to only one app's
+routes, attach normal Axum middleware to that app's router and insert into
+`TemplateMetaExtensions` there instead.
+
+See [Internationalization](i18n.md) for the built-in i18n provider.
+
 ## App-owned resources
 
 Templates can be compiled in the crate that defines their Askama template

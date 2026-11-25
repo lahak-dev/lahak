@@ -1,15 +1,16 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 use crate::csrf::{verify_fallback, CsrfFallbacks};
 use crate::messages::{get_messages, Message};
 
 use super::forms::CsrfProtected;
-use super::i18n::{AppTranslationContext, LOCALES};
+use super::i18n::{resolve_i18n_context, AppTranslationContext, I18nContext, LOCALES};
 use super::state::AppState;
 
 use axum::extract::{FromRef, FromRequest, FromRequestParts, OriginalUri, Request};
-use axum::http::{header, request::Parts, HeaderMap, StatusCode};
+use axum::http::{request::Parts, Extensions, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, RequestPartsExt};
 use axum_csrf::CsrfToken;
@@ -70,6 +71,55 @@ pub struct LanguageOption {
     pub current: bool,
 }
 
+/// Typed values contributed to [`TemplateMeta`] by providers or route middleware.
+///
+/// Values are stored by type, so every app can contribute its own metadata
+/// without coordinating with the rest of the application.
+#[derive(Clone, Default)]
+pub struct TemplateMetaExtensions {
+    values: Extensions,
+}
+
+impl TemplateMetaExtensions {
+    /// Insert a value. Inserting the same type again replaces the previous value.
+    pub fn insert<T: Clone + Send + Sync + 'static>(&mut self, value: T) -> Option<T> {
+        self.values.insert(value)
+    }
+
+    /// Return a previously inserted value.
+    pub fn get<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.values.get::<T>()
+    }
+}
+
+impl fmt::Debug for TemplateMetaExtensions {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("TemplateMetaExtensions")
+            .finish_non_exhaustive()
+    }
+}
+
+/// A global contributor to [`TemplateMeta`].
+///
+/// Providers are registered through [`AppRegistration`](crate::app::AppRegistration)
+/// and run for every request that extracts `TemplateMeta`, regardless of which
+/// app owns the route. Use a provider for data that should be available to all
+/// templates; use a route layer for data scoped to one app's routes.
+#[async_trait::async_trait]
+pub trait TemplateMetaProvider: Send + Sync {
+    /// Add values to the template metadata for this request.
+    ///
+    /// Providers run in registration order. Later providers can replace values
+    /// inserted by earlier providers of the same type.
+    async fn contribute(
+        &self,
+        state: &AppState,
+        parts: &Parts,
+        extensions: &mut TemplateMetaExtensions,
+    );
+}
+
 /// Metadata for template rendering, including app-scoped localization and user
 /// information.
 ///
@@ -102,109 +152,7 @@ pub struct TemplateMeta {
     pub session: Session,
     /// messages from the session for the current request, added here to be available in templates
     pub messages: Option<Vec<Message>>,
-}
-
-pub(crate) const LANGUAGE_COOKIE_NAME: &str = "lahak_language";
-
-/// Find the configured spelling of a requested language.
-///
-/// Exact matches win. When there is no exact match, a language-only match is
-/// used, so `he-IL` selects the configured `he` locale.
-pub(crate) fn find_supported_language(
-    supported_languages: &[(String, LanguageIdentifier)],
-    requested: &str,
-) -> Option<String> {
-    let requested = requested.parse::<LanguageIdentifier>().ok()?;
-    supported_languages
-        .iter()
-        .find(|(_, language)| *language == requested)
-        .or_else(|| {
-            supported_languages
-                .iter()
-                .find(|(_, language)| language.language == requested.language)
-        })
-        .map(|(language, _)| language.clone())
-}
-
-fn language_from_request(
-    headers: &HeaderMap,
-    default_language: &str,
-    supported_languages: &[(String, LanguageIdentifier)],
-) -> String {
-    let find_supported = |requested: &str| find_supported_language(supported_languages, requested);
-
-    if let Some(language) =
-        cookie_value(headers, LANGUAGE_COOKIE_NAME).and_then(|language| find_supported(&language))
-    {
-        return language;
-    }
-
-    if let Some(accept_language) = headers
-        .get(header::ACCEPT_LANGUAGE)
-        .and_then(|value| value.to_str().ok())
-    {
-        let mut choices = accept_language
-            .split(',')
-            .filter_map(|part| {
-                let mut pieces = part.split(';');
-                let language = pieces.next()?.trim();
-                if language.is_empty() || language == "*" {
-                    return None;
-                }
-                let quality = pieces
-                    .find_map(|piece| piece.trim().strip_prefix("q="))
-                    .map(str::parse::<f32>)
-                    .transpose()
-                    .ok()?
-                    .unwrap_or(1.0);
-                (quality > 0.0 && quality <= 1.0).then_some((language, quality))
-            })
-            .collect::<Vec<_>>();
-        choices.sort_by(|left, right| right.1.total_cmp(&left.1));
-
-        for (language, _) in choices {
-            if let Some(language) = find_supported(language) {
-                return language;
-            }
-        }
-    }
-
-    find_supported(default_language)
-        .or_else(|| {
-            supported_languages
-                .first()
-                .map(|(language, _)| language.clone())
-        })
-        .unwrap_or_else(|| default_language.to_owned())
-}
-
-fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(header::COOKIE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .filter_map(|cookie| cookie.trim().split_once('='))
-        .find(|(cookie_name, _)| *cookie_name == name)
-        .map(|(_, value)| value.trim().to_owned())
-}
-
-fn language_direction(language: &str, default_language: &str, default_direction: &str) -> String {
-    if matches!(
-        language
-            .split('-')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .as_str(),
-        "ar" | "fa" | "he" | "ps" | "sd" | "ur" | "yi"
-    ) {
-        "rtl".to_owned()
-    } else if language.eq_ignore_ascii_case(default_language) {
-        default_direction.to_owned()
-    } else {
-        "ltr".to_owned()
-    }
+    extensions: TemplateMetaExtensions,
 }
 
 fn language_display_name(
@@ -240,10 +188,17 @@ pub(crate) fn test_meta() -> TemplateMeta {
         user: None,
         session: Session::new(None, Arc::new(MemoryStore::default()), None),
         messages: None,
+        extensions: TemplateMetaExtensions::default(),
     }
 }
 
 impl TemplateMeta {
+    /// Return a value contributed by a [`TemplateMetaProvider`] or by request
+    /// middleware.
+    pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
+        self.extensions.get::<T>()
+    }
+
     /// Looks up a localized string by its text ID, trying the current app's
     /// catalog before the global catalog.
     ///
@@ -418,43 +373,53 @@ where
             .path_and_query()
             .map(|path| path.as_str().to_owned())
             .unwrap_or_else(|| "/".to_owned());
-        let configured_language = &app_state.settings.i18n.language;
-        let lang = language_from_request(
-            &parts.headers,
-            configured_language,
-            &app_state.supported_languages,
-        );
-        let parsed_lang = lang.parse::<LanguageIdentifier>();
+        let translation_context = parts.extensions.get::<AppTranslationContext>().cloned();
+
+        let mut extensions = parts
+            .extensions
+            .get::<TemplateMetaExtensions>()
+            .cloned()
+            .unwrap_or_default();
+        for provider in app_state.template_meta_providers.iter() {
+            provider
+                .contribute(&app_state, parts, &mut extensions)
+                .await;
+        }
+        let i18n = extensions.get::<I18nContext>().cloned().unwrap_or_else(|| {
+            resolve_i18n_context(
+                &app_state.settings.i18n,
+                &app_state.supported_languages,
+                &parts.headers,
+            )
+        });
+        let language = i18n.language;
+        let parsed_lang = language.parse::<LanguageIdentifier>();
         let user = parts
             .extensions
             .get::<Option<TemplateUser>>()
             .cloned()
             .unwrap_or(None);
-        let translation_context = parts.extensions.get::<AppTranslationContext>().cloned();
         let Extension(session) = parts
             .extract::<Extension<Session>>()
             .await
             .map_err(|_| (StatusCode::BAD_REQUEST, "Error extracting session"))?;
 
         let messages = get_messages(&session).await;
-        let direction = language_direction(
-            &lang,
-            configured_language,
-            &app_state.settings.i18n.direction,
-        );
-        let supported_languages = app_state
+        let supported_languages = i18n
             .supported_languages
             .iter()
-            .map(|(code, _)| LanguageOption {
+            .map(|code| LanguageOption {
                 code: code.clone(),
                 name: language_display_name(translation_context.as_ref(), code),
-                current: code == &lang,
+                current: code == &language,
             })
             .collect();
 
+        parts.extensions.insert(extensions.clone());
+
         Ok(Self {
-            language: lang,
-            direction,
+            language,
+            direction: i18n.direction,
             path,
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
@@ -464,65 +429,31 @@ where
             user,
             session,
             messages,
+            extensions,
         })
     }
 }
 
 #[cfg(test)]
-mod language_tests {
-    use super::{language_direction, language_from_request};
-    use axum::http::{header, HeaderMap, HeaderValue};
-    use unic_langid::LanguageIdentifier;
+mod tests {
+    use super::TemplateMetaExtensions;
 
-    fn supported() -> Vec<(String, LanguageIdentifier)> {
-        ["en-US", "he", "fr"]
-            .into_iter()
-            .map(|language| {
-                (
-                    language.to_owned(),
-                    language.parse::<LanguageIdentifier>().unwrap(),
-                )
-            })
-            .collect()
-    }
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct Contributor(String);
 
     #[test]
-    fn cookie_takes_precedence_over_accept_language() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::COOKIE,
-            HeaderValue::from_static("lahak_language=he"),
-        );
-        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("fr;q=1"));
-
-        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
-    }
-
-    #[test]
-    fn accept_language_uses_quality_and_regional_fallback() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::ACCEPT_LANGUAGE,
-            HeaderValue::from_static("de, he-IL;q=0.8, en;q=0.5"),
-        );
-
-        assert_eq!(language_from_request(&headers, "en-US", &supported()), "he");
-    }
-
-    #[test]
-    fn unsupported_values_fall_back_to_configured_language() {
-        let mut headers = HeaderMap::new();
-        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("de"));
-
+    fn extensions_are_stored_by_type_and_replaced() {
+        let mut extensions = TemplateMetaExtensions::default();
+        extensions.insert(Contributor("first".to_owned()));
         assert_eq!(
-            language_from_request(&headers, "en-US", &supported()),
-            "en-US"
+            extensions.get::<Contributor>(),
+            Some(&Contributor("first".to_owned()))
         );
-    }
 
-    #[test]
-    fn direction_follows_selected_language() {
-        assert_eq!(language_direction("he", "en-US", "ltr"), "rtl");
-        assert_eq!(language_direction("en-US", "en-US", "ltr"), "ltr");
+        extensions.insert(Contributor("second".to_owned()));
+        assert_eq!(
+            extensions.get::<Contributor>(),
+            Some(&Contributor("second".to_owned()))
+        );
     }
 }

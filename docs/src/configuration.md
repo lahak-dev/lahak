@@ -69,6 +69,7 @@ require_tls = true
 verify_tls = true
 
 [i18n]
+enabled = true
 language = "en-US"
 supported_languages = ["en-US", "he"]
 direction = "ltr"
@@ -154,7 +155,8 @@ not verify the server certificate.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `language` | string | `"en-US"` | Default language when a request does not select a supported language. |
+| `enabled` | boolean | `true` | Whether request language negotiation and the `/i18n/language` route are enabled. |
+| `language` | string | `"en-US"` | Default language used for translation and when a request does not select a supported language. |
 | `supported_languages` | array of strings | `["en-US", "he"]` | Languages the application can serve, using BCP 47 identifiers. |
 | `direction` | string | `"ltr"` | Default text direction. Lahak selects `rtl` automatically for right-to-left languages. |
 

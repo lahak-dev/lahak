@@ -78,13 +78,28 @@ pub async fn build_application(
     )
     .expect("validated application.secret_key_fallbacks must derive CSRF material");
 
+    let mut template_meta_providers: Vec<Arc<dyn lahak_core::extractors::TemplateMetaProvider>> =
+        Vec::new();
+    if settings.i18n.enabled {
+        template_meta_providers.push(Arc::new(lahak_core::i18n::I18nProvider));
+    }
+    template_meta_providers.extend(
+        registrations
+            .iter()
+            .flat_map(|app| app.template_meta_providers().iter().cloned()),
+    );
+
     let app_state = AppState {
         settings: settings.clone(),
         db_pool: db_pool.clone(),
         supported_languages: AppState::supported_languages(settings),
+        template_meta_providers: Arc::new(template_meta_providers),
     };
 
-    let routes = lahak_core::app::get_routes(registrations).merge(lahak_core::i18n::routes());
+    let mut routes = lahak_core::app::get_routes(registrations);
+    if settings.i18n.enabled {
+        routes = routes.merge(lahak_core::i18n::routes());
+    }
     #[cfg(feature = "admin")]
     let routes = routes.merge(lahak_auth::admin::mount_admin(settings, registrations));
 
