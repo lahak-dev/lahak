@@ -31,7 +31,7 @@ the parts that make it slow or opaque.
   security headers, host validation, request body limits, safe redirects, and
   login rate limiting are part of the framework rather than a checklist you
   remember later.
-- **Conventions with escape hatches.** `lahak::run` wires the normal path;
+- **Conventions with escape hatches.** `lahak::run!` wires the normal path;
   `run_async`, `build_application`, and the individual crates are there when an
   application needs a custom stack, and the admin can be disabled entirely.
 - **HTML first.** Server-rendered Askama templates, htmx in the default
@@ -45,8 +45,8 @@ the parts that make it slow or opaque.
 
 ### Application shell
 
-- A single `lahak::run` entry point that loads configuration, initializes
-  tracing, registers the CLI, and dispatches. `run_async` and
+- A single `lahak::run!` entry point that loads configuration, initializes
+  tracing, registers the CLI, and dispatches. `run_with`, `run_async`, and
   `build_application` expose the pieces for custom stacks.
 - Layered configuration: built-in defaults, TOML files, and `LAHAK_*`
   environment overrides, with `dump-config` for inspection.
@@ -175,11 +175,11 @@ Applications normally depend on `lahak` and start with a single call:
 
 ```rust
 fn main() -> Result<(), lahak::Error> {
-    lahak::run(my_app::register_apps)
+    lahak::run!(my_app::register_apps)
 }
 ```
 
-`lahak::run` loads configuration, initializes tracing, registers core, app, and
+`lahak::run!` loads configuration, initializes tracing, registers core, app, and
 `run-server` commands, parses the CLI, and dispatches. Applications that need a
 custom stack can use `lahak::run_async` or build the router themselves with
 `lahak::build_application`; the sub-crates remain public. Feature crates

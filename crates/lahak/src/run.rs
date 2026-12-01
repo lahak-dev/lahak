@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use lahak_core::app::{AppRegistration, CliCommandRegistry};
-use lahak_core::cli::args::Args;
+use lahak_core::cli::{Args, CliMetadata};
 use lahak_core::configuration::{self, Settings};
 use lahak_core::telemetry::{get_subscriber, init_subscriber};
 
@@ -33,9 +33,13 @@ pub enum Error {
 ///
 /// ```rust,ignore
 /// fn main() -> Result<(), lahak::Error> {
-///     lahak::run(my_app::register_apps)
+///     lahak::run!(my_app::register_apps)
 /// }
 /// ```
+///
+/// The `run!` macro captures the calling package's Cargo metadata so `--help`
+/// and `--version` show the application's name and version. This function is
+/// the equivalent without that metadata and displays Lahak's own identity.
 ///
 /// `register_apps` receives the loaded settings so registration can depend on
 /// configuration. The function creates a multi-threaded Tokio runtime; use
@@ -44,12 +48,31 @@ pub fn run<F>(register_apps: F) -> Result<(), Error>
 where
     F: FnOnce(&Settings) -> Vec<AppRegistration>,
 {
-    let runtime = tokio::runtime::Runtime::new()?;
-    runtime.block_on(run_async(register_apps))
+    run_with(default_cli_metadata(), register_apps)
 }
 
-/// Async variant of [`run`] for callers that already own a Tokio runtime.
+/// Like [`run()`], but with explicit CLI identity metadata.
+///
+/// Use this when the application name or version must differ from Cargo
+/// package metadata, or when the entry point is not a Cargo package.
+pub fn run_with<F>(metadata: CliMetadata, register_apps: F) -> Result<(), Error>
+where
+    F: FnOnce(&Settings) -> Vec<AppRegistration>,
+{
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(run_async_with(metadata, register_apps))
+}
+
+/// Async variant of [`run()`] for callers that already own a Tokio runtime.
 pub async fn run_async<F>(register_apps: F) -> Result<(), Error>
+where
+    F: FnOnce(&Settings) -> Vec<AppRegistration>,
+{
+    run_async_with(default_cli_metadata(), register_apps).await
+}
+
+/// Async variant of [`run_with`] for callers that already own a Tokio runtime.
+pub async fn run_async_with<F>(metadata: CliMetadata, register_apps: F) -> Result<(), Error>
 where
     F: FnOnce(&Settings) -> Vec<AppRegistration>,
 {
@@ -71,7 +94,7 @@ where
     lahak_core::cli::commands::register(&mut commands);
     crate::server::register_cli_commands(&mut commands);
 
-    let args = Args::parse(&commands);
+    let args = Args::parse_with(&commands, metadata);
 
     // The check command must be able to report invalid production settings
     // rather than failing before it can run. Other commands validate first.
@@ -100,6 +123,12 @@ where
     }
 
     Ok(())
+}
+
+/// CLI identity used when the caller does not supply application metadata.
+fn default_cli_metadata() -> CliMetadata {
+    CliMetadata::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
+        .with_about(env!("CARGO_PKG_DESCRIPTION"))
 }
 
 /// Return whether the first non-option argument is the named command.

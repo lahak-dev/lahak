@@ -35,12 +35,12 @@ The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the
 built-in auth integration supplies `AuthAdminAuthorizer`.
 
 The `lahak-auth` integration bundles this wiring behind its `admin` feature.
-`lahak::server::build_application` — and therefore `lahak::run` — merges the
+`lahak::server::build_application` — and therefore `lahak::run!` — merges the
 admin router automatically when the `admin` feature is enabled:
 
 ```rust,ignore
 fn main() -> Result<(), lahak::Error> {
-    lahak::run(my_app::register_apps)
+    lahak::run!(my_app::register_apps)
 }
 ```
 

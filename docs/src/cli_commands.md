@@ -44,28 +44,35 @@ pub trait CliCommandHandler: Send + Sync {
 
 ### 3. Command Registration Flow
 
-1. **App Registration**: `lahak::run` calls the host's `register_apps` function,
+1. **App Registration**: `lahak::run!` calls the host's `register_apps` function,
    which calls each app's `register` function.
 2. **Command Registration**: `lahak-core` registers built-in commands, `lahak`
    registers `run-server`, and app commands come from `AppRegistration`.
-3. **CLI Building**: `Args::build_cli` builds Clap from the shared
+3. **CLI Building**: `Args::build_cli_with` builds Clap from the shared
    `CliCommandRegistry` and validates command-name conflicts.
-4. **Command Parsing and Dispatch**: `Args::parse` parses the command, and
+4. **Command Parsing and Dispatch**: `Args::parse_with` parses the command, and
    `CliCommandRegistry` routes it to its registered handler.
 
-Applications using `lahak::run` get this wiring automatically. A custom host
-that builds its own registry can register the same command:
+`lahak::run!` uses the calling package's Cargo name, version, and description
+for `--help` and `--version`. Applications using the plain `lahak::run`
+function get Lahak's own CLI identity; use `lahak::run_with` when you need
+explicit metadata.
+
+A custom host that builds its own registry can register the same commands:
 
 ```rust,ignore
 use lahak::core::app::CliCommandRegistry;
-use lahak::core::cli::args::Args;
+use lahak::core::cli::{Args, CliMetadata};
 
 let mut cli = CliCommandRegistry::default();
 cli.register_apps(&registrations)?;
 lahak::core::cli::commands::register(&mut cli);
 lahak::server::register_cli_commands(&mut cli);
 
-let args = Args::parse(&cli);
+let args = Args::parse_with(
+    &cli,
+    CliMetadata::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION")),
+);
 ```
 
 `AppRegistration::with_cli(...)` remains the app-facing API; apps do not need to
@@ -270,7 +277,7 @@ app's domain:
 
 ```
 main.rs
-  ├─→ lahak::run(register_apps)
+  ├─→ lahak::run!(register_apps)
   │     ├─→ Load configuration and initialize tracing
   │     ├─→ Call the host's register_apps
   │     │     ├─→ auth::register → auth routes, CLI commands, and admin modules

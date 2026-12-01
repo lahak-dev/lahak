@@ -4,6 +4,37 @@ use clap::{Arg, ArgMatches, Command};
 
 use crate::app::CliCommandRegistry;
 
+/// Identity displayed by the shared CLI's `--help` and `--version` output.
+///
+/// App entry points usually get this from Cargo metadata through
+/// [`crate::cli::args::Args::parse_with`] or the `lahak::run!` macro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CliMetadata {
+    /// Command name shown by `--version`.
+    pub name: &'static str,
+    /// Version shown by `--version`.
+    pub version: &'static str,
+    /// Optional description shown at the top of `--help`.
+    pub about: Option<&'static str>,
+}
+
+impl CliMetadata {
+    /// Create metadata without a description.
+    pub const fn new(name: &'static str, version: &'static str) -> Self {
+        Self {
+            name,
+            version,
+            about: None,
+        }
+    }
+
+    /// Attach a description. An empty description is treated as absent.
+    pub const fn with_about(mut self, about: &'static str) -> Self {
+        self.about = if about.is_empty() { None } else { Some(about) };
+        self
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Args {
     pub config: Option<PathBuf>,
@@ -12,20 +43,38 @@ pub struct Args {
 }
 
 impl Args {
-    /// Build the CLI from the unified host and app command registry.
+    /// Build the CLI using `lahak-core`'s own identity.
+    ///
+    /// Hosts that want their application name and version displayed should use
+    /// [`Args::build_cli_with`].
     pub fn build_cli(registry: &CliCommandRegistry) -> Command {
+        Self::build_cli_with(
+            registry,
+            CliMetadata::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION")),
+        )
+    }
+
+    /// Build the CLI from the unified host and app command registry.
+    pub fn build_cli_with(registry: &CliCommandRegistry, metadata: CliMetadata) -> Command {
         registry
             .validate()
             .expect("invalid CLI command registrations");
 
-        let mut cmd = clap::command!().arg_required_else_help(true).arg(
-            Arg::new("config")
-                .short('c')
-                .long("config")
-                .value_name("FILE")
-                .value_parser(clap::value_parser!(PathBuf))
-                .help("Path to configuration file"),
-        );
+        let mut cmd = Command::new(metadata.name)
+            .version(metadata.version)
+            .arg_required_else_help(true)
+            .arg(
+                Arg::new("config")
+                    .short('c')
+                    .long("config")
+                    .value_name("FILE")
+                    .value_parser(clap::value_parser!(PathBuf))
+                    .help("Path to configuration file"),
+            );
+
+        if let Some(about) = metadata.about {
+            cmd = cmd.about(about);
+        }
 
         for command in registry.command_definitions() {
             cmd = cmd.subcommand(command.clone());
@@ -34,9 +83,20 @@ impl Args {
         cmd
     }
 
-    /// Parse arguments using the unified host and app command registry.
+    /// Parse arguments using `lahak-core`'s own CLI identity.
+    ///
+    /// Hosts that want their application name and version displayed should use
+    /// [`Args::parse_with`].
     pub fn parse(registry: &CliCommandRegistry) -> Self {
-        let cli = Self::build_cli(registry);
+        Self::parse_with(
+            registry,
+            CliMetadata::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION")),
+        )
+    }
+
+    /// Parse arguments using the unified host and app command registry.
+    pub fn parse_with(registry: &CliCommandRegistry, metadata: CliMetadata) -> Self {
+        let cli = Self::build_cli_with(registry, metadata);
         let matches = cli.get_matches();
 
         let config = matches.get_one::<PathBuf>("config").cloned();
@@ -61,8 +121,31 @@ mod tests {
 
     use clap::{Arg, ArgMatches, Command};
 
-    use super::Args;
+    use super::{Args, CliMetadata};
     use crate::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
+
+    #[test]
+    fn build_cli_with_uses_host_metadata() {
+        let registry = CliCommandRegistry::default();
+        let cli = Args::build_cli_with(
+            &registry,
+            CliMetadata::new("my-site", "1.2.3").with_about("My Lahak site"),
+        );
+
+        assert_eq!(cli.get_name(), "my-site");
+        assert_eq!(cli.get_version(), Some("1.2.3"));
+        assert_eq!(
+            cli.get_about().map(ToString::to_string).as_deref(),
+            Some("My Lahak site")
+        );
+    }
+
+    #[test]
+    fn empty_cli_description_is_omitted() {
+        let metadata = CliMetadata::new("my-site", "1.2.3").with_about("");
+
+        assert_eq!(metadata.about, None);
+    }
 
     #[test]
     fn config_option_parses_as_a_path() {

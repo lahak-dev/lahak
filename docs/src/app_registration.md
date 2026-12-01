@@ -99,12 +99,12 @@ pub fn register_apps(settings: &Settings) -> Vec<AppRegistration> {
 }
 ```
 
-Pass that function to `lahak::run`, which validates the complete list, builds
+Pass that function to `lahak::run!`, which validates the complete list, builds
 the CLI registry, and dispatches:
 
 ```rust,ignore
 fn main() -> Result<(), lahak::Error> {
-    lahak::run(my_site::register_apps)
+    lahak::run!(my_site::register_apps)
 }
 ```
 
@@ -113,8 +113,9 @@ than ASCII letters, digits, hyphens, and underscores, duplicate IDs, and
 duplicate app CLI command names. App commands are added to the shared CLI
 registry with `lahak::core::app::CliCommandRegistry::register_apps`; core and
 host commands are registered with `CliCommandRegistry::register`. The host then
-calls `Args::build_cli` (or `Args::parse`) with the complete registry to
-validate command names, including conflicts between app and built-in commands.
+calls `Args::build_cli_with` (or `Args::parse_with`) with the complete registry
+and CLI metadata to validate command names, including conflicts between app and
+built-in commands.
 Custom hosts that build their own registry should validate the registrations
 before using them.
 

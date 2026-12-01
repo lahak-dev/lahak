@@ -353,7 +353,7 @@ impl HostCliCommandHandler for RunServerCommand {
 
 /// Register the framework's CLI commands.
 ///
-/// Applications using [`crate::run`] do not need to call this directly.
+/// Applications using [`crate::run!`] do not need to call this directly.
 pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
     registry.register(
         Command::new("run-server")

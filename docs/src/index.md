@@ -26,7 +26,7 @@ the parts that make it slow or opaque.
   security headers, host validation, request body limits, safe redirects, and
   login rate limiting are part of the framework rather than a checklist you
   remember later.
-- **Conventions with escape hatches.** `lahak::run` wires the normal path;
+- **Conventions with escape hatches.** `lahak::run!` wires the normal path;
   `run_async`, `build_application`, and the individual crates are there when an
   application needs a custom stack, and the admin can be disabled entirely.
 - **HTML first.** Server-rendered Askama templates, htmx in the default
@@ -38,7 +38,7 @@ the parts that make it slow or opaque.
 
 ## What's included
 
-- **Application shell** — a single `lahak::run` entry point, layered TOML and
+- **Application shell** — a single `lahak::run!` entry point, layered TOML and
   `LAHAK_*` environment configuration, a shared CLI with app-contributed
   commands, tracing, and live reload. See [Configuration](configuration.md) and
   [CLI commands](cli_commands.md).

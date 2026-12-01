@@ -11,6 +11,7 @@
 
 pub use lahak_auth::AuthSession;
 pub use lahak_core::app::{AppRegistration, CliCommandRegistry};
+pub use lahak_core::cli::CliMetadata;
 pub use lahak_core::configuration::Settings;
 pub use lahak_core::extractors::{TemplateMeta, TemplateMetaExtensions, TemplateMetaProvider};
 pub use lahak_core::i18n::CurrentLanguage;

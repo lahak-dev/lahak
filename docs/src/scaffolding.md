@@ -24,7 +24,7 @@ be published before a generated site can resolve them from crates.io.
 The generated site requires Rust 1.94.0 or newer.
 
 The generated site includes a homepage, authentication, and the admin site by
-default. Its `main.rs` delegates to `lahak::run`, which loads configuration,
+default. Its `main.rs` delegates to `lahak::run!`, which loads configuration,
 initializes tracing, registers the core, app, and `run-server` commands, and
 dispatches. Start it after configuring PostgreSQL:
 
