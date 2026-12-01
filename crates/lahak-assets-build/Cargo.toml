@@ -12,4 +12,4 @@ documentation.workspace = true
 
 [dependencies]
 flate2 = "1.1.9"
-lightningcss = "1.0.0-alpha.72"
+lightningcss = { version = "1.0.0-alpha.72", default-features = false }
