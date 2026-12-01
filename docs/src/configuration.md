@@ -79,6 +79,17 @@ output_dir = "public"
 
 [checks]
 silenced = []
+
+[email]
+backend = "smtp"
+from = "Example <no-reply@example.com>"
+host = "smtp.example.com"
+port = 587
+username = "smtp-user"
+password = "secret"
+tls = "starttls"
+timeout_secs = 10
+# file_path = "tmp/mail"
 ```
 
 ## Reference
@@ -171,6 +182,22 @@ catalog behavior.
 
 See [Collecting Static Assets](cli_commands.md#collecting-static-assets) for
 asset collection behavior.
+
+### `[email]`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `backend` | string | `"console"` | Delivery backend: `console`, `smtp`, `file`, `memory`, or `disabled`. |
+| `from` | string | `"Lahak <no-reply@localhost>"` | Default sender when a message does not set one. |
+| `host` | string | `"localhost"` | SMTP relay hostname. Required by the SMTP backend. |
+| `port` | integer | unset | SMTP port. Defaults to 587 for STARTTLS, 465 for implicit TLS, or 25 for plain SMTP. |
+| `username` | string | `""` | SMTP authentication username. |
+| `password` | string | `""` | SMTP authentication password. Redacted by `dump-config`. |
+| `tls` | string | `"starttls"` | `none`, `starttls`, or `implicit`. |
+| `file_path` | string or path | unset | Directory used by the file backend. Created if missing. |
+| `timeout_secs` | integer | unset | SMTP timeout in seconds. Must be greater than zero. |
+
+See [Email](email.md) for backends, custom delivery, and test capture.
 
 ### `[checks]`
 

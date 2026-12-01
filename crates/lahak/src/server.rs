@@ -25,6 +25,7 @@ use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::host_validation::{validate_host, AllowedHosts};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::http::trailing_slash::{self, TrailingSlash};
+use lahak_core::mail::{build_mailers, Mailers};
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
 
@@ -33,9 +34,31 @@ use lahak_core::static_assets::CoreAssets;
 /// The returned router is not served yet; callers can pass it to
 /// [`lahak_core::cli::run_server::run_server`] or serve it themselves. This is
 /// also the entry point used by integration tests that need a live app.
+///
+/// The default mailer is built from [`Settings::email`]. Use
+/// [`build_application_with_mailers`] to inject a different mailer, such as an
+/// in-memory mailer in tests.
 pub async fn build_application(
     settings: &Settings,
     registrations: &[AppRegistration],
+) -> (TcpListener, Router, PostgresStore) {
+    if let Err(error) = settings.validate() {
+        panic!("invalid application settings: {error}");
+    }
+
+    let mailers = build_mailers(&settings.email)
+        .unwrap_or_else(|error| panic!("could not build email mailers: {error}"));
+    build_application_with_mailers(settings, registrations, mailers).await
+}
+
+/// Build the default Lahak application router with explicit mailers.
+///
+/// This is useful for tests that need to capture outgoing email and for hosts
+/// that configure mailers programmatically.
+pub async fn build_application_with_mailers(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+    mailers: Mailers,
 ) -> (TcpListener, Router, PostgresStore) {
     if let Err(error) = settings.validate() {
         panic!("invalid application settings: {error}");
@@ -94,6 +117,7 @@ pub async fn build_application(
         db_pool: db_pool.clone(),
         supported_languages: AppState::supported_languages(settings),
         template_meta_providers: Arc::new(template_meta_providers),
+        mailers,
     };
 
     let mut routes = lahak_core::app::get_routes(registrations);

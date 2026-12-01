@@ -16,7 +16,7 @@ pub use lahak_admin as admin;
 pub use lahak_auth as auth;
 pub use lahak_core as core;
 
-pub use lahak_core::{i18n, i18n_args};
+pub use lahak_core::{i18n, i18n_args, mail};
 pub use lahak_derive::{CsrfProtected, FromRow, LahakForm, TemplateResponse};
 
 pub use askama;
@@ -27,6 +27,6 @@ pub mod prelude;
 pub mod server;
 
 pub use run::{run, run_async, Error};
-pub use server::build_application;
+pub use server::{build_application, build_application_with_mailers};
 
 mod run;

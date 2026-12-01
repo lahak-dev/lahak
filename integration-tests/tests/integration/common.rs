@@ -4,6 +4,7 @@ use lahak_demo::auth::backend::DatabaseBackend;
 use lahak_demo::auth::models::Permission;
 use lahak_demo::core::configuration::{get_configuration, Settings};
 use lahak_demo::core::db::{get_db_conn, ConnOpts};
+use lahak_demo::core::mail::{Inbox, Mailers};
 use lahak_demo::core::telemetry::{get_subscriber, init_subscriber};
 use lahak_demo::register_apps;
 use lahak_demo::{auth::models::User, core::configuration::settings::DatabaseSettings};
@@ -34,6 +35,8 @@ pub struct TestContext {
     pub url: String,
     pub settings: Settings,
     pub db_pool: PgPool,
+    pub mailers: Mailers,
+    pub inbox: Inbox,
     server_handle: JoinHandle<()>,
 }
 
@@ -48,11 +51,13 @@ impl AsyncTestContext for TestContext {
     async fn setup() -> TestContext {
         let settings = get_tests_configuration();
         let db_pool = configure_database(&settings).await;
-        let (url, server_handle) = spawn_test_app(&settings).await;
+        let (url, server_handle, mailers, inbox) = spawn_test_app_with_mailers(&settings).await;
         TestContext {
             url,
             settings,
             db_pool,
+            mailers,
+            inbox,
             server_handle,
         }
     }
@@ -95,10 +100,17 @@ fn test_config_path() -> Option<PathBuf> {
 }
 
 /// Spawn the axum app with the desired configuration, returns the
-/// URL for the launched host and a handle to the server task
-pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>) {
+/// URL for the launched host and a handle to the server task.
+///
+/// Email is captured in memory so tests can inspect messages when needed.
+pub async fn spawn_test_app_with_mailers(
+    configuration: &Settings,
+) -> (String, JoinHandle<()>, Mailers, Inbox) {
     let registrations = register_apps(configuration);
-    let (listener, app, _) = lahak::build_application(configuration, &registrations).await;
+    let (mailers, inbox) = Mailers::memory("Lahak Tests <tests@example.com>")
+        .expect("test mailer configuration must be valid");
+    let (listener, app, _) =
+        lahak::build_application_with_mailers(configuration, &registrations, mailers.clone()).await;
     let port = listener.local_addr().unwrap().port();
 
     let server_handle = tokio::spawn(async move {
@@ -110,7 +122,18 @@ pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>
         .unwrap();
     });
 
-    (format!("http://127.0.0.1:{port}"), server_handle)
+    (
+        format!("http://127.0.0.1:{port}"),
+        server_handle,
+        mailers,
+        inbox,
+    )
+}
+
+/// Spawn the axum app without returning the test email inbox.
+pub async fn spawn_test_app(configuration: &Settings) -> (String, JoinHandle<()>) {
+    let (url, server_handle, _mailers, _inbox) = spawn_test_app_with_mailers(configuration).await;
+    (url, server_handle)
 }
 
 /// Close test connections and drop the per-test database.

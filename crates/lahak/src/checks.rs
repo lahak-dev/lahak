@@ -11,6 +11,7 @@ use lahak_core::app::{validate_registrations, AppRegistration, HostCliCommandHan
 use lahak_core::checks::{
     fails_at, Check, CheckContext, CheckLevel, CheckMessage, CheckOptions, CheckRegistry,
 };
+use lahak_core::configuration::settings::{EmailBackendKind, EmailTls};
 use lahak_core::configuration::Settings;
 use lahak_core::db::{try_get_db_conn, ConnOpts};
 use lahak_core::http::owasp_headers;
@@ -60,6 +61,13 @@ impl Check for ConfigChecks {
                     format!("invalid admin_url `{admin_url}`"),
                 )
                 .hint("Use a local path such as `/admin`, not `/`, `//`, or a traversal path."),
+            );
+        }
+
+        if let Err(error) = settings.email.validate() {
+            messages.push(
+                CheckMessage::new(CheckLevel::Error, "lahak.config.E003", error)
+                    .hint("Fix the [email] configuration before starting the server."),
             );
         }
 
@@ -406,6 +414,45 @@ impl Check for DeployConfigChecks {
                     "application.base_url is not HTTPS",
                 )
                 .hint("Set base_url to the public HTTPS URL."),
+            );
+        }
+
+        match settings.email.backend {
+            EmailBackendKind::Console | EmailBackendKind::File | EmailBackendKind::Memory => {
+                messages.push(
+                    CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.config.W006",
+                        format!(
+                            "email.backend `{}` is not suitable for production",
+                            settings.email.backend.as_str()
+                        ),
+                    )
+                    .hint("Configure the SMTP backend or a provider backend in deployment."),
+                );
+            }
+            EmailBackendKind::Disabled => {
+                messages.push(
+                    CheckMessage::new(
+                        CheckLevel::Warning,
+                        "lahak.config.W007",
+                        "email.backend is disabled",
+                    )
+                    .hint("Enable email if the deployment uses registration or notifications."),
+                );
+            }
+            EmailBackendKind::Smtp => {}
+        }
+
+        if settings.email.backend == EmailBackendKind::Smtp && settings.email.tls == EmailTls::None
+        {
+            messages.push(
+                CheckMessage::new(
+                    CheckLevel::Warning,
+                    "lahak.config.W008",
+                    "email.tls is `none` for the SMTP backend",
+                )
+                .hint("Use STARTTLS or implicit TLS in deployment."),
             );
         }
 
@@ -879,6 +926,16 @@ mod tests {
         assert!(messages
             .iter()
             .any(|message| message.id == "lahak.config.E002"));
+    }
+
+    #[tokio::test]
+    async fn invalid_email_configuration_is_an_error() {
+        let mut settings = Settings::default();
+        settings.email.backend = lahak_core::configuration::settings::EmailBackendKind::File;
+        let messages = config_messages(&settings).await;
+        assert!(messages
+            .iter()
+            .any(|message| message.id == "lahak.config.E003"));
     }
 
     #[tokio::test]

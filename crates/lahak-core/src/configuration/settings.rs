@@ -1,8 +1,10 @@
 //! Application settings loaded from defaults, files, and environment variables.
 
 use super::defaults;
+use crate::mail::EmailAddress;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use std::time::Duration;
 
 /// Top-level application configuration, grouped by section.
 #[derive(Deserialize, Serialize, Clone, Default)]
@@ -18,6 +20,8 @@ pub struct Settings {
     pub staticfiles: StaticFilesSettings,
     /// Project check configuration.
     pub checks: ChecksSettings,
+    /// Outgoing email settings.
+    pub email: EmailSettings,
 }
 
 /// Configuration for `lahak check`.
@@ -26,6 +30,147 @@ pub struct Settings {
 pub struct ChecksSettings {
     /// Check IDs that should be suppressed from output.
     pub silenced: Vec<String>,
+}
+
+/// Built-in email delivery backends.
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum EmailBackendKind {
+    /// Print formatted messages to standard output.
+    #[default]
+    Console,
+    /// Deliver through an SMTP relay.
+    Smtp,
+    /// Write messages to a directory as `.eml` files.
+    File,
+    /// Capture messages in memory.
+    Memory,
+    /// Reject every message.
+    Disabled,
+}
+
+impl EmailBackendKind {
+    /// Stable configuration name for diagnostics.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Console => "console",
+            Self::Smtp => "smtp",
+            Self::File => "file",
+            Self::Memory => "memory",
+            Self::Disabled => "disabled",
+        }
+    }
+}
+
+/// TLS mode for the SMTP backend.
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum EmailTls {
+    /// Plain SMTP, suitable only for local development relays.
+    None,
+    /// Upgrade the connection with STARTTLS.
+    #[default]
+    #[serde(alias = "start_tls", alias = "tls")]
+    StartTls,
+    /// Connect with implicit TLS (SMTPS).
+    #[serde(alias = "ssl")]
+    Implicit,
+}
+
+/// Outgoing email settings.
+#[derive(Deserialize, Serialize, Clone)]
+#[serde(default)]
+pub struct EmailSettings {
+    /// Selected delivery backend.
+    pub backend: EmailBackendKind,
+    /// Default sender used when a message does not set one explicitly.
+    pub from: String,
+    /// SMTP relay hostname.
+    pub host: String,
+    /// SMTP relay port. When omitted, the port is derived from `tls`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    /// SMTP authentication username.
+    pub username: String,
+    /// SMTP authentication password.
+    pub password: String,
+    /// SMTP TLS mode.
+    pub tls: EmailTls,
+    /// Directory used by the file backend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_path: Option<PathBuf>,
+    /// SMTP timeout in seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
+}
+
+impl EmailSettings {
+    /// Effective SMTP port, applying the TLS mode's conventional default.
+    pub fn effective_port(&self) -> u16 {
+        self.port.unwrap_or(match self.tls {
+            EmailTls::Implicit => 465,
+            EmailTls::StartTls => 587,
+            EmailTls::None => 25,
+        })
+    }
+
+    /// Configured SMTP timeout.
+    pub fn timeout(&self) -> Option<Duration> {
+        self.timeout_secs.map(Duration::from_secs)
+    }
+
+    /// Validate the selected backend's required settings.
+    pub fn validate(&self) -> Result<(), String> {
+        EmailAddress::parse(&self.from)
+            .map_err(|error| format!("email.from is invalid: {error}"))?;
+
+        if self.port == Some(0) {
+            return Err("email.port must be greater than zero".to_owned());
+        }
+
+        if self.timeout_secs == Some(0) {
+            return Err("email.timeout_secs must be greater than zero".to_owned());
+        }
+
+        match self.backend {
+            EmailBackendKind::Smtp => {
+                if self.host.trim().is_empty() {
+                    return Err("email.host is required for the SMTP backend".to_owned());
+                }
+                if self.username.is_empty() && !self.password.is_empty() {
+                    return Err("email.username is required when email.password is set".to_owned());
+                }
+            }
+            EmailBackendKind::File => {
+                if self
+                    .file_path
+                    .as_ref()
+                    .is_none_or(|path| path.as_os_str().is_empty())
+                {
+                    return Err("email.file_path is required for the file backend".to_owned());
+                }
+            }
+            EmailBackendKind::Console | EmailBackendKind::Memory | EmailBackendKind::Disabled => {}
+        }
+
+        Ok(())
+    }
+}
+
+impl Default for EmailSettings {
+    fn default() -> Self {
+        Self {
+            backend: EmailBackendKind::Console,
+            from: defaults::DEFAULT_EMAIL_FROM.to_string(),
+            host: defaults::DEFAULT_EMAIL_HOST.to_string(),
+            port: None,
+            username: String::new(),
+            password: String::new(),
+            tls: EmailTls::StartTls,
+            file_path: None,
+            timeout_secs: None,
+        }
+    }
 }
 
 impl Settings {
@@ -75,6 +220,8 @@ impl Settings {
                 ));
             }
         }
+
+        self.email.validate()?;
 
         Ok(())
     }
@@ -240,7 +387,10 @@ impl Default for DatabaseSettings {
 
 #[cfg(test)]
 mod tests {
-    use super::{ApplicationSettings, Settings, StaticFilesSettings};
+    use super::{
+        ApplicationSettings, EmailBackendKind, EmailSettings, EmailTls, Settings,
+        StaticFilesSettings,
+    };
 
     #[test]
     fn append_slash_is_enabled_by_default() {
@@ -295,5 +445,93 @@ mod tests {
         settings.application.max_request_body_bytes = 0;
 
         assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn email_defaults_are_development_friendly() {
+        let email = EmailSettings::default();
+
+        assert_eq!(email.backend, EmailBackendKind::Console);
+        assert_eq!(email.tls, EmailTls::StartTls);
+        assert_eq!(email.effective_port(), 587);
+        assert!(email.validate().is_ok());
+    }
+
+    #[test]
+    fn smtp_requires_a_host() {
+        let mut email = EmailSettings {
+            backend: EmailBackendKind::Smtp,
+            ..EmailSettings::default()
+        };
+        email.host.clear();
+
+        assert!(email.validate().is_err());
+    }
+
+    #[test]
+    fn file_backend_requires_a_path() {
+        let email = EmailSettings {
+            backend: EmailBackendKind::File,
+            ..EmailSettings::default()
+        };
+
+        assert!(email.validate().is_err());
+    }
+
+    #[test]
+    fn email_from_must_be_valid() {
+        let email = EmailSettings {
+            from: "not an address".to_owned(),
+            ..EmailSettings::default()
+        };
+
+        assert!(email.validate().is_err());
+    }
+
+    #[test]
+    fn tls_modes_have_conventional_default_ports() {
+        assert_eq!(
+            EmailSettings {
+                tls: EmailTls::Implicit,
+                ..EmailSettings::default()
+            }
+            .effective_port(),
+            465
+        );
+        assert_eq!(
+            EmailSettings {
+                tls: EmailTls::None,
+                ..EmailSettings::default()
+            }
+            .effective_port(),
+            25
+        );
+        assert_eq!(
+            EmailSettings {
+                port: Some(2525),
+                ..EmailSettings::default()
+            }
+            .effective_port(),
+            2525
+        );
+    }
+
+    #[test]
+    fn email_configuration_deserializes_backend_and_tls_names() {
+        let settings: Settings = toml::from_str(
+            r#"
+            [email]
+            backend = "smtp"
+            tls = "implicit"
+            host = "smtp.example.com"
+            port = 2525
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(settings.email.backend, EmailBackendKind::Smtp);
+        assert_eq!(settings.email.tls, EmailTls::Implicit);
+        assert_eq!(settings.email.host, "smtp.example.com");
+        assert_eq!(settings.email.port, Some(2525));
     }
 }

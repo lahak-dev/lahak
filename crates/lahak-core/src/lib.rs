@@ -9,6 +9,7 @@ pub mod extractors;
 pub mod forms;
 pub mod http;
 pub mod i18n;
+pub mod mail;
 pub mod messages;
 pub mod migrations;
 pub mod state;

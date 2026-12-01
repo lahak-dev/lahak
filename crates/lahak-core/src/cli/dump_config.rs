@@ -27,6 +27,7 @@ fn redacted(configuration: &Settings) -> Settings {
         .iter()
         .map(|_| String::from("********"))
         .collect();
+    config_for_display.email.password = String::from("********");
     config_for_display
 }
 
@@ -41,6 +42,7 @@ mod tests {
         settings.database.password = "db-password".to_owned();
         settings.application.secret_key = Some("application-secret".to_owned());
         settings.application.secret_key_fallbacks = vec!["fallback-secret".to_owned()];
+        settings.email.password = "smtp-password".to_owned();
 
         let display = redacted(&settings);
 
@@ -50,5 +52,6 @@ mod tests {
             display.application.secret_key_fallbacks,
             ["********".to_owned()]
         );
+        assert_eq!(display.email.password, "********");
     }
 }

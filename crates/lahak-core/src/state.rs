@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::configuration::Settings;
 use super::extractors::TemplateMetaProvider;
+use super::mail::{Mailer, Mailers};
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use sqlx::PgPool;
@@ -14,6 +15,19 @@ pub struct AppState {
     pub db_pool: PgPool,
     pub supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
     pub template_meta_providers: Arc<Vec<Arc<dyn TemplateMetaProvider>>>,
+    pub mailers: Mailers,
+}
+
+impl FromRef<AppState> for Mailer {
+    fn from_ref(state: &AppState) -> Self {
+        state.mailers.default().clone()
+    }
+}
+
+impl FromRef<AppState> for Mailers {
+    fn from_ref(state: &AppState) -> Self {
+        state.mailers.clone()
+    }
 }
 
 impl AppState {

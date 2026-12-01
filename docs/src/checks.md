@@ -60,11 +60,15 @@ Silencing a check does not change its severity; it only removes it from output.
 | --- | --- | --- |
 | `lahak.config.E001` | always | Invalid app registrations, duplicate IDs, or duplicate CLI commands |
 | `lahak.config.E002` | always | Invalid `admin_url` |
+| `lahak.config.E003` | always | Invalid `[email]` configuration |
 | `lahak.config.W001` | deploy | `production` is false |
 | `lahak.config.W002` | deploy | `debug` is true |
 | `lahak.config.W003` | deploy | `base_url` is not HTTPS |
 | `lahak.config.W004` | always | Invalid or duplicate i18n language/direction settings |
 | `lahak.config.W005` | always | `i18n.supported_languages` is empty |
+| `lahak.config.W006` | deploy | `email.backend` is console, file, or memory |
+| `lahak.config.W007` | deploy | Email delivery is disabled |
+| `lahak.config.W008` | deploy | SMTP is configured with `email.tls = "none"` |
 | `lahak.security.E001` | always/deploy | Master secret is missing, too short, or weak |
 | `lahak.security.E002` | always | Fallback secrets are configured without a current secret |
 | `lahak.security.W002` | always | A fallback secret is weak |
