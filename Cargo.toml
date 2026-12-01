@@ -12,6 +12,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
+version = "0.1.0"
 authors = ["Meir Kriheli <mkriheli@gmail.com>"]
 repository = "https://github.com/meirkriheli/lahak"
 homepage = "https://lahak.dev"

@@ -1,6 +1,6 @@
 [package]
 name = "lahak-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 rust-version = "1.94.0"
 description = "Reusable core components for Lahak applications"
@@ -57,4 +57,4 @@ validator = { version = "0.21.0", features = ["derive"] }
 rust-embed = { version = "8.12.0", features = ["mime-guess"] }
 
 [build-dependencies]
-lahak-assets-build = { path = "../lahak-assets-build" }
+lahak-assets-build = { path = "../lahak-assets-build", version = "0.1.0" }
