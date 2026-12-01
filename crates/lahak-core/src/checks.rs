@@ -11,10 +11,15 @@ use crate::configuration::Settings;
 /// Severity of a check message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CheckLevel {
+    /// Diagnostic detail.
     Debug,
+    /// Informational finding.
     Info,
+    /// Something that should be fixed.
     Warning,
+    /// A configuration or security error.
     Error,
+    /// A condition that must block deployment.
     Critical,
 }
 
@@ -52,14 +57,20 @@ impl fmt::Display for CheckLevel {
 /// One reportable result from a project check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckMessage {
+    /// Severity of the finding.
     pub level: CheckLevel,
+    /// Stable check identifier.
     pub id: &'static str,
+    /// Human-readable finding.
     pub message: String,
+    /// Suggested fix.
     pub hint: Option<String>,
+    /// Additional context, such as the offending value.
     pub context: Option<String>,
 }
 
 impl CheckMessage {
+    /// Create a finding.
     pub fn new(level: CheckLevel, id: &'static str, message: impl Into<String>) -> Self {
         Self {
             level,
@@ -70,11 +81,13 @@ impl CheckMessage {
         }
     }
 
+    /// Attach a suggested fix.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
     }
 
+    /// Attach additional context.
     pub fn context(mut self, context: impl Into<String>) -> Self {
         self.context = Some(context.into());
         self
@@ -83,7 +96,9 @@ impl CheckMessage {
 
 /// Context available to checks.
 pub struct CheckContext<'a> {
+    /// Loaded application settings.
     pub settings: &'a Settings,
+    /// Registered apps.
     pub registrations: &'a [AppRegistration],
     /// Present only when the user opted into database checks with `--database`.
     pub database: Option<&'a PgPool>,
@@ -121,10 +136,12 @@ pub struct CheckRegistry<'a> {
 }
 
 impl<'a> CheckRegistry<'a> {
+    /// Create an empty registry.
     pub fn new() -> Self {
         Self { checks: Vec::new() }
     }
 
+    /// Add a check to the registry.
     pub fn register(&mut self, check: &'a dyn Check) {
         self.checks.push(check);
     }

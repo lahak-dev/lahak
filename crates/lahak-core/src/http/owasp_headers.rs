@@ -5,7 +5,9 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderValue};
 
 const CACHE_CONTROL_DEFAULT: &str = "no-store, max-age=0";
+/// Name of the `Clear-Site-Data` response header.
 pub const CLEAR_SITE_DATA: &str = "clear-site-data";
+/// Default `Clear-Site-Data` value used for login and logout responses.
 pub const CLEAR_SITE_DATA_DEFAULT: &str = r#""cache","cookies","storage""#;
 const CONTENT_SECURITY_POLICY_DEFAULT: &str = "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; child-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests; block-all-mixed-content";
 const CROSS_ORIGIN_EMBEDDER_POLICY: &str = "cross-origin-embedder-policy";
@@ -24,6 +26,7 @@ const X_FRAME_OPTIONS_DEFAULT: &str = "deny";
 const X_PERMITTED_CROSS_DOMAIN_POLICIES: &str = "x-permitted-cross-domain-policies";
 const X_PERMITTED_CROSS_DOMAIN_POLICIES_DEFAULT: &str = "none";
 
+/// Build the default production security header set.
 pub fn headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.reserve(12);

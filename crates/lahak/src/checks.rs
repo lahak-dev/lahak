@@ -794,6 +794,7 @@ impl HostCliCommandHandler for CheckCommand {
     }
 }
 
+/// Build the `check` command definition.
 pub fn check_command() -> Command {
     Command::new("check")
         .about("Check the project for common configuration and security problems")
@@ -841,6 +842,7 @@ pub async fn run_server_checks(
     run_checks(settings, registrations, deploy, Vec::new(), None).await
 }
 
+/// Print check messages to standard output.
 pub fn print_check_messages(messages: &[CheckMessage]) {
     print_messages(messages);
 }

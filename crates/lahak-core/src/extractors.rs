@@ -22,6 +22,7 @@ use serde_json::Value as JsonValue;
 use tower_sessions::Session;
 use unic_langid::{LanguageIdentifier, LanguageIdentifierError};
 
+/// Extracted form that verified its CSRF token before deserialization.
 pub struct CsrfProtectedForm<T>(pub T);
 
 /// The small, presentation-oriented subset of the authenticated user exposed
@@ -29,7 +30,9 @@ pub struct CsrfProtectedForm<T>(pub T);
 /// primitives from depending on a particular authentication implementation.
 #[derive(Clone, Debug)]
 pub struct TemplateUser {
+    /// Login name.
     pub username: String,
+    /// Email address.
     pub email: String,
 }
 

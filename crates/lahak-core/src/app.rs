@@ -262,36 +262,65 @@ impl AppRegistration {
 /// Errors found when validating a host's registered apps.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AppRegistrationError {
+    /// An app ID is empty.
     #[error("app ID must not be empty")]
     EmptyAppId,
+    /// An app ID contains unsupported characters.
     #[error("app ID `{0}` may contain only ASCII letters, digits, hyphens, and underscores")]
     InvalidAppId(String),
+    /// Two apps use the same ID.
     #[error("duplicate app ID `{0}`")]
     DuplicateAppId(String),
+    /// An app ID is reserved by the framework.
     #[error("app ID `{0}` is reserved for framework routes")]
     ReservedAppId(String),
+    /// A route name is invalid.
     #[error("invalid route name `{name}` in app `{app}`: {reason}")]
     InvalidRouteName {
+        /// App that owns the route.
         app: String,
+        /// Invalid route name.
         name: String,
+        /// Reason the name is invalid.
         reason: String,
     },
+    /// Two routes in one app use the same name.
     #[error("duplicate route name `{name}` in app `{app}`")]
-    DuplicateRouteName { app: String, name: String },
+    DuplicateRouteName {
+        /// App that owns the routes.
+        app: String,
+        /// Duplicate route name.
+        name: String,
+    },
+    /// A route path is invalid.
     #[error("invalid route path `{path}` in app `{app}`: {reason}")]
     InvalidRoutePath {
+        /// App that owns the route.
         app: String,
+        /// Invalid route path.
         path: String,
+        /// Reason the path is invalid.
         reason: String,
     },
+    /// Two apps register the same CLI command.
     #[error("CLI command `{command}` is registered by both `{first_app}` and `{second_app}`")]
     DuplicateCliCommand {
+        /// Duplicate command name.
         command: String,
+        /// First app that registered the command.
         first_app: String,
+        /// Second app that registered the command.
         second_app: String,
     },
+    /// An app uses a CLI command name reserved by the framework.
     #[error("app `{app}` uses reserved core CLI command name `{command}`")]
-    ReservedCliCommand { app: String, command: String },
+    ReservedCliCommand {
+        /// App that registered the command.
+        app: String,
+        /// Reserved command name.
+        command: String,
+    },
+    /// The host registers the same core command twice.
     #[error("core CLI command `{0}` is registered more than once")]
     DuplicateCoreCliCommand(String),
 }
@@ -375,6 +404,7 @@ pub fn validate_registrations(
 /// Trait for handling CLI commands from an app.
 #[async_trait::async_trait]
 pub trait CliCommandHandler: Send + Sync {
+    /// Handle one of the app's CLI commands.
     async fn handle_command(
         &self,
         command_name: &str,
@@ -389,6 +419,7 @@ pub trait CliCommandHandler: Send + Sync {
 /// useful for commands such as migrations and static asset collection.
 #[async_trait::async_trait]
 pub trait HostCliCommandHandler: Send + Sync {
+    /// Handle one of the host's CLI commands.
     async fn handle_command(
         &self,
         command_name: &str,
@@ -526,6 +557,7 @@ impl CliCommandRegistry {
     }
 }
 
+/// Merge every app's routes, nesting them below each app's URL root.
 pub fn get_routes(registrations: &[AppRegistration]) -> Router<AppState> {
     registrations.iter().fold(Router::new(), |router, app| {
         let app_routes = app
@@ -544,6 +576,8 @@ pub fn get_routes(registrations: &[AppRegistration]) -> Router<AppState> {
     })
 }
 
+/// Insert any permissions contributed by registered apps that are not yet
+/// present in the database.
 pub async fn ensure_permissions(db_pool: PgPool, registrations: &[AppRegistration]) {
     let permissions: Vec<String> = registrations
         .iter()

@@ -5,13 +5,21 @@ use lahak_core::{
     state::AppState,
 };
 
+/// CRUD adapters from module metadata to admin pages.
 pub mod adapter;
+/// Admin error types.
 pub mod errors;
+/// Admin request extractors.
 pub mod extractors;
+/// Admin operation history.
 pub mod history;
+/// Admin list state, pagination, filters, and rendering.
 pub mod list;
+/// The admin module contract.
 pub mod module;
+/// Admin HTTP routes.
 pub mod routes;
+/// Admin page templates and rendering contexts.
 pub mod templates;
 
 use lahak_core::urls::{RouteManifest, UrlArgs};
@@ -98,6 +106,7 @@ pub fn route_manifest(registrations: &[AppRegistration]) -> RouteManifest {
 /// Human-readable names for the standard actions, used by checks and docs.
 pub const STANDARD_ROUTE_ACTIONS: &[&str] = &["changelist", "add", "change", "delete", "history"];
 
+/// A mounted admin site containing route metadata for registered modules.
 pub struct AdminSite {
     routes: Router<AppState>,
     metadata: Vec<&'static AdminMeta>,
@@ -124,6 +133,7 @@ impl AdminSite {
             })
     }
 
+    /// Mount an admin module's routes and metadata.
     pub fn register(mut self, module: &dyn AdminModule) -> Self {
         self.routes = self.routes.nest(
             &format!("/{}/", module.metadata().model_name),
@@ -133,6 +143,7 @@ impl AdminSite {
         self
     }
 
+    /// Build the admin router with module metadata available to handlers.
     pub fn routes(&self) -> Router<AppState> {
         self.routes
             .clone()

@@ -19,6 +19,7 @@ use crate::i18n;
 pub struct Choices(pub Vec<(String, String)>);
 
 impl Choices {
+    /// Build a choice list from `(value, label)` pairs.
     pub fn new(choices: impl Into<Vec<(String, String)>>) -> Self {
         Self(choices.into())
     }
@@ -40,6 +41,7 @@ impl<'de> Deserialize<'de> for Choices {
 
 /// A type usable as the source named by `#[widget(options = "...")]`.
 pub trait ChoicesSource {
+    /// Return the available `(value, label)` choices.
     fn choices(&self) -> Vec<(String, String)>;
 }
 
@@ -62,6 +64,7 @@ pub struct Attrs {
 }
 
 impl Attrs {
+    /// Create an empty attribute set.
     pub fn new() -> Self {
         Self::default()
     }
@@ -77,10 +80,12 @@ impl Attrs {
         }
     }
 
+    /// Return all attributes in insertion order.
     pub fn pairs(&self) -> &[(String, String)] {
         &self.pairs
     }
 
+    /// Return the value of an attribute, if present.
     pub fn get(&self, name: &str) -> Option<&str> {
         self.pairs
             .iter()
@@ -88,10 +93,12 @@ impl Attrs {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Return whether no attributes are set.
     pub fn is_empty(&self) -> bool {
         self.pairs.is_empty()
     }
 
+    /// Merge an iterator of attributes into this set.
     pub fn extend<I, K, V>(&mut self, attrs: I)
     where
         I: IntoIterator<Item = (K, V)>,
@@ -107,31 +114,38 @@ impl Attrs {
 /// CSS and JavaScript assets declared by a widget.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Media {
+    /// Stylesheet paths required by the widget.
     pub css: Vec<String>,
+    /// Script paths required by the widget.
     pub js: Vec<String>,
 }
 
 impl Media {
+    /// Create an empty media list.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Add a stylesheet path.
     pub fn with_css(mut self, path: impl Into<String>) -> Self {
         self.css.push(path.into());
         self
     }
 
+    /// Add a script path.
     pub fn with_js(mut self, path: impl Into<String>) -> Self {
         self.js.push(path.into());
         self
     }
 
+    /// Merge another media list into this one.
     pub fn merge(mut self, other: Media) -> Self {
         self.css.extend(other.css);
         self.js.extend(other.js);
         self
     }
 
+    /// Return whether the list contains no assets.
     pub fn is_empty(&self) -> bool {
         self.css.is_empty() && self.js.is_empty()
     }
@@ -154,14 +168,17 @@ pub trait Widget: Debug + Send + Sync + 'static {
         render_field_layout(field, control, meta)
     }
 
+    /// Return the CSS and JavaScript assets required by the widget.
     fn media(&self) -> Media {
         Media::default()
     }
 
+    /// Return whether the widget requires `multipart/form-data` encoding.
     fn needs_multipart(&self) -> bool {
         false
     }
 
+    /// Return whether the `required` HTML attribute should be rendered.
     fn use_required_attribute(&self) -> bool {
         true
     }
@@ -174,42 +191,61 @@ pub trait Widget: Debug + Send + Sync + 'static {
 /// carries the current value, selected choices, and errors.
 #[derive(Clone, Debug)]
 pub struct BoundField<'a> {
+    /// Widget used to render the field.
     pub widget: Arc<dyn Widget>,
+    /// HTML `id` for the field control.
     pub id: String,
+    /// Form field name.
     pub name: String,
+    /// Human-readable label.
     pub label: String,
+    /// Optional help text shown below the control.
     pub help_text: Option<String>,
+    /// Current submitted or initial value.
     pub value: String,
+    /// Whether a checkbox or radio control is selected.
     pub checked: bool,
+    /// Whether the field is required.
     pub required: bool,
+    /// Whether the field is disabled.
     pub disabled: bool,
+    /// Whether the field is read-only.
     pub readonly: bool,
+    /// Available `(value, label)` choices.
     pub options: Vec<(String, String)>,
+    /// Values selected in a multiple-choice control.
     pub selected_values: Vec<String>,
+    /// Validation errors attached to this field.
     pub errors: Option<&'a [ValidationError]>,
 }
 
 impl<'a> BoundField<'a> {
+    /// Return whether the field has validation errors.
     pub fn has_errors(&self) -> bool {
         self.errors.is_some_and(|errors| !errors.is_empty())
     }
 
+    /// Return the field's validation errors, if any.
     pub fn get_errors(&self) -> Option<&'a [ValidationError]> {
         self.errors.filter(|errors| !errors.is_empty())
     }
 
+    /// Return the help text, if present.
     pub fn help_text(&self) -> Option<&str> {
         self.help_text.as_deref()
     }
 
+    /// Render the complete field through its widget.
     pub fn render(&self, meta: &TemplateMeta) -> String {
         self.widget.render(self, meta)
     }
 
+    /// Render only the field's HTML control.
     pub fn render_control(&self, meta: &TemplateMeta) -> String {
         self.widget.render_control(self, meta)
     }
 
+    /// Return the media required by the field's widget.
     pub fn media(&self) -> Media {
         self.widget.media()
     }
@@ -228,6 +264,7 @@ impl<'a> BoundField<'a> {
             .unwrap_or_default()
     }
 
+    /// Return whether a choice value is selected.
     pub fn is_selected(&self, value: &str) -> bool {
         self.selected_values
             .iter()
@@ -235,10 +272,12 @@ impl<'a> BoundField<'a> {
             || self.value == value
     }
 
+    /// Return whether the field's widget requires multipart form encoding.
     pub fn is_multipart(&self) -> bool {
         self.widget.needs_multipart()
     }
 
+    /// Return whether the `required` attribute should be rendered.
     pub fn use_required_attribute(&self) -> bool {
         self.required && self.widget.use_required_attribute()
     }
@@ -247,15 +286,18 @@ impl<'a> BoundField<'a> {
 macro_rules! impl_widget_attrs {
     ($name:ident) => {
         impl $name {
+            /// Create the widget with default attributes.
             pub fn new() -> Self {
                 Self::default()
             }
 
+            /// Add or replace one HTML attribute.
             pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
                 self.attrs.set(name, value);
                 self
             }
 
+            /// Add or replace several HTML attributes.
             pub fn attrs<I, K, V>(mut self, attrs: I) -> Self
             where
                 I: IntoIterator<Item = (K, V)>,
@@ -271,6 +313,7 @@ macro_rules! impl_widget_attrs {
 
 macro_rules! input_widget {
     ($name:ident, $input_type:literal) => {
+        #[doc = concat!("An `<input type=\"", $input_type, "\">` widget.")]
         #[derive(Clone, Debug, Default)]
         pub struct $name {
             attrs: Attrs,
@@ -310,6 +353,7 @@ input_widget!(DateInput, "date");
 input_widget!(DateTimeInput, "datetime-local");
 input_widget!(TimeInput, "time");
 
+/// A hidden form input.
 #[derive(Clone, Debug, Default)]
 pub struct HiddenInput {
     attrs: Attrs,
@@ -348,6 +392,7 @@ pub struct DisplayText {
 }
 
 impl DisplayText {
+    /// Create a display widget with no link.
     pub fn new() -> Self {
         Self::default()
     }
@@ -387,6 +432,7 @@ impl Widget for DisplayText {
     }
 }
 
+/// A file upload input that requires multipart form encoding.
 #[derive(Clone, Debug, Default)]
 pub struct FileInput {
     attrs: Attrs,
@@ -413,6 +459,7 @@ impl Widget for FileInput {
     }
 }
 
+/// A single checkbox input.
 #[derive(Clone, Debug, Default)]
 pub struct CheckboxInput {
     attrs: Attrs,
@@ -440,6 +487,7 @@ impl Widget for CheckboxInput {
     }
 }
 
+/// A multiline text input.
 #[derive(Clone, Debug, Default)]
 pub struct Textarea {
     attrs: Attrs,
@@ -450,11 +498,13 @@ pub struct Textarea {
 impl_widget_attrs!(Textarea);
 
 impl Textarea {
+    /// Set the visible number of rows.
     pub fn rows(mut self, rows: u32) -> Self {
         self.rows = Some(rows);
         self
     }
 
+    /// Set the visible number of columns.
     pub fn cols(mut self, cols: u32) -> Self {
         self.cols = Some(cols);
         self
@@ -478,6 +528,7 @@ impl Widget for Textarea {
     }
 }
 
+/// A single-choice `<select>` widget.
 #[derive(Clone, Debug, Default)]
 pub struct Select {
     attrs: Attrs,
@@ -511,6 +562,7 @@ impl Widget for Select {
     }
 }
 
+/// A multiple-choice `<select>` widget.
 #[derive(Clone, Debug, Default)]
 pub struct SelectMultiple {
     attrs: Attrs,
@@ -535,6 +587,7 @@ impl Widget for SelectMultiple {
     }
 }
 
+/// A group of radio buttons for single-choice fields.
 #[derive(Clone, Debug, Default)]
 pub struct RadioSelect {
     attrs: Attrs,
@@ -562,6 +615,7 @@ impl Widget for RadioSelect {
     }
 }
 
+/// A group of checkboxes for multiple-choice fields.
 #[derive(Clone, Debug, Default)]
 pub struct CheckboxSelectMultiple {
     attrs: Attrs,

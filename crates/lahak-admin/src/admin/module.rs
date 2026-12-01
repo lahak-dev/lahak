@@ -24,12 +24,19 @@ use super::routes::{
 
 /// Data passed to form template methods for rendering add/edit pages.
 pub struct AdminFormContext<F: LahakForm> {
+    /// Request template metadata.
     pub meta: TemplateMeta,
+    /// Form state, when the module uses a Lahak form.
     pub form: Option<F>,
+    /// Whether this is an edit form rather than an add form.
     pub is_edit: bool,
+    /// Identifier of the edited item.
     pub item_id: Option<String>,
+    /// Localized action description.
     pub action_desc: String,
+    /// Breadcrumb `(label, url)` pairs.
     pub breadcrumbs: Vec<(String, String)>,
+    /// Whether the current user may delete the item.
     pub can_delete: bool,
 }
 
@@ -39,9 +46,13 @@ pub struct AdminFormContext<F: LahakForm> {
 /// [`AdminCrudModule::fieldsets`] keeps the flat form layout.
 #[derive(Clone, Copy, Debug)]
 pub struct AdminFieldset {
+    /// Fluent message ID used as the section title.
     pub title: Option<&'static str>,
+    /// Fluent message ID used as the section description.
     pub description: Option<&'static str>,
+    /// Extra CSS classes applied to the section.
     pub classes: &'static [&'static str],
+    /// Form field names rendered in the section.
     pub fields: &'static [&'static str],
 }
 
@@ -56,16 +67,19 @@ impl AdminFieldset {
         }
     }
 
+    /// Set the section description as a Fluent message ID.
     pub const fn description(mut self, description: &'static str) -> Self {
         self.description = Some(description);
         self
     }
 
+    /// Set extra CSS classes for the section.
     pub const fn classes(mut self, classes: &'static [&'static str]) -> Self {
         self.classes = classes;
         self
     }
 
+    /// Set the form fields rendered in the section.
     pub const fn fields(mut self, fields: &'static [&'static str]) -> Self {
         self.fields = fields;
         self
@@ -74,11 +88,14 @@ impl AdminFieldset {
 
 /// A link displayed alongside the standard admin form buttons.
 pub struct AdminFormAction {
+    /// Fluent message ID used as the action label.
     pub label: &'static str,
+    /// Target URL.
     pub url: String,
 }
 
 impl AdminFormAction {
+    /// Create a form action link.
     pub fn new(label: &'static str, url: impl Into<String>) -> Self {
         Self {
             label,
@@ -94,11 +111,14 @@ impl AdminFormAction {
 /// built-in forms return the created or updated ID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdminSubmitResult {
+    /// Identifier of the created or updated object.
     pub object_id: Option<String>,
+    /// Display representation of the affected object.
     pub object_repr: String,
 }
 
 impl AdminSubmitResult {
+    /// Record a successful creation.
     pub fn created(id: impl Into<String>, repr: impl Into<String>) -> Self {
         Self {
             object_id: Some(id.into()),
@@ -106,6 +126,7 @@ impl AdminSubmitResult {
         }
     }
 
+    /// Record a successful update.
     pub fn updated(id: impl Into<String>, repr: impl Into<String>) -> Self {
         Self {
             object_id: Some(id.into()),
@@ -125,6 +146,7 @@ impl AdminSubmitResult {
 /// Admin form that knows how to persist itself.
 #[async_trait::async_trait]
 pub trait AdminForm: LahakForm + CsrfProtected + Sync {
+    /// Persist the submitted form and return the affected object.
     async fn submit(
         &self,
         state: &AppState,
@@ -155,6 +177,7 @@ pub trait AdminForm: LahakForm + CsrfProtected + Sync {
     }
 }
 
+/// A form placeholder for admin modules that manage data without a Lahak form.
 #[derive(Default, serde::Deserialize, validator::Validate)]
 pub struct NoAdminForm {
     #[serde(skip)]
@@ -198,15 +221,19 @@ impl AdminForm for NoAdminForm {
     }
 }
 
+/// A typed CRUD admin module backed by a model and its forms.
 #[async_trait::async_trait]
 pub trait AdminCrudModule: Send + Sync + 'static {
+    /// Admin metadata describing the model, permissions, and routes.
     const META: &'static AdminMeta;
 
     /// Declarative list behavior. The default page size is used unless a module
     /// overrides it.
     const LIST: AdminListConfig = AdminListConfig::DEFAULT;
 
+    /// Form used on the add page.
     type AddForm: AdminForm + DeserializeOwned;
+    /// Form used on the edit page.
     type EditForm: AdminForm + DeserializeOwned;
 
     /// Whether this module supports changing existing items.
@@ -357,10 +384,12 @@ pub trait AdminCrudModule: Send + Sync + 'static {
         Ok(DateHierarchyOptions::default())
     }
 
+    /// Build the initial form for the add page.
     async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
         Ok(None)
     }
 
+    /// Build the initial form for editing an item.
     async fn get_edit_form(
         _state: &AppState,
         _id: &str,

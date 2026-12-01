@@ -43,6 +43,7 @@ use super::extractors::{
 };
 use super::reverse_url;
 
+/// Render the admin dashboard.
 pub async fn admin_index(
     State(state): State<AppState>,
     meta: TemplateMeta,
@@ -136,6 +137,7 @@ fn build_recent_actions(
         .collect()
 }
 
+/// Render a paginated CRUD list page.
 pub async fn admin_list<M: AdminCrudModule>(
     AdminListAccess::<M> { can_add, .. }: AdminListAccess<M>,
     State(state): State<AppState>,
@@ -237,6 +239,7 @@ fn history_page(raw_query: Option<&str>) -> usize {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Render an item's admin history page.
 pub async fn admin_item_history<M: AdminCrudModule>(
     _access: AdminHistoryAccess<M>,
     State(state): State<AppState>,
@@ -520,6 +523,7 @@ fn next_query_string(next: &str) -> String {
     format!("?{}", serializer.finish())
 }
 
+/// Render the create form for an admin module.
 pub async fn admin_item_new<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
@@ -548,6 +552,7 @@ pub async fn admin_item_new<M: AdminCrudModule>(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Render the edit form for an admin item.
 pub async fn admin_item_edit<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,
@@ -745,6 +750,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     }
 }
 
+/// Render the delete confirmation page for an admin item.
 pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
@@ -925,6 +931,7 @@ async fn record_history(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Delete an admin item.
 pub async fn admin_item_delete<M: AdminCrudModule>(
     _access: AdminDeleteAccess<M>,
     State(state): State<AppState>,
@@ -988,6 +995,7 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Handle the create form submission.
 pub async fn admin_item_add_post<M: AdminCrudModule>(
     _access: AdminAddAccess<M>,
     State(state): State<AppState>,
@@ -1015,6 +1023,7 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Handle the edit form submission.
 pub async fn admin_item_edit_post<M: AdminCrudModule>(
     _access: AdminChangeAccess<M>,
     State(state): State<AppState>,

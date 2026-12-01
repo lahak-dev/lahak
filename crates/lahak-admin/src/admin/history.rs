@@ -25,16 +25,21 @@ pub const OBJECT_REPR_MAX_CHARS: usize = 200;
 /// The kind of operation recorded in the admin log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AdminAction {
+    /// The object was created.
     Addition = 1,
+    /// The object was changed.
     Change = 2,
+    /// The object was deleted.
     Deletion = 3,
 }
 
 impl AdminAction {
+    /// Return the stored integer representation.
     pub const fn as_i16(self) -> i16 {
         self as i16
     }
 
+    /// Convert a stored integer back into an action.
     pub const fn from_i16(value: i16) -> Option<Self> {
         match value {
             1 => Some(Self::Addition),
@@ -44,14 +49,17 @@ impl AdminAction {
         }
     }
 
+    /// Return whether this is an addition.
     pub const fn is_addition(self) -> bool {
         matches!(self, Self::Addition)
     }
 
+    /// Return whether this is a change.
     pub const fn is_change(self) -> bool {
         matches!(self, Self::Change)
     }
 
+    /// Return whether this is a deletion.
     pub const fn is_deletion(self) -> bool {
         matches!(self, Self::Deletion)
     }
@@ -69,40 +77,59 @@ impl AdminAction {
 /// One stored operation.
 #[derive(Clone, Debug)]
 pub struct AdminLogEntry {
+    /// Time of the operation.
     pub action_time: OffsetDateTime,
+    /// User who performed the operation, if known.
     pub user_id: Option<Uuid>,
+    /// Username captured when the operation was recorded.
     pub username: Option<String>,
+    /// Model identifier associated with the operation.
     pub model_name: String,
+    /// Identifier of the affected object.
     pub object_id: Option<String>,
+    /// Display representation of the affected object.
     pub object_repr: String,
+    /// Kind of operation.
     pub action: AdminAction,
 }
 
 /// A new operation to append to the log.
 pub struct NewAdminLogEntry<'a> {
+    /// Administrator performing the operation.
     pub actor: AdminActor,
+    /// Model identifier associated with the operation.
     pub model_name: &'a str,
+    /// Identifier of the affected object.
     pub object_id: Option<&'a str>,
+    /// Display representation of the affected object.
     pub object_repr: &'a str,
+    /// Kind of operation.
     pub action: AdminAction,
 }
 
 /// A page of an object's history.
 #[derive(Clone, Debug)]
 pub struct AdminHistoryPage {
+    /// History entries on this page.
     pub entries: Vec<AdminLogEntry>,
+    /// Total number of entries for the object.
     pub total: usize,
+    /// Current page, starting at 1.
     pub page: usize,
+    /// Entries per page.
     pub per_page: usize,
 }
 
+/// Errors returned by admin history storage.
 #[derive(Debug, thiserror::Error)]
 pub enum AdminHistoryError {
+    /// The storage backend failed.
     #[error("admin history storage error: {0}")]
     Internal(String),
 }
 
 impl AdminHistoryError {
+    /// Wrap an internal storage error.
     pub fn internal(error: impl std::fmt::Display) -> Self {
         Self::Internal(error.to_string())
     }
@@ -115,12 +142,14 @@ impl AdminHistoryError {
 /// record or display operation history.
 #[async_trait]
 pub trait AdminHistory: Send + Sync + 'static {
+    /// Append one operation to the log.
     async fn record(
         &self,
         state: &AppState,
         entry: NewAdminLogEntry<'_>,
     ) -> Result<(), AdminHistoryError>;
 
+    /// Return the most recent operations performed by one user.
     async fn recent_for_user(
         &self,
         state: &AppState,
@@ -128,6 +157,7 @@ pub trait AdminHistory: Send + Sync + 'static {
         limit: usize,
     ) -> Result<Vec<AdminLogEntry>, AdminHistoryError>;
 
+    /// Return one page of history for an object.
     async fn object_history(
         &self,
         state: &AppState,
@@ -183,17 +213,29 @@ pub fn encode_path_segment(value: &str) -> String {
 /// Prepared pagination for the object history page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryPaginationView {
+    /// Current page, starting at 1.
     pub page: usize,
+    /// Total number of pages.
     pub total_pages: usize,
+    /// Total number of history entries.
     pub total: usize,
+    /// Numbered page links and ellipses.
     pub page_links: Vec<PageLink>,
+    /// Whether a previous page exists.
     pub has_previous: bool,
+    /// Whether a next page exists.
     pub has_next: bool,
+    /// URL for the previous page.
     pub previous_url: String,
+    /// URL for the next page.
     pub next_url: String,
+    /// Localized previous-page label.
     pub previous_label: String,
+    /// Localized next-page label.
     pub next_label: String,
+    /// Localized pagination label.
     pub pagination_label: String,
+    /// Localized entry-count text.
     pub entry_count_text: String,
 }
 

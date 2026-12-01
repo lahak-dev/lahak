@@ -1,15 +1,33 @@
+#![warn(missing_docs)]
+
+//! Authentication, users, permissions, sessions, and password reset for Lahak.
+//!
+//! The crate ships a built-in users and groups schema, database-backed
+//! authentication, login rate limiting, and routes for login, logout, and
+//! password reset. Enable the `admin` feature to register the built-in user and
+//! group admin modules.
+
+/// Built-in user and group administration modules.
 #[cfg(feature = "admin")]
 pub mod admin;
+/// Authentication backends and credentials.
 pub mod backend;
 mod cli;
+/// Authentication and user-management error types.
 pub mod errors;
+/// Login, registration, and password reset forms.
 pub mod forms;
 mod i18n;
 mod migrations;
+/// User, permission, and group models.
 pub mod models;
+/// Single-use password reset tokens.
 pub mod password_reset;
+/// Per-user and global login rate limiting.
 pub mod rate_limit;
+/// Login, logout, and password reset HTTP routes.
 pub mod routes;
+/// Session-backed authentication state.
 pub mod session;
 
 use axum::routing::get;
@@ -28,6 +46,8 @@ pub use password_reset::PasswordResetToken;
 pub use session::AuthSession;
 pub use uuid::Uuid;
 
+/// Register the authentication app with its routes, CLI commands, migrations,
+/// translations, and optional admin modules.
 pub fn register() -> AppRegistration {
     let (routes, url_routes) = AppRouter::new()
         .route("login", "/login", get(login).post(do_login))

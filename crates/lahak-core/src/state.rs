@@ -10,13 +10,20 @@ use axum::http::request::Parts;
 use sqlx::PgPool;
 use unic_langid::LanguageIdentifier;
 
+/// Shared application state passed to handlers and middleware.
 #[derive(Clone)]
 pub struct AppState {
+    /// Loaded configuration.
     pub settings: Settings,
+    /// PostgreSQL connection pool.
     pub db_pool: PgPool,
+    /// Parsed languages supported by the site.
     pub supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
+    /// Global template metadata providers.
     pub template_meta_providers: Arc<Vec<Arc<dyn TemplateMetaProvider>>>,
+    /// Configured email backends.
     pub mailers: Mailers,
+    /// Named route registry.
     pub urls: Arc<UrlRegistry>,
 }
 
@@ -33,6 +40,7 @@ impl FromRef<AppState> for Mailers {
 }
 
 impl AppState {
+    /// Parse the configured supported languages for request negotiation.
     pub fn supported_languages(settings: &Settings) -> Arc<Vec<(String, LanguageIdentifier)>> {
         Arc::new(
             settings

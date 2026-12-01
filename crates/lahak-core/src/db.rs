@@ -2,9 +2,12 @@ use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 
 use super::configuration::settings::DatabaseSettings;
 
+/// Whether a connection should select the configured application database.
 #[derive(PartialEq)]
 pub enum ConnOpts {
+    /// Connect to the configured application database.
     WithDB,
+    /// Connect to the `postgres` maintenance database.
     WithoutDB,
 }
 

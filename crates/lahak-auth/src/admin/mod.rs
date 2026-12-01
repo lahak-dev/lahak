@@ -1,4 +1,5 @@
 mod access;
+/// Admin forms for users and groups.
 pub mod forms;
 mod history;
 mod models;

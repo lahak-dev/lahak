@@ -22,8 +22,11 @@ pub const PASSWORD_RESET_TTL: Duration = Duration::from_secs(60 * 60);
 /// A persisted password reset token.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct PasswordResetToken {
+    /// Unique token record identifier.
     pub id: Uuid,
+    /// User the token belongs to.
     pub user_id: Uuid,
+    /// Time after which the token is no longer valid.
     pub expires_at: OffsetDateTime,
 }
 

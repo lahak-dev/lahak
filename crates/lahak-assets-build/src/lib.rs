@@ -1,3 +1,11 @@
+#![warn(missing_docs)]
+
+//! Build-time asset processing for Lahak applications.
+//!
+//! [`process_assets`] minifies CSS, gzip-compresses CSS and JavaScript, and
+//! copies the resulting files into a directory that can be embedded with
+//! `rust-embed`. Call it from a package build script.
+
 use std::{
     ffi::{OsStr, OsString},
     fs,

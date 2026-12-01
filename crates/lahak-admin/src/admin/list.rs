@@ -1,8 +1,9 @@
 //! Storage-neutral list state and pagination.
 //!
 //! The admin framework knows only how to describe a requested page and how to
-//! render the resulting list controls. Modules translate [`ListQuery`] into
-//! their own data-source calls and return a [`ListPage`].
+//! render the resulting list controls. Modules translate
+//! [`ListQuery`](crate::admin::list::ListQuery) into their own data-source
+//! calls and return a [`ListPage`](crate::admin::list::ListPage).
 
 use std::collections::BTreeMap;
 
@@ -27,15 +28,22 @@ pub const MAX_SEARCH_LENGTH: usize = 200;
 /// parameter to request a different size or to list every row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AdminListConfig {
+    /// Requested rows per page, clamped by [`AdminListConfig::page_size`].
     pub per_page: usize,
+    /// Columns the user may sort by.
     pub sortable_columns: &'static [&'static str],
+    /// Ordering applied when no explicit sort is requested.
     pub default_ordering: &'static [&'static str],
+    /// Single-select filters shown beside the list.
     pub filters: &'static [AdminListFilter],
+    /// Optional date field used for the calendar drill-down.
     pub date_hierarchy: Option<&'static str>,
+    /// Columns included in the search box.
     pub search_columns: &'static [&'static str],
 }
 
 impl AdminListConfig {
+    /// Default list behavior with no sorting, filters, or search.
     pub const DEFAULT: Self = Self {
         per_page: DEFAULT_PAGE_SIZE,
         sortable_columns: &[],
@@ -45,15 +53,18 @@ impl AdminListConfig {
         search_columns: &[],
     };
 
+    /// Create a configuration with the default page size and no options.
     pub const fn new() -> Self {
         Self::DEFAULT
     }
 
+    /// Set the requested page size.
     pub const fn per_page(mut self, per_page: usize) -> Self {
         self.per_page = per_page;
         self
     }
 
+    /// Declare the columns the user may sort by.
     pub const fn sortable(mut self, sortable_columns: &'static [&'static str]) -> Self {
         self.sortable_columns = sortable_columns;
         self
@@ -101,15 +112,20 @@ impl Default for AdminListConfig {
 /// A validated ordering directive for a module's own data source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListOrder {
+    /// Column to order by.
     pub column: String,
+    /// Whether the order is descending.
     pub descending: bool,
 }
 
 /// A calendar selection for the list's date hierarchy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DateSelection {
+    /// Selected year.
     pub year: i32,
+    /// Selected month, when drilling into a year.
     pub month: Option<u8>,
+    /// Selected day, when drilling into a month.
     pub day: Option<u8>,
 }
 
@@ -128,6 +144,7 @@ fn days_in_month(year: i32, month: u8) -> u8 {
 }
 
 impl DateSelection {
+    /// Select a whole year.
     pub const fn year(year: i32) -> Self {
         Self {
             year,
@@ -136,6 +153,7 @@ impl DateSelection {
         }
     }
 
+    /// Select one month of a year.
     pub const fn month(year: i32, month: u8) -> Self {
         Self {
             year,
@@ -144,6 +162,7 @@ impl DateSelection {
         }
     }
 
+    /// Select one day of a month.
     pub const fn day(year: i32, month: u8, day: u8) -> Self {
         Self {
             year,
@@ -201,12 +220,16 @@ impl DateSelection {
 /// One year, month, or day bucket supplied by a module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateBucket {
+    /// Bucket that this entry represents.
     pub selection: DateSelection,
+    /// Display label for the bucket.
     pub label: String,
+    /// Optional number of matching rows.
     pub count: Option<usize>,
 }
 
 impl DateBucket {
+    /// Create a bucket with no row count.
     pub fn new(selection: DateSelection, label: impl Into<String>) -> Self {
         Self {
             selection,
@@ -215,6 +238,7 @@ impl DateBucket {
         }
     }
 
+    /// Attach the number of matching rows to the bucket.
     pub fn with_count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
@@ -224,12 +248,16 @@ impl DateBucket {
 /// Date bucket options for the currently selected hierarchy level.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DateHierarchyOptions {
+    /// Year buckets.
     pub years: Vec<DateBucket>,
+    /// Month buckets for the selected year.
     pub months: Vec<DateBucket>,
+    /// Day buckets for the selected month.
     pub days: Vec<DateBucket>,
 }
 
 impl DateHierarchyOptions {
+    /// Return whether the hierarchy has no year buckets.
     pub fn is_empty(&self) -> bool {
         self.years.is_empty()
     }
@@ -238,55 +266,74 @@ impl DateHierarchyOptions {
 /// A rendered date hierarchy bucket.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateBucketView {
+    /// Display label, including the row count when known.
     pub label: String,
+    /// URL selecting this bucket.
     pub url: String,
+    /// Whether the bucket is on the path to the current selection.
     pub current: bool,
 }
 
 /// One row of date hierarchy buckets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateLevelView {
+    /// Buckets at this hierarchy level.
     pub buckets: Vec<DateBucketView>,
 }
 
 /// The rendered date hierarchy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateHierarchyView {
+    /// Localized hierarchy label.
     pub label: String,
+    /// URL that clears the date selection.
     pub clear_url: String,
+    /// Whether a date bucket is selected.
     pub has_selection: bool,
+    /// Hierarchy levels from year to day.
     pub levels: Vec<DateLevelView>,
 }
 
 /// A declarative single-select list filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AdminListFilter {
+    /// Query-string key used by this filter.
     pub key: &'static str,
+    /// Optional Fluent message ID used as the filter title.
     pub title: Option<&'static str>,
+    /// Filter behavior and available options.
     pub kind: AdminListFilterKind,
 }
 
+/// The kind of options a list filter offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AdminListFilterKind {
+    /// A true/false filter.
     Boolean,
+    /// A fixed set of choices.
     Choices(&'static [AdminFilterChoice]),
     /// Options are supplied by the module via `get_list_filter_options`.
     Dynamic,
 }
 
+/// One statically declared filter choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AdminFilterChoice {
+    /// Value stored in the query string.
     pub value: &'static str,
+    /// Display label.
     pub label: &'static str,
 }
 
 impl AdminFilterChoice {
+    /// Create a filter choice.
     pub const fn new(value: &'static str, label: &'static str) -> Self {
         Self { value, label }
     }
 }
 
 impl AdminListFilter {
+    /// Create a boolean filter.
     pub const fn boolean(key: &'static str) -> Self {
         Self {
             key,
@@ -295,6 +342,7 @@ impl AdminListFilter {
         }
     }
 
+    /// Create a filter with a fixed set of choices.
     pub const fn choices(key: &'static str, choices: &'static [AdminFilterChoice]) -> Self {
         Self {
             key,
@@ -303,6 +351,7 @@ impl AdminListFilter {
         }
     }
 
+    /// Create a filter whose options come from the module at request time.
     pub const fn dynamic(key: &'static str) -> Self {
         Self {
             key,
@@ -311,6 +360,7 @@ impl AdminListFilter {
         }
     }
 
+    /// Set the Fluent message ID used as the filter title.
     pub const fn title(mut self, title: &'static str) -> Self {
         self.title = Some(title);
         self
@@ -329,12 +379,16 @@ pub enum FilterLabel {
 /// A single option for a dynamic filter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FilterOption {
+    /// Value stored in the query string.
     pub value: String,
+    /// Display label.
     pub label: FilterLabel,
+    /// Optional number of matching rows.
     pub count: Option<usize>,
 }
 
 impl FilterOption {
+    /// Create a filter option with a display-ready label.
     pub fn text(value: impl Into<String>, label: impl Into<String>) -> Self {
         Self {
             value: value.into(),
@@ -343,6 +397,7 @@ impl FilterOption {
         }
     }
 
+    /// Create a filter option whose label is a Fluent message ID.
     pub fn message(value: impl Into<String>, label: &'static str) -> Self {
         Self {
             value: value.into(),
@@ -351,6 +406,7 @@ impl FilterOption {
         }
     }
 
+    /// Attach the number of matching rows to the option.
     pub fn with_count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
@@ -360,39 +416,55 @@ impl FilterOption {
 /// A validated filter selection passed to the module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListFilterValue {
+    /// Filter key.
     pub key: String,
+    /// Selected filter value.
     pub value: String,
 }
 
 /// One rendered filter option.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FilterOptionView {
+    /// Value submitted by the option.
     pub value: String,
+    /// Localized display label.
     pub label: String,
+    /// Whether the option is selected.
     pub selected: bool,
 }
 
 /// A rendered single-select filter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FilterView {
+    /// Filter key.
     pub key: String,
+    /// Localized filter title.
     pub title: String,
+    /// Whether the filter should render as a dropdown.
     pub dropdown: bool,
+    /// Selectable options.
     pub options: Vec<FilterOptionView>,
 }
 
 /// A storage-neutral request for one page of admin list rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListQuery {
+    /// Requested page, starting at 1.
     pub page: usize,
+    /// Rows per page.
     pub per_page: usize,
+    /// Ordering directives.
     pub ordering: Vec<ListOrder>,
+    /// Active filter selections.
     pub filters: Vec<ListFilterValue>,
+    /// Active date-hierarchy selection.
     pub date: Option<DateSelection>,
+    /// Search term, when search is enabled.
     pub search: Option<String>,
 }
 
 impl ListQuery {
+    /// Create a query for one page, clamping unsafe values.
     pub fn new(page: usize, per_page: usize) -> Self {
         Self {
             page: page.max(1),
@@ -404,21 +476,25 @@ impl ListQuery {
         }
     }
 
+    /// Set the ordering directives.
     pub fn with_ordering(mut self, ordering: Vec<ListOrder>) -> Self {
         self.ordering = ordering;
         self
     }
 
+    /// Set the active filter selections.
     pub fn with_filters(mut self, filters: Vec<ListFilterValue>) -> Self {
         self.filters = filters;
         self
     }
 
+    /// Set the active date-hierarchy selection.
     pub fn with_date(mut self, date: Option<DateSelection>) -> Self {
         self.date = date;
         self
     }
 
+    /// Set the search term.
     pub fn with_search(mut self, search: Option<String>) -> Self {
         self.search = search;
         self
@@ -444,6 +520,7 @@ impl ListQuery {
 
 /// Rows for one page plus the total number of matching rows.
 pub struct ListPage {
+    /// Rows for the requested page.
     pub rows: Vec<Value>,
     /// Number of rows matching the current list constraints.
     pub total: usize,
@@ -455,6 +532,7 @@ pub struct ListPage {
 }
 
 impl ListPage {
+    /// Create a page of rows with the total matching count.
     pub fn new(rows: Vec<Value>, total: usize) -> Self {
         Self {
             rows,
@@ -641,15 +719,20 @@ impl ListUrlState {
 pub struct PageLink {
     /// `None` represents an ellipsis between non-adjacent page numbers.
     pub number: Option<usize>,
+    /// URL for the page, empty for an ellipsis.
     pub url: String,
+    /// Whether this is the current page.
     pub current: bool,
 }
 
 /// A prepared list column header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListColumnView {
+    /// Localized column title.
     pub title: String,
+    /// URL that toggles sorting for the column, when sortable.
     pub sort_url: Option<String>,
+    /// Value for the header's `aria-sort` attribute.
     pub aria_sort: Option<&'static str>,
 }
 
@@ -657,53 +740,94 @@ pub struct ListColumnView {
 /// template.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListView {
+    /// Current page, clamped to the available pages.
     pub page: usize,
+    /// Rows per page.
     pub per_page: usize,
+    /// Number of rows matching the current constraints.
     pub total: usize,
+    /// Total number of pages.
     pub total_pages: usize,
+    /// Localized "showing N–M" text.
     pub showing_text: String,
+    /// Localized pagination label.
     pub pagination_label: String,
+    /// Localized previous-page label.
     pub previous_label: String,
+    /// Localized next-page label.
     pub next_label: String,
+    /// Whether a previous page exists.
     pub has_previous: bool,
+    /// Whether a next page exists.
     pub has_next: bool,
+    /// URL for the previous page.
     pub previous_url: String,
+    /// URL for the next page.
     pub next_url: String,
+    /// Numbered page links and ellipses.
     pub page_links: Vec<PageLink>,
+    /// Whether to render pagination controls.
     pub show_pagination: bool,
+    /// Column headers.
     pub columns: Vec<ListColumnView>,
+    /// Active filter controls.
     pub filters: Vec<FilterView>,
+    /// Hidden inputs that preserve filters when submitting other forms.
     pub filter_hidden_inputs: Vec<(String, String)>,
+    /// URL that clears all filters.
     pub clear_filters_url: String,
+    /// Whether at least one filter is active.
     pub has_active_filters: bool,
+    /// Optional date hierarchy.
     pub date_hierarchy: Option<DateHierarchyView>,
+    /// Whether search is enabled for this list.
     pub search_enabled: bool,
+    /// Current search term.
     pub search_value: String,
+    /// Localized search label.
     pub search_label: String,
+    /// Localized search placeholder.
     pub search_placeholder: String,
+    /// Hidden inputs that preserve other list state in the search form.
     pub search_hidden_inputs: Vec<(String, String)>,
+    /// Whether to show the filtered/total result count.
     pub show_result_count: bool,
+    /// Localized filtered result count.
     pub result_count_text: String,
+    /// Localized unfiltered result count.
     pub total_count_text: String,
+    /// URL that clears all list constraints.
     pub clear_all_url: String,
+    /// Query string for the post-login `next` parameter.
     pub next_query: String,
 }
 
 /// Inputs used to build a [`ListView`].
 pub struct ListViewInput<'a> {
+    /// Request template metadata.
     pub meta: &'a TemplateMeta,
+    /// Admin metadata for the current module.
     pub admin_meta: &'static AdminMeta,
+    /// Module list configuration.
     pub config: &'a AdminListConfig,
+    /// Raw query parameters.
     pub params: &'a ListParams,
+    /// Resolved list query.
     pub query: &'a ListQuery,
+    /// Number of rows matching the current constraints.
     pub total: usize,
+    /// Optional unfiltered row count.
     pub full_total: Option<usize>,
+    /// Rendered filters.
     pub filters: Vec<FilterView>,
+    /// Optional date hierarchy options.
     pub date_hierarchy: Option<DateHierarchyOptions>,
+    /// Current list path.
     pub path: &'a str,
 }
 
 impl ListView {
+    /// Build the template view for a list page.
     pub fn new(input: ListViewInput<'_>) -> Self {
         let ListViewInput {
             meta,

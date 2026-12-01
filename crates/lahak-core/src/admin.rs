@@ -100,16 +100,24 @@ pub fn audit_admin_failure(action: &str, model: &str, target: Option<&str>, acto
 
 /// Static metadata for an admin module (URLs, labels, and list columns).
 pub struct AdminMeta {
+    /// Stable model identifier used in route names and permissions.
     pub model_name: &'static str,
+    /// Singular display name.
     pub verbose_name: &'static str,
+    /// Plural display name.
     pub verbose_name_plural: &'static str,
+    /// Dashboard group title.
     pub group_title: &'static str,
+    /// Row columns shown on the list page.
     pub list_columns: &'static [&'static str],
+    /// Row field containing the object identifier.
     pub id_column_name: &'static str,
+    /// Column indexes that link to the object's edit page.
     pub link_column_indexes: &'static [usize],
 }
 
 impl AdminMeta {
+    /// Create metadata for a standard CRUD module.
     pub const fn new(
         model_name: &'static str,
         verbose_name: &'static str,
@@ -128,6 +136,7 @@ impl AdminMeta {
         }
     }
 
+    /// Return the row value used as the object link target.
     pub fn link_value<'a>(&self, row: &'a Value) -> Option<&'a str> {
         row.get(self.id_column_name).and_then(Value::as_str)
     }
@@ -192,11 +201,17 @@ mod tests {
 /// depending on a particular storage backend.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AdminListSummary {
+    /// Effective rows per page.
     pub per_page: usize,
+    /// Columns the user may sort by.
     pub sortable_columns: &'static [&'static str],
+    /// Default ordering directives.
     pub default_ordering: &'static [&'static str],
+    /// Keys of configured filters.
     pub filter_keys: Vec<&'static str>,
+    /// Field used for the date hierarchy.
     pub date_hierarchy: Option<&'static str>,
+    /// Columns included in search.
     pub search_columns: &'static [&'static str],
 }
 
@@ -214,7 +229,10 @@ pub const ADMIN_INDEX_ROUTE: &str = "admin:index";
 /// A mounted admin module. Implementations provide their metadata and complete
 /// router, including any module-specific routes.
 pub trait AdminModule: Send + Sync + 'static {
+    /// Return the module's static admin metadata.
     fn metadata(&self) -> &'static AdminMeta;
+
+    /// Return the module's mounted router.
     fn routes(&self) -> Router<AppState>;
 
     /// Return list configuration for project checks, when applicable.
@@ -231,12 +249,18 @@ pub trait AdminModule: Send + Sync + 'static {
     }
 }
 
+/// One permission checked by the admin framework.
 #[derive(Clone, Copy, Debug)]
 pub enum AdminPermission {
+    /// Access to the admin site.
     Any,
+    /// Permission to add items.
     Add,
+    /// Permission to change items.
     Change,
+    /// Permission to delete items.
     Delete,
+    /// Permission to view items.
     View,
 }
 
@@ -256,6 +280,7 @@ impl AdminPermission {
 /// Host-provided authorization used by the reusable admin CRUD handlers.
 #[async_trait::async_trait]
 pub trait AdminAuthorizer: Send + Sync + 'static {
+    /// Authorize one admin operation for the current request.
     async fn is_allowed(
         &self,
         parts: &mut Parts,

@@ -1,3 +1,11 @@
+#![warn(missing_docs)]
+
+//! Procedural macros used by the Lahak framework.
+//!
+//! The macros in this crate back [`lahak::run!`](https://docs.rs/lahak) and
+//! derive form, CSRF, template response, and row conversion implementations.
+//! Applications normally import them from the `lahak` umbrella crate.
+
 use proc_macro::TokenStream;
 
 mod crate_path;

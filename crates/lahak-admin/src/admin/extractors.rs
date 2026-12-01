@@ -52,11 +52,13 @@ where
 
 /// Admin list access: requires view permission; includes whether the user can add.
 pub struct AdminListAccess<M: AdminCrudModule> {
+    /// Whether the current actor may add items.
     pub can_add: bool,
     _module: PhantomData<M>,
 }
 
 impl<M: AdminCrudModule> AdminListAccess<M> {
+    /// Create list access with the given add permission.
     pub fn new(can_add: bool) -> Self {
         Self {
             can_add,
@@ -126,6 +128,7 @@ where
     }
 }
 
+/// Extractor requiring add permission for an admin module.
 pub struct AdminAddAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminAddAccess<M>
@@ -143,6 +146,7 @@ where
     }
 }
 
+/// Extractor requiring change permission for an admin module.
 pub struct AdminChangeAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminChangeAccess<M>
@@ -160,6 +164,7 @@ where
     }
 }
 
+/// Extractor requiring delete permission for an admin module.
 pub struct AdminDeleteAccess<M: AdminCrudModule>(PhantomData<M>);
 
 impl<S, M> FromRequestParts<S> for AdminDeleteAccess<M>

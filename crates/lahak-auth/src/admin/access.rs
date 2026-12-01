@@ -56,6 +56,7 @@ pub async fn admin_guard(
     }
 }
 
+/// Admin authorizer backed by the authenticated user's permission set.
 #[derive(Clone, Copy, Default)]
 pub struct AuthAdminAuthorizer;
 

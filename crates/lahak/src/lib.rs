@@ -1,3 +1,5 @@
+#![warn(missing_docs)]
+
 //! The opinionated entry point for Lahak applications.
 //!
 //! Most applications depend on this crate and start with:

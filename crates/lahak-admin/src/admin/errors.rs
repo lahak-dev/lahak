@@ -8,16 +8,22 @@ use axum::response::IntoResponse;
 /// variants.
 #[derive(Debug, thiserror::Error)]
 pub enum AdminError {
+    /// The requested object does not exist.
     #[error("Not found")]
     NotFound,
+    /// The actor may not perform the operation.
     #[error("Forbidden: {0}")]
     Forbidden(String),
+    /// The request contained an invalid value.
     #[error("Bad request: {0}")]
     BadRequest(String),
+    /// The submitted form could not be processed.
     #[error("Form error: {0}")]
     FormError(String),
+    /// An internal backend error occurred.
     #[error("Internal error: {0}")]
     Internal(String),
+    /// A general application message.
     #[error("Error: {0}")]
     Message(String),
 }

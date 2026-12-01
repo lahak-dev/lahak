@@ -95,19 +95,25 @@ struct PasswordResetCompleteTemplate {
 }
 
 #[derive(Debug, Deserialize)]
+/// Query parameters for the password reset confirmation page.
 pub struct PasswordResetConfirmQuery {
+    /// Single-use reset token.
     #[serde(default)]
     pub token: String,
 }
 
+/// Query parameters for the login page.
 #[derive(Debug, Deserialize)]
 pub struct LoginQuery {
+    /// URL to return to after a successful login.
     #[serde(default)]
     pub next: Option<String>,
+    /// Whether to show the logged-out notice.
     #[serde(default)]
     pub logged_out: bool,
 }
 
+/// Render the login page.
 pub async fn login(
     meta: TemplateMeta,
     token: CsrfToken,
@@ -459,6 +465,7 @@ pub async fn do_password_reset_confirm(
     }
 }
 
+/// Redirect to the login page.
 pub fn create_redirect_for_login(urls: &UrlRegistry) -> Redirect {
     let login_url = urls
         .reverse("auth:login", UrlArgs::new())

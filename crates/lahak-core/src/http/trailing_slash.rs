@@ -27,6 +27,7 @@ pub struct TrailingSlash {
 }
 
 impl TrailingSlash {
+    /// Create the middleware from a probe router.
     pub fn new(probe: Router, enabled: bool) -> Self {
         Self { probe, enabled }
     }

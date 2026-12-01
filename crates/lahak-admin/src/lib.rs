@@ -1,3 +1,12 @@
+#![warn(missing_docs)]
+
+//! A reusable, typed admin site for Lahak applications.
+//!
+//! The admin framework provides list, form, history, and permission-aware
+//! pages. Applications register typed CRUD modules or custom admin pages and
+//! can disable the admin entirely by disabling the `admin` feature in `lahak`.
+
+/// The admin site, module contracts, list state, routing, and history.
 pub mod admin;
 mod i18n;
 
@@ -8,6 +17,7 @@ pub use admin::AdminSite;
 pub use i18n::LOCALES;
 pub use lahak_core::admin::AdminMeta;
 
+/// Embedded CSS and template assets owned by the admin crate.
 #[derive(rust_embed::RustEmbed, Clone)]
 #[folder = "assets/"]
 pub struct StaticAssets;

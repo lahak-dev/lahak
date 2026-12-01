@@ -22,25 +22,32 @@ const MIN_SECRET_LENGTH: usize = 32;
 /// Derived CSRF cookie key and form-token HMAC salt.
 #[derive(Clone)]
 pub struct CsrfMaterial {
+    /// Derived signing key.
     pub key: Key,
+    /// Derived salt.
     pub salt: String,
 }
 
 /// One previous CSRF secret accepted during rotation.
 #[derive(Clone)]
 pub struct CsrfFallback {
+    /// Signing key derived from the previous secret.
     pub key: Key,
+    /// Salt derived from the previous secret.
     pub salt: String,
+    /// Cookie name associated with the previous secret.
     pub cookie_name: String,
 }
 
 /// Previous CSRF secrets used only for verification.
 #[derive(Clone, Default)]
 pub struct CsrfFallbacks {
+    /// Retained fallback secrets.
     pub entries: Vec<CsrfFallback>,
 }
 
 impl CsrfFallbacks {
+    /// Return whether no fallback secrets are configured.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }

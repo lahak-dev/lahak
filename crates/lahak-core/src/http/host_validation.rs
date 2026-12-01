@@ -12,6 +12,7 @@ pub struct AllowedHosts {
 }
 
 impl AllowedHosts {
+    /// Build the allowed-host set, normalizing case, trailing dots, and ports.
     pub fn new(hosts: impl IntoIterator<Item = impl Into<String>>) -> Self {
         Self {
             hosts: hosts
@@ -29,6 +30,7 @@ impl AllowedHosts {
         }
     }
 
+    /// Return whether no hosts are configured.
     pub fn is_empty(&self) -> bool {
         self.hosts.is_empty()
     }

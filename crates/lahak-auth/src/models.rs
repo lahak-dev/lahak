@@ -8,23 +8,38 @@ use validator::Validate;
 use super::errors::CreateUserError;
 use super::forms::NewUserForm;
 
+/// A built-in Lahak user account.
 #[derive(Educe, Clone, sqlx::FromRow)]
 #[educe(Debug)]
 pub struct User {
+    /// Unique user identifier.
     pub id: Uuid,
+    /// Email address.
     pub email: String,
+    /// Login name.
     pub username: String,
+    /// Given name.
     pub first_name: String,
+    /// Family name.
     pub last_name: String,
+    /// Django-compatible password hash.
     #[educe(Debug(ignore))]
     pub password_hash: String,
+    /// Whether the user may enter the admin site.
     pub is_admin: bool,
+    /// Whether the user has unrestricted admin access.
     pub is_superuser: bool,
+    /// Whether the account may log in.
     pub is_active: bool,
+    /// Whether the email address was confirmed.
     pub is_email_confirmed: bool,
+    /// Application-defined profile data.
     pub properties: serde_json::Value,
+    /// Time of the most recent successful login.
     pub last_login: Option<OffsetDateTime>,
+    /// Account creation time.
     pub created_at: OffsetDateTime,
+    /// Time of the most recent update.
     pub updated_at: OffsetDateTime,
 }
 
@@ -66,6 +81,7 @@ impl User {
         .await
     }
 
+    /// Create a user with an already-hashed password.
     pub async fn create(
         pool: &PgPool,
         username: &str,
@@ -102,6 +118,7 @@ impl User {
         Ok(user)
     }
 
+    /// Update a user's profile and permission flags.
     #[allow(clippy::too_many_arguments)]
     pub async fn update(
         pool: &PgPool,
@@ -151,6 +168,7 @@ impl User {
         Ok(user)
     }
 
+    /// Set a new password and invalidate outstanding reset tokens.
     pub async fn set_password(
         pool: &PgPool,
         user_id: Uuid,
@@ -187,8 +205,10 @@ impl User {
     }
 }
 
+/// A model or custom permission.
 #[derive(Debug, sqlx::FromRow, Clone, Eq, PartialEq, Hash)]
 pub struct Permission {
+    /// Permission identifier, such as `user_change`.
     pub name: String,
 }
 

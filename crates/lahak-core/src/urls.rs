@@ -267,19 +267,39 @@ pub enum ReverseError {
     UnknownRoute(String),
     /// The route requires a path parameter that was not supplied.
     #[error("route `{route}` requires parameter `{param}`")]
-    MissingParameter { route: String, param: String },
+    MissingParameter {
+        /// Route being reversed.
+        route: String,
+        /// Missing parameter name.
+        param: String,
+    },
     /// An argument was supplied that the route does not use.
     #[error("route `{route}` does not take parameter `{param}`")]
-    UnexpectedParameter { route: String, param: String },
+    UnexpectedParameter {
+        /// Route being reversed.
+        route: String,
+        /// Unexpected parameter name.
+        param: String,
+    },
     /// The same route name was registered more than once.
     #[error("duplicate route name `{0}`")]
     DuplicateRoute(String),
     /// A route name contains unsupported characters.
     #[error("invalid route name `{name}`: {reason}")]
-    InvalidName { name: String, reason: String },
+    InvalidName {
+        /// Invalid route name.
+        name: String,
+        /// Reason the name is invalid.
+        reason: String,
+    },
     /// A route pattern could not be parsed.
     #[error("invalid route path `{path}`: {reason}")]
-    InvalidPath { path: String, reason: String },
+    InvalidPath {
+        /// Invalid route path.
+        path: String,
+        /// Reason the path is invalid.
+        reason: String,
+    },
 }
 
 /// Validate a local route name (the part after the app namespace).
@@ -826,18 +846,25 @@ where
 ///
 /// The template's `meta` value is supplied by `TemplateResponse`. A missing
 /// route or argument fails rendering instead of producing a broken link.
-#[askama::filter_fn]
-pub fn url(
-    name: impl fmt::Display,
-    values: &dyn askama::Values,
-    #[optional(UrlArgs::new())] args: UrlArgs,
-) -> askama::Result<String> {
-    let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
-    meta.urls
-        .reverse(&name.to_string(), args)
-        .map(Url::into_string)
-        .map_err(askama::Error::custom)
+#[allow(missing_docs)]
+mod filter {
+    use super::*;
+
+    #[askama::filter_fn]
+    pub fn url(
+        name: impl fmt::Display,
+        values: &dyn askama::Values,
+        #[optional(UrlArgs::new())] args: UrlArgs,
+    ) -> askama::Result<String> {
+        let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
+        meta.urls
+            .reverse(&name.to_string(), args)
+            .map(Url::into_string)
+            .map_err(askama::Error::custom)
+    }
 }
+
+pub use filter::url;
 
 #[cfg(test)]
 mod tests {

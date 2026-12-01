@@ -2,10 +2,14 @@ use std::fmt::Display;
 
 use tower_sessions::Session;
 
+/// Severity of a flash message.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum MessageLevel {
+    /// The operation succeeded.
     Success,
+    /// The operation completed with a warning.
     Warning,
+    /// The operation failed.
     Error,
 }
 
@@ -19,9 +23,12 @@ impl Display for MessageLevel {
     }
 }
 
+/// One flash message stored in the session.
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Message {
+    /// Message text.
     pub text: String,
+    /// Message severity.
     pub level: MessageLevel,
 }
 

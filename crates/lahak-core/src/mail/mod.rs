@@ -1,9 +1,11 @@
 //! Email message composition and pluggable delivery backends.
 //!
-//! [`EmailMessage`] describes a message; [`EmailBackend`] delivers it. The
-//! built-in backends cover SMTP, file output, console output, in-memory
-//! capture for tests, and an explicit disabled backend. Applications can
-//! implement [`EmailBackend`] for providers such as Mailgun or SES.
+//! [`EmailMessage`](crate::mail::EmailMessage) describes a message;
+//! [`EmailBackend`](crate::mail::EmailBackend) delivers it. The built-in
+//! backends cover SMTP, file output, console output, in-memory capture for
+//! tests, and an explicit disabled backend. Applications can implement
+//! [`EmailBackend`](crate::mail::EmailBackend) for providers such as Mailgun
+//! or SES.
 
 mod address;
 mod backend;

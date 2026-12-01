@@ -35,10 +35,14 @@ impl CliMetadata {
     }
 }
 
+/// Parsed command-line arguments.
 #[derive(Debug, Clone)]
 pub struct Args {
+    /// Optional explicit configuration file.
     pub config: Option<PathBuf>,
+    /// Selected command name, if any.
     pub command: Option<String>,
+    /// Matches for the selected command.
     pub matches: ArgMatches,
 }
 

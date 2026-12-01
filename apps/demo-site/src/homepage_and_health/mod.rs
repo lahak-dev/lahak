@@ -10,9 +10,11 @@ use lahak::core::urls::AppRouter;
 /// Example of a globally contributed template metadata value.
 #[derive(Clone, Debug)]
 pub struct DemoTemplateMeta {
+    /// Greeting rendered by the demo templates.
     pub greeting: String,
 }
 
+/// Template metadata provider that contributes [`DemoTemplateMeta`].
 pub struct DemoTemplateMetaProvider;
 
 #[async_trait::async_trait]
@@ -29,6 +31,7 @@ impl TemplateMetaProvider for DemoTemplateMetaProvider {
     }
 }
 
+/// Register the demo homepage, health check, and language route.
 pub fn register() -> AppRegistration {
     let (routes, url_routes) = AppRouter::new()
         .route("index", "/", get(routes::index))

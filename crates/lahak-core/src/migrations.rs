@@ -21,11 +21,14 @@ const MIGRATIONS_TABLE: &str = "_sqlx_migrations";
 /// A dependency on one migration from any registered app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MigrationDependency {
+    /// App that owns the required migration.
     pub app_id: &'static str,
+    /// Migration identifier within the app.
     pub migration_id: &'static str,
 }
 
 impl MigrationDependency {
+    /// Declare a dependency on another app's migration.
     pub const fn new(app_id: &'static str, migration_id: &'static str) -> Self {
         Self {
             app_id,
@@ -37,14 +40,20 @@ impl MigrationDependency {
 /// One SQL schema change owned by an app.
 #[derive(Clone, Copy, Debug)]
 pub struct AppMigration {
+    /// Migration identifier within the app.
     pub id: &'static str,
+    /// Human-readable description shown in migration status output.
     pub description: &'static str,
+    /// Migrations that must run before this one.
     pub dependencies: &'static [MigrationDependency],
+    /// SQL applied when migrating forward.
     pub up_sql: &'static str,
+    /// Optional SQL applied when reversing the migration.
     pub down_sql: Option<&'static str>,
 }
 
 impl AppMigration {
+    /// Define one app-owned migration.
     pub const fn new(
         id: &'static str,
         description: &'static str,
@@ -65,51 +74,82 @@ impl AppMigration {
 /// Migration state shown by `show-migrations` and returned after migration.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MigrationStatus {
+    /// App that owns the migration.
     pub app_id: String,
+    /// Migration identifier within the app.
     pub migration_id: String,
+    /// Human-readable migration description.
     pub description: String,
+    /// Whether the migration is recorded as applied.
     pub applied: bool,
 }
 
+/// Errors returned while validating or running migrations.
 #[derive(Debug, Error)]
 pub enum MigrationError {
+    /// App registrations were invalid.
     #[error("invalid app registrations: {0}")]
     InvalidAppRegistrations(String),
+    /// A migration identifier contains unsupported characters.
     #[error("invalid migration ID `{migration_id}` for app `{app_id}`")]
     InvalidMigrationId {
+        /// App that owns the migration.
         app_id: String,
+        /// Invalid migration identifier.
         migration_id: String,
     },
+    /// Two migrations use the same app and identifier.
     #[error("duplicate migration `{app_id}:{migration_id}`")]
     DuplicateMigration {
+        /// App that owns the migration.
         app_id: String,
+        /// Duplicate migration identifier.
         migration_id: String,
     },
+    /// A dependency does not name a registered migration.
     #[error("migration `{migration}` depends on missing migration `{dependency}`")]
     MissingDependency {
+        /// Migration containing the dependency.
         migration: String,
+        /// Missing dependency.
         dependency: String,
     },
+    /// Dependencies form a cycle.
     #[error("migration dependency cycle: {0}")]
     DependencyCycle(String),
+    /// A migration has no forward SQL.
     #[error("migration SQL is empty for `{app_id}:{migration_id}`")]
     EmptyMigration {
+        /// App that owns the migration.
         app_id: String,
+        /// Migration with empty SQL.
         migration_id: String,
     },
+    /// Two migrations map to the same stable SQLx version.
     #[error("stable SQLx migration version collision between `{first}` and `{second}`")]
-    VersionCollision { first: String, second: String },
+    VersionCollision {
+        /// First conflicting migration.
+        first: String,
+        /// Second conflicting migration.
+        second: String,
+    },
+    /// The database has an applied migration this build does not register.
     #[error(
         "database contains an applied migration not registered by this build (SQLx version {0})"
     )]
     UnknownAppliedVersion(i64),
+    /// An applied migration's checksum no longer matches.
     #[error("checksum mismatch for applied migration `{app_id}:{migration_id}`")]
     ChecksumMismatch {
+        /// App that owns the migration.
         app_id: String,
+        /// Migration with the mismatched checksum.
         migration_id: String,
     },
+    /// SQLx's migrator returned an error.
     #[error(transparent)]
     Migrator(#[from] sqlx::migrate::MigrateError),
+    /// The database returned an error.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }

@@ -23,12 +23,17 @@ use crate::state::AppState;
 #[doc(hidden)]
 pub use fluent;
 
-fluent_templates::static_loader! {
-    pub static LOCALES = {
-        locales: "./locales",
-        fallback_language: "en-US",
-    };
+#[allow(missing_docs)]
+mod locale_data {
+    fluent_templates::static_loader! {
+        pub static LOCALES = {
+            locales: "./locales",
+            fallback_language: "en-US",
+        };
+    }
 }
+
+pub use locale_data::LOCALES;
 
 /// Translation context attached to requests routed through a registered app.
 /// The app catalog is consulted before the global core catalog.
@@ -39,6 +44,7 @@ pub struct AppTranslationContext {
 }
 
 impl AppTranslationContext {
+    /// Create a translation context for an app and its optional catalog.
     pub fn new(app_id: String, loader: Option<&'static (dyn Loader + Send + Sync)>) -> Self {
         Self { app_id, loader }
     }
@@ -86,8 +92,11 @@ pub(crate) const LANGUAGE_COOKIE_NAME: &str = "lahak_language";
 /// request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct I18nContext {
+    /// Negotiated language code.
     pub language: String,
+    /// Text direction (`ltr` or `rtl`).
     pub direction: String,
+    /// Languages available to the language switcher.
     pub supported_languages: Vec<String>,
 }
 
@@ -157,7 +166,9 @@ impl TemplateMetaProvider for I18nProvider {
 /// site language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CurrentLanguage {
+    /// Negotiated language code.
     pub code: String,
+    /// Text direction (`ltr` or `rtl`).
     pub direction: String,
 }
 
@@ -403,19 +414,28 @@ macro_rules! i18n_args {
 ///
 /// `TemplateResponse` supplies the template's `meta` field through Askama's
 /// runtime values. Interpolation arguments are optional.
-#[askama::filter_fn]
-pub fn t(
-    text_id: impl fmt::Display,
-    values: &dyn askama::Values,
-    #[optional(std::collections::HashMap::new())] args: HashMap<
-        Cow<'static, str>,
-        FluentValue<'filter>,
-    >,
-) -> askama::Result<String> {
-    let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
-    let text_id = text_id.to_string();
-    Ok(meta.fluent_with_args(&text_id, args))
+///
+/// The macro-generated filter value is re-exported as `i18n::t`.
+#[allow(missing_docs)]
+mod filter {
+    use super::*;
+
+    #[askama::filter_fn]
+    pub fn t(
+        text_id: impl fmt::Display,
+        values: &dyn askama::Values,
+        #[optional(std::collections::HashMap::new())] args: HashMap<
+            Cow<'static, str>,
+            FluentValue<'filter>,
+        >,
+    ) -> askama::Result<String> {
+        let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
+        let text_id = text_id.to_string();
+        Ok(meta.fluent_with_args(&text_id, args))
+    }
 }
+
+pub use filter::t;
 
 #[cfg(test)]
 mod tests {
