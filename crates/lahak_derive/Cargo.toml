@@ -3,6 +3,10 @@ name = "lahak_derive"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.94.0"
+description = "Procedural macros used by the Lahak framework"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [lib]
 proc-macro = true

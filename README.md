@@ -93,3 +93,26 @@ To preview the documentation locally while editing:
 cd docs
 mdbook serve
 ```
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.
+
+Bundled third-party assets and their notices are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Dependency licenses can be checked with [cargo-deny](https://github.com/EmbarkStudios/cargo-deny):
+
+```shell
+cargo install cargo-deny
+cargo deny check licenses
+```

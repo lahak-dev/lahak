@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.94.0"
 description = "Reusable core components for Lahak applications"
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 askama = "0.16.0"

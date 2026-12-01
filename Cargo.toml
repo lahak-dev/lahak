@@ -10,3 +10,8 @@ members = [
     "crates/lahak-assets-build",
 ]
 resolver = "2"
+
+[workspace.package]
+authors = ["Meir Kriheli <mkriheli@gmail.com>"]
+repository = "https://github.com/meirkriheli/lahak"
+license = "MIT OR Apache-2.0"

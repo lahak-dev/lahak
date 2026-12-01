@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.94.0"
 description = "Demo website built with Lahak"
-authors = ["Meir Kriheli <mkriheli@gmail.com>"]
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
 
 [lib]
 path = "src/lib.rs"

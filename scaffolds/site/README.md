@@ -30,3 +30,8 @@ cargo check --no-default-features
 Apps are Rust modules under `src/apps/`. To scaffold another app, use Lahak's
 app template with `cargo-generate`, then add its module and registration to
 `src/apps/mod.rs`.
+
+## License
+
+This project is licensed under `{{license}}`. Add the corresponding license
+files and copyright notice for your project.
