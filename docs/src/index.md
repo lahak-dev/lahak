@@ -70,7 +70,8 @@ the parts that make it slow or opaque.
   translations. See [Internationalization](i18n.md).
 - **Email** — provider-neutral messages with SMTP, file, console, memory, and
   disabled backends. See [Email](email.md).
-- **Named routes** — Django-style route names and URL reversing. See
+- **Named and unnamed routes** — Django-style route names, URL reversing, and
+  `show-routes` route introspection. See
   [Named routes and URL reversing](urls.md).
 - **Tooling** — project checks with stable IDs and deployment thresholds, plus
   Cargo Generate templates for websites and app modules. See

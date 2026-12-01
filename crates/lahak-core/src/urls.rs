@@ -63,25 +63,41 @@ impl NamedRoute {
     }
 }
 
-/// An optional collection of named routes contributed by an app.
+/// An optional collection of route declarations contributed by an app.
 ///
-/// The manifest is independent of the Axum router. Apps that do not want named
-/// routes can leave it empty, and routes owned by opaque third-party routers
-/// can still be named by the host through an explicit manifest.
+/// The manifest is independent of the Axum router. It records named routes for
+/// URL reversing and unnamed routes for introspection (such as the
+/// `show-routes` command). Apps that do not want either can leave it empty,
+/// and routes owned by opaque third-party routers can still be listed by the
+/// host through an explicit manifest.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RouteManifest {
     routes: Vec<NamedRoute>,
+    unnamed: Vec<String>,
 }
 
 impl RouteManifest {
     /// Create an empty manifest.
     pub const fn new() -> Self {
-        Self { routes: Vec::new() }
+        Self {
+            routes: Vec::new(),
+            unnamed: Vec::new(),
+        }
     }
 
     /// Add a named route.
     pub fn route(mut self, name: impl Into<String>, path: impl Into<String>) -> Self {
         self.routes.push(NamedRoute::new(name, path));
+        self
+    }
+
+    /// Add a route without a name.
+    ///
+    /// Unnamed routes cannot be reversed, but they are included when routes are
+    /// listed. Use this for routes added to a plain [`Router`] that Lahak cannot
+    /// introspect.
+    pub fn unnamed(mut self, path: impl Into<String>) -> Self {
+        self.unnamed.push(path.into());
         self
     }
 
@@ -105,6 +121,7 @@ impl RouteManifest {
     /// Append another manifest.
     pub fn merge(mut self, other: Self) -> Self {
         self.routes.extend(other.routes);
+        self.unnamed.extend(other.unnamed);
         self
     }
 
@@ -113,14 +130,24 @@ impl RouteManifest {
         self.routes.push(route);
     }
 
+    /// Add one unnamed route in place.
+    pub fn push_unnamed(&mut self, path: impl Into<String>) {
+        self.unnamed.push(path.into());
+    }
+
     /// Return the named routes in registration order.
     pub fn routes(&self) -> &[NamedRoute] {
         &self.routes
     }
 
+    /// Return the unnamed routes in registration order.
+    pub fn unnamed_routes(&self) -> &[String] {
+        &self.unnamed
+    }
+
     /// Return whether the manifest is empty.
     pub fn is_empty(&self) -> bool {
-        self.routes.is_empty()
+        self.routes.is_empty() && self.unnamed.is_empty()
     }
 }
 
@@ -696,12 +723,19 @@ where
     }
 
     /// Register a route without a name.
+    ///
+    /// The path is recorded in the manifest for route introspection even though
+    /// it cannot be reversed.
     pub fn route_unnamed(mut self, path: &str, method_router: MethodRouter<S>) -> Self {
+        self.manifest.push_unnamed(path);
         self.router = self.router.route(path, method_router);
         self
     }
 
     /// Merge a plain, unnamed router.
+    ///
+    /// Axum does not expose the routes owned by an opaque router, so paths
+    /// merged this way are not recorded for inspection.
     pub fn merge_unnamed(mut self, router: Router<S>) -> Self {
         self.router = self.router.merge(router);
         self
@@ -1047,7 +1081,7 @@ mod tests {
     }
 
     #[test]
-    fn named_router_records_only_named_routes() {
+    fn named_router_records_named_and_unnamed_routes() {
         let (_router, manifest) = AppRouter::new()
             .route("post_list", "/posts", get(|| async {}))
             .route_unnamed("/health", get(|| async {}))
@@ -1061,6 +1095,18 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![("post_list", "/posts")]
         );
+        assert_eq!(manifest.unnamed_routes(), ["/health"]);
+    }
+
+    #[test]
+    fn manifests_record_explicit_unnamed_routes() {
+        let manifest = RouteManifest::new()
+            .route("post_list", "/posts")
+            .unnamed("/health")
+            .merge(RouteManifest::new().unnamed("/ready"));
+
+        assert_eq!(manifest.unnamed_routes(), ["/health", "/ready"]);
+        assert!(!manifest.is_empty());
     }
 
     #[test]

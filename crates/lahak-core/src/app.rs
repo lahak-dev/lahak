@@ -349,6 +349,14 @@ pub fn validate_registrations(
             })?;
         }
 
+        for path in app.url_routes.unnamed_routes() {
+            validate_route_path(path).map_err(|reason| AppRegistrationError::InvalidRoutePath {
+                app: app.id.clone(),
+                path: path.clone(),
+                reason,
+            })?;
+        }
+
         for command in &app.cli_commands {
             let command_name = command.get_name();
             if let Some(first_app) = cli_commands.insert(command_name, app.id.as_str()) {
@@ -673,6 +681,13 @@ mod tests {
             registration("blog").with_url_routes(RouteManifest::new().route("post", "posts"));
         assert!(matches!(
             validate_registrations(&[relative]),
+            Err(AppRegistrationError::InvalidRoutePath { .. })
+        ));
+
+        let relative_unnamed =
+            registration("blog").with_url_routes(RouteManifest::new().unnamed("health"));
+        assert!(matches!(
+            validate_registrations(&[relative_unnamed]),
             Err(AppRegistrationError::InvalidRoutePath { .. })
         ));
     }

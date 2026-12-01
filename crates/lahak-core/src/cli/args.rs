@@ -23,6 +23,7 @@ impl Args {
                 .short('c')
                 .long("config")
                 .value_name("FILE")
+                .value_parser(clap::value_parser!(PathBuf))
                 .help("Path to configuration file"),
         );
 
@@ -62,6 +63,20 @@ mod tests {
 
     use super::Args;
     use crate::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
+
+    #[test]
+    fn config_option_parses_as_a_path() {
+        let mut registry = CliCommandRegistry::default();
+        registry.register(Command::new("dump-config"), NoopHostHandler);
+        let cli = Args::build_cli(&registry);
+        let matches = cli
+            .try_get_matches_from(["lahak", "-c", "dev.toml", "dump-config"])
+            .unwrap();
+        assert_eq!(
+            matches.get_one::<PathBuf>("config"),
+            Some(&PathBuf::from("dev.toml"))
+        );
+    }
 
     #[test]
     fn collect_static_accepts_dry_run_and_destination_options() {

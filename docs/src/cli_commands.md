@@ -173,9 +173,10 @@ Core commands (registered in `lahak-core/src/cli/commands.rs`) include:
 - `collect-static`: Export embedded static files to a directory
 
 These are framework-level commands that don't belong to any specific app.
-`lahak` registers `run-server` and `check` alongside them because the default
-server assembly and deployment checks live in that crate. Applications that
-build a custom server can register their own `run-server` instead.
+`lahak` registers `run-server`, `show-routes`, and `check` alongside them because
+the default server assembly and deployment checks live in that crate.
+Applications that build a custom server can register their own `run-server`
+instead.
 
 `check` runs project configuration and deployment checks. Use
 `lahak check --deploy` in staging and `lahak check --database` for database and
@@ -216,6 +217,36 @@ The output includes paths such as `css/main.min.css` and
 browser. Compressed `.gz` sidecars are exported too, so a front-end HTTP server
 such as nginx can serve them when the client accepts gzip. Existing destination
 files that are not part of the current asset set are left untouched.
+
+### Listing routes
+
+`show-routes` prints every route Lahak can introspect, including both named and
+unnamed routes. It does not connect to the database:
+
+```bash
+cargo run -p lahak-demo -- show-routes
+```
+
+The output is a table of route names and full URL patterns. Unnamed routes use
+`-` in the name column:
+
+```text
+NAME                        PATH
+homepage:index              /
+-                           /current-language
+auth:login                  /auth/login
+i18n:set_language           /i18n/language
+admin:index                 /admin
+
+5 routes (3 named, 2 unnamed)
+```
+
+Routes declared through [`AppRouter`](urls.md#declaring-named-routes) are
+recorded automatically. If you use a plain `Router`, add unnamed paths to the
+manifest with `RouteManifest::unnamed("/health")`; Axum does not expose the
+routes inside an opaque router, so paths added with `Router::route(...)` or
+`merge_unnamed(...)` cannot be discovered. Named routes attached with
+`.with_url_routes(...)` are always listed.
 
 ### App Commands
 

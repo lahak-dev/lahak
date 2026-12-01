@@ -67,7 +67,7 @@ Naming is per route, not per app. A plain `Router` remains fully supported:
 ```rust,ignore
 use lahak::core::urls::{NamedRouteExt, RouteManifest};
 
-let mut url_routes = RouteManifest::new();
+let mut url_routes = RouteManifest::new().unnamed("/health");
 
 let routes = Router::new()
     .route("/health", get(health))                                   // unnamed
@@ -79,7 +79,9 @@ AppRegistration::new("blog", "/blog", routes)
     .with_url_routes(url_routes);
 ```
 
-Unnamed routes dispatch normally; they simply cannot be reversed.
+Unnamed routes dispatch normally; they simply cannot be reversed. Add their
+paths to the manifest with `.unnamed(...)` so commands such as `show-routes` can
+list them.
 
 `AppRouter` supports the same mix with `route_unnamed` and `merge_unnamed`,
 which is useful when an app combines its own routes with a third-party
@@ -88,9 +90,14 @@ router:
 ```rust,ignore
 let (routes, url_routes) = AppRouter::new()
     .route("post_list", "/posts", get(list))
+    .route_unnamed("/health", get(health))
     .merge_unnamed(vendor::routes())
     .into_parts();
 ```
+
+`route_unnamed` records the path automatically. Paths merged from an opaque
+router with `merge_unnamed` are not visible to Lahak; add them to the manifest
+explicitly if they need to appear in `show-routes`.
 
 ## Reversing in Rust
 
@@ -147,6 +154,19 @@ For query strings, append encoded values as usual:
 
 A missing route or argument fails template rendering, rather than emitting a
 broken link.
+
+## Listing routes
+
+Use the `show-routes` CLI command to inspect the routes Lahak recorded:
+
+```bash
+cargo run -p lahak-demo -- show-routes
+```
+
+It prints named and unnamed routes, with `-` in the name column for unnamed
+ones. Only paths present in the route manifests are listed; see
+[Mixing named and unnamed routes](#mixing-named-and-unnamed-routes) for how to
+record them.
 
 ## Framework routes
 

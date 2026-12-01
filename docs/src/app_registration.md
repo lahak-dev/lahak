@@ -129,7 +129,7 @@ Registration validation checks app IDs and CLI command names; it does not
 resolve overlapping route patterns. Avoid conflicting routes when composing
 routers.
 
-## Named routes
+## Named and unnamed routes
 
 Apps can optionally name routes so templates and handlers can reverse them
 into URLs. Naming is per route: an app may mix named and unnamed routes, and
@@ -141,15 +141,21 @@ use lahak::core::urls::AppRouter;
 let (routes, url_routes) = AppRouter::new()
     .route("post_list", "/posts", get(list))
     .route("post_detail", "/posts/{post_id}", get(detail))
+    .route_unnamed("/health", get(health))
     .into_parts();
 
 AppRegistration::new("blog", "/blog", routes)
     .with_url_routes(url_routes)
 ```
 
-Route names are exposed as `{app-id}:{name}`. See
-[Named routes and URL reversing](urls.md) for template filters, reversing from
-handlers, framework route names, and handling third-party routers.
+Route names are exposed as `{app-id}:{name}`. Unnamed routes recorded through
+`AppRouter` stay unnamed but are included by the `show-routes` command. With a
+plain `Router`, add unnamed paths to the manifest with
+`RouteManifest::unnamed("/health")`.
+
+See [Named routes and URL reversing](urls.md) for template filters, reversing
+from handlers, framework route names, route listing, and handling third-party
+routers.
 
 ## Permissions
 

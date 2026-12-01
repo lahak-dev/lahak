@@ -1,11 +1,11 @@
 mod routes;
 
-use axum::{http::request::Parts, http::StatusCode, routing::get, Router};
+use axum::{http::request::Parts, http::StatusCode, routing::get};
 
 use lahak::core::app::AppRegistration;
 use lahak::core::extractors::{TemplateMetaExtensions, TemplateMetaProvider};
 use lahak::core::state::AppState;
-use lahak::core::urls::RouteManifest;
+use lahak::core::urls::AppRouter;
 
 /// Example of a globally contributed template metadata value.
 #[derive(Clone, Debug)]
@@ -30,14 +30,13 @@ impl TemplateMetaProvider for DemoTemplateMetaProvider {
 }
 
 pub fn register() -> AppRegistration {
-    AppRegistration::new(
-        "homepage",
-        "",
-        Router::new()
-            .route("/", get(routes::index))
-            .route("/current-language", get(routes::current_language))
-            .route("/health-check", get(StatusCode::OK)),
-    )
-    .with_url_routes(RouteManifest::new().route("index", "/"))
-    .with_template_meta_provider(DemoTemplateMetaProvider)
+    let (routes, url_routes) = AppRouter::new()
+        .route("index", "/", get(routes::index))
+        .route_unnamed("/current-language", get(routes::current_language))
+        .route_unnamed("/health-check", get(StatusCode::OK))
+        .into_parts();
+
+    AppRegistration::new("homepage", "", routes)
+        .with_url_routes(url_routes)
+        .with_template_meta_provider(DemoTemplateMetaProvider)
 }

@@ -28,7 +28,7 @@ use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::mail::{build_mailers, Mailers};
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
-use lahak_core::urls::UrlRegistry;
+use lahak_core::urls::{join_root, UrlRegistry};
 
 /// Build the default Lahak application router.
 ///
@@ -213,6 +213,108 @@ fn build_url_registry(settings: &Settings, registrations: &[AppRegistration]) ->
     urls
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RouteListing {
+    name: Option<String>,
+    path: String,
+}
+
+/// Collect every route Lahak can introspect.
+///
+/// App routes come from their route manifests, including unnamed routes
+/// recorded by [`AppRouter`](lahak_core::urls::AppRouter). Framework-owned
+/// routes are added for the same integrations that the default server mounts.
+fn build_route_catalog(
+    settings: &Settings,
+    registrations: &[AppRegistration],
+) -> Vec<RouteListing> {
+    let mut routes = Vec::new();
+
+    for app in registrations {
+        for route in app.url_routes().routes() {
+            routes.push(RouteListing {
+                name: Some(format!("{}:{}", app.id(), route.name())),
+                path: join_root(app.url_root(), route.path()),
+            });
+        }
+        for path in app.url_routes().unnamed_routes() {
+            routes.push(RouteListing {
+                name: None,
+                path: join_root(app.url_root(), path),
+            });
+        }
+    }
+
+    if settings.i18n.enabled {
+        for route in lahak_core::i18n::route_manifest().routes() {
+            routes.push(RouteListing {
+                name: Some(format!("i18n:{}", route.name())),
+                path: route.path().to_owned(),
+            });
+        }
+    }
+
+    #[cfg(feature = "admin")]
+    {
+        for route in lahak_admin::admin::route_manifest(registrations).routes() {
+            routes.push(RouteListing {
+                name: Some(format!("admin:{}", route.name())),
+                path: join_root(&settings.application.admin_url, route.path()),
+            });
+        }
+    }
+
+    if registrations
+        .iter()
+        .any(|app| app.static_assets().is_some())
+    {
+        routes.push(RouteListing {
+            name: None,
+            path: "/static/{app_id}/{*path}".to_owned(),
+        });
+    }
+
+    routes
+}
+
+fn print_routes(routes: &[RouteListing]) {
+    let name_width = routes
+        .iter()
+        .map(|route| route.name.as_deref().unwrap_or("-").chars().count())
+        .max()
+        .unwrap_or(0)
+        .max("NAME".len());
+
+    println!("{:<name_width$}  PATH", "NAME");
+    for route in routes {
+        println!(
+            "{:<name_width$}  {}",
+            route.name.as_deref().unwrap_or("-"),
+            route.path
+        );
+    }
+
+    let named = routes.iter().filter(|route| route.name.is_some()).count();
+    let unnamed = routes.len() - named;
+    println!();
+    println!("{} routes ({named} named, {unnamed} unnamed)", routes.len());
+}
+
+struct ShowRoutesCommand;
+
+#[async_trait::async_trait]
+impl HostCliCommandHandler for ShowRoutesCommand {
+    async fn handle_command(
+        &self,
+        _command_name: &str,
+        _matches: &clap::ArgMatches,
+        settings: &Settings,
+        registrations: &[AppRegistration],
+    ) {
+        print_routes(&build_route_catalog(settings, registrations));
+    }
+}
+
 struct RunServerCommand;
 #[async_trait::async_trait]
 impl HostCliCommandHandler for RunServerCommand {
@@ -270,5 +372,78 @@ pub fn register_cli_commands(registry: &mut CliCommandRegistry) {
             ),
         RunServerCommand,
     );
+    registry.register(
+        Command::new("show-routes").about("List registered routes"),
+        ShowRoutesCommand,
+    );
     registry.register(crate::checks::check_command(), crate::checks::CheckCommand);
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::Router;
+    use lahak_core::app::AppRegistration;
+    use lahak_core::configuration::Settings;
+    use lahak_core::state::AppState;
+    use lahak_core::urls::RouteManifest;
+
+    use super::{build_route_catalog, RouteListing};
+
+    fn listing(name: Option<&str>, path: &str) -> RouteListing {
+        RouteListing {
+            name: name.map(str::to_owned),
+            path: path.to_owned(),
+        }
+    }
+
+    #[test]
+    fn catalog_lists_named_and_unnamed_app_routes() {
+        let app = AppRegistration::new("blog", "/blog", Router::<AppState>::new()).with_url_routes(
+            RouteManifest::new()
+                .route("post_detail", "/posts/{post_id}")
+                .unnamed("/health"),
+        );
+        let mut settings = Settings::default();
+        settings.i18n.enabled = false;
+
+        let routes = build_route_catalog(&settings, &[app]);
+
+        assert_eq!(
+            routes[..2],
+            [
+                listing(Some("blog:post_detail"), "/blog/posts/{post_id}"),
+                listing(None, "/blog/health"),
+            ]
+        );
+    }
+
+    #[test]
+    fn catalog_includes_i18n_only_when_enabled() {
+        let mut settings = Settings::default();
+        settings.i18n.enabled = false;
+        assert!(!build_route_catalog(&settings, &[])
+            .iter()
+            .any(|route| route.name.as_deref() == Some("i18n:set_language")));
+
+        settings.i18n.enabled = true;
+        assert!(build_route_catalog(&settings, &[])
+            .contains(&listing(Some("i18n:set_language"), "/i18n/language")));
+    }
+
+    #[cfg(feature = "admin")]
+    #[test]
+    fn catalog_includes_admin_routes() {
+        let mut settings = Settings::default();
+        settings.i18n.enabled = false;
+
+        let routes = build_route_catalog(&settings, &[]);
+
+        assert_eq!(
+            routes,
+            [listing(
+                Some("admin:index"),
+                settings.application.admin_url.as_str()
+            )]
+        );
+    }
 }

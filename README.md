@@ -57,8 +57,8 @@ the parts that make it slow or opaque.
 
 ### HTTP, sessions, and security
 
-- Axum 0.8 routing with app-scoped URL roots, named routes, and trailing-slash
-  redirects.
+- Axum 0.8 routing with app-scoped URL roots, named and unnamed routes, route
+  introspection, and trailing-slash redirects.
 - PostgreSQL-backed sessions with secure, HTTP-only, SameSite cookies.
 - CSRF synchronizer tokens for state-changing forms, including fallback-key
   rotation.
