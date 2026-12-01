@@ -38,8 +38,8 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 
 /// Derive macro for implementing the `LahakForm` trait.
 ///
-/// The derive generates one [`lahak_core::forms::BoundField`] per rendered
-/// field, manages the form error map, and integrates with `validator`.
+/// The derive generates one `lahak_core::forms::BoundField` per rendered field,
+/// manages the form error map, and integrates with `validator`.
 ///
 /// # Reserved fields
 ///
@@ -102,7 +102,7 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// # Widget attributes
 ///
 /// The first positional argument is an expression implementing
-/// [`lahak_core::forms::Widget`]. Named options configure the bound field:
+/// `lahak_core::forms::Widget`. Named options configure the bound field:
 ///
 /// - `#[widget]` - Include the field with a type-inferred widget.
 /// - `#[widget(TextInput::new())]` - Use an explicit widget.
@@ -113,7 +113,7 @@ pub fn from_row_derive(input: TokenStream) -> TokenStream {
 /// - `#[widget(skip)]` - Skip the field entirely.
 /// - `#[widget(options = "field_name")]` - Use another field as the choice
 ///   source. The source field is skipped automatically and may implement
-///   [`lahak_core::forms::ChoicesSource`] (`Choices` or
+///   `lahak_core::forms::ChoicesSource` (`Choices` or
 ///   `Vec<(String, String)>`).
 /// - `#[widget(selected = "field_name")]` - Override the field providing
 ///   selected values for a multiple-choice widget. Defaults to the annotated
@@ -156,8 +156,9 @@ pub fn csrf_protected_derive(input: TokenStream) -> TokenStream {
     csrf_protected::csrf_protected_impl(input)
 }
 
-/// Implements [IntoResponse] for [askama::Template]. Enables returning a template from am axum
-/// route.
+/// Implements [`IntoResponse`](https://docs.rs/axum/latest/axum/response/trait.IntoResponse.html)
+/// for [`askama::Template`](https://docs.rs/askama/latest/askama/trait.Template.html).
+/// Enables returning a template from an Axum route.
 ///
 /// In case of rendering error it'll return a 500 Internal Server Error response.
 ///

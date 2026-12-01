@@ -695,7 +695,7 @@ pub struct NamedRouter<S = AppState> {
     manifest: RouteManifest,
 }
 
-/// The named router type used by [`AppRegistration`](crate::app::AppRegistration).
+/// The named router type used by [`AppRegistration`].
 pub type AppRouter = NamedRouter<AppState>;
 
 impl<S> NamedRouter<S>

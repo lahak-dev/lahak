@@ -101,7 +101,6 @@ cargo run -- migrate
 cargo run -- run-server
 ```
 
-The scaffold resolves Lahak from crates.io, so it becomes usable once 0.1.0 is
-published; until then, use the demo site in the repository or point the
-dependency at a local checkout. See [Scaffolding](scaffolding.md) for the full
-workflow, including the app-module template and registration steps.
+The scaffold resolves Lahak from crates.io. See [Scaffolding](scaffolding.md)
+for the full workflow, including the app-module template and registration
+steps.
