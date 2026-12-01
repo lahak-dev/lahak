@@ -5,7 +5,6 @@ use std::sync::Arc;
 use axum::extract::DefaultBodyLimit;
 use axum::{middleware, Extension, Router};
 use axum_csrf::{CsrfConfig, CsrfLayer, SameSite};
-use axum_embed::ServeEmbed;
 use clap::{Arg, ArgAction, Command};
 use tokio::net::TcpListener;
 use tower_http::trace::{self, TraceLayer};
@@ -27,7 +26,6 @@ use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::mail::{build_mailers, Mailers};
 use lahak_core::state::AppState;
-use lahak_core::static_assets::CoreAssets;
 use lahak_core::urls::{join_root, UrlRegistry};
 
 /// Build the default Lahak application router.
@@ -81,7 +79,6 @@ pub async fn build_application_with_mailers(
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
     let auth_config = AuthConfig::single(Arc::new(DatabaseBackend::new(db_pool.clone())));
 
-    let static_assets = ServeEmbed::<CoreAssets>::new();
     let mut csrf_config = CsrfConfig::default()
         .with_secure(settings.application.production)
         .with_cookie_same_site(SameSite::Strict)
@@ -138,7 +135,7 @@ pub async fn build_application_with_mailers(
     let mut app = Router::new()
         .merge(routes)
         .merge(lahak_core::static_assets::get_static_routes(registrations))
-        .fallback_service(static_assets)
+        .fallback(lahak_core::static_assets::serve_core_asset)
         .with_state(app_state)
         .layer(DefaultBodyLimit::max(
             settings.application.max_request_body_bytes,

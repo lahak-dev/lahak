@@ -1,7 +1,5 @@
 use crate::common::TestContext;
-use axum::http::header::CONTENT_TYPE;
-#[cfg(feature = "admin")]
-use axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING};
+use axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE};
 use test_context::test_context;
 
 #[cfg(feature = "admin")]
@@ -39,6 +37,28 @@ async fn static_file_handler_works(ctx: &mut TestContext) {
         resp.headers().get(CONTENT_TYPE.as_str()).unwrap(),
         "text/css"
     );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn core_static_assets_support_gzip(ctx: &mut TestContext) {
+    let resp = reqwest::Client::new()
+        .get(ctx.url("/css/pico.min.css"))
+        .header(ACCEPT_ENCODING, "gzip")
+        .send()
+        .await
+        .unwrap();
+
+    assert!(resp.status().is_success());
+    assert_eq!(resp.headers().get(CONTENT_ENCODING).unwrap(), "gzip");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn unknown_static_path_returns_404(ctx: &mut TestContext) {
+    let resp = reqwest::get(ctx.url("/missing-asset.css")).await.unwrap();
+
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
 }
 
 #[cfg(feature = "admin")]

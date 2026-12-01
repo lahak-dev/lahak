@@ -4,7 +4,7 @@ use crate::state::AppState;
 use axum::{
     body::Body,
     extract::{Extension, Path},
-    http::{header, HeaderMap, StatusCode},
+    http::{header, HeaderMap, StatusCode, Uri},
     response::{IntoResponse, Response},
     routing::get,
     Router,
@@ -75,6 +75,22 @@ pub fn get_static_routes(registrations: &[crate::app::AppRegistration]) -> Route
         .layer(Extension(Arc::new(assets)))
 }
 
+/// Serve a core framework asset as the router fallback.
+///
+/// Core assets live at the site root (`/css/...`, `/js/...`) and are embedded
+/// at compile time.
+pub async fn serve_core_asset(uri: Uri, headers: HeaderMap) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let Some(original) = CoreAssets::get(path) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+
+    let compressed = accepts_gzip(&headers)
+        .then(|| CoreAssets::get(&format!("{path}.gz")))
+        .flatten();
+    embedded_asset_response(original, compressed, &headers)
+}
+
 async fn serve_app_asset(
     Path((app_id, path)): Path<(String, String)>,
     Extension(assets): Extension<Arc<HashMap<String, AppStaticAssets>>>,
@@ -86,11 +102,19 @@ async fn serve_app_asset(
     let Some(original) = provider.get(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let content_type = original.metadata.mimetype().to_owned();
 
     let compressed = accepts_gzip(&headers)
         .then(|| provider.get(&format!("{path}.gz")))
         .flatten();
+    embedded_asset_response(original, compressed, &headers)
+}
+
+fn embedded_asset_response(
+    original: EmbeddedFile,
+    compressed: Option<EmbeddedFile>,
+    headers: &HeaderMap,
+) -> Response {
+    let content_type = original.metadata.mimetype().to_owned();
     let (asset, content_encoding) = match compressed {
         Some(asset) => (asset, Some("gzip")),
         None => (original, None),
