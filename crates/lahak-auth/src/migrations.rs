@@ -69,4 +69,13 @@ pub const AUTH_MIGRATIONS: &[AppMigration] = &[
         include_str!("../migrations/0007_create_admin_log.up.sql"),
         Some(include_str!("../migrations/0007_create_admin_log.down.sql")),
     ),
+    AppMigration::new(
+        "0008_create_password_reset_tokens",
+        "Create password reset tokens",
+        &[MigrationDependency::new("auth", "0007_create_admin_log")],
+        include_str!("../migrations/0008_create_password_reset_tokens.up.sql"),
+        Some(include_str!(
+            "../migrations/0008_create_password_reset_tokens.down.sql"
+        )),
+    ),
 ];

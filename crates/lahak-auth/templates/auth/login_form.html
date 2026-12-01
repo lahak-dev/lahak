@@ -7,4 +7,5 @@
   {{ field.render(&meta)|safe }}
   {%- endfor %}
   <button type="submit">{{ "login" | i18n::t }}</button>
+  <p><a href="{{ "auth:password_reset" | urls::url }}">{{ "password-reset-forgot" | i18n::t }}</a></p>
 </form>

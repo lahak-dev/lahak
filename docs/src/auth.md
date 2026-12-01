@@ -247,3 +247,41 @@ Logging in cycles the session id to mitigate session fixation. Logging out
 flushes the session. Sessions are invalidated automatically when the user's
 password hash changes, when the user becomes inactive, or when the backend that
 created the session is removed from the configuration.
+
+## Password reset
+
+The built-in routes implement an email-based password reset flow:
+
+| Route | Purpose |
+| --- | --- |
+| `GET /auth/password-reset` | Render the email address form. |
+| `POST /auth/password-reset` | Send a reset link when the account exists. |
+| `GET /auth/password-reset/confirm?token=…` | Render the new password form. |
+| `POST /auth/password-reset/confirm` | Set the password and consume the token. |
+
+The routes are named `auth:password_reset` and
+`auth:password_reset_confirm`. The login page links to the request form.
+
+Reset tokens are random 256-bit values. Only a SHA-256 hash is stored in
+`lahak_password_reset_tokens`, so a database leak does not expose usable links.
+Tokens are single use, expire after one hour, and issuing a new token
+invalidates earlier tokens for the same user. Redeeming a token changes the
+password and consumes the token in one transaction. Because the password hash
+changes, every existing session for that user is invalidated.
+
+The request endpoint returns the same confirmation page whether or not the
+email belongs to an account, so it cannot be used to enumerate users. Only
+active accounts receive mail. Requests share the login rate limiter's global
+budget.
+
+The email link is built from `application.base_url`. Set it to the public
+origin visitors use:
+
+```toml
+[application]
+base_url = "https://example.com"
+```
+
+In development the default `console` email backend prints the message,
+including the reset link, to standard output. Configure the `[email]` section to
+deliver real mail in production.

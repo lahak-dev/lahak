@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use askama::Template;
-use axum::extract::{ConnectInfo, Query};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Extension;
@@ -19,10 +19,14 @@ use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
 use lahak_core::http::redirect::local_redirect_path;
 use lahak_core::i18n;
+use lahak_core::mail::EmailMessage;
+use lahak_core::state::AppState;
 use lahak_core::urls::{self, UrlArgs, UrlRegistry};
 
 use super::{
-    forms::LoginForm,
+    forms::{LoginForm, PasswordResetForm, PasswordResetRequestForm},
+    models::User,
+    password_reset::{PasswordResetToken, PASSWORD_RESET_TTL},
     rate_limit::{login_attempt_key, LoginRateLimiter},
     session::AuthSession,
 };
@@ -57,6 +61,49 @@ struct LogoutConfirmTemplate {
 #[template(path = "auth/logout.html")]
 struct LogoutTemplate {
     meta: TemplateMeta,
+}
+
+/// Password reset request page template.
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/password_reset.html", whitespace = "minimize")]
+struct PasswordResetTemplate {
+    meta: TemplateMeta,
+    form: PasswordResetRequestForm,
+}
+
+/// Confirmation page shown after a reset request is accepted.
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/password_reset_sent.html")]
+struct PasswordResetSentTemplate {
+    meta: TemplateMeta,
+}
+
+/// New password form shown when a reset token is valid.
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/password_reset_confirm.html")]
+struct PasswordResetConfirmTemplate {
+    meta: TemplateMeta,
+    form: PasswordResetForm,
+}
+
+/// Page shown for a missing, expired, or already-used reset token.
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/password_reset_invalid.html")]
+struct PasswordResetInvalidTemplate {
+    meta: TemplateMeta,
+}
+
+/// Page shown after the password has been changed.
+#[derive(Template, TemplateResponse)]
+#[template(path = "auth/password_reset_complete.html")]
+struct PasswordResetCompleteTemplate {
+    meta: TemplateMeta,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PasswordResetConfirmQuery {
+    #[serde(default)]
+    pub token: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -202,6 +249,196 @@ pub async fn do_logout(
         }
         Err(error) => {
             tracing::error!(%error, "failed to log out");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// Render the password reset request form.
+pub async fn password_reset(meta: TemplateMeta, token: CsrfToken) -> impl IntoResponse {
+    let form = PasswordResetRequestForm {
+        authentication_token: token.authenticity_token().unwrap(),
+        ..PasswordResetRequestForm::default()
+    };
+
+    (token, PasswordResetTemplate { meta, form })
+}
+
+/// Accept a password reset request.
+///
+/// The response is intentionally the same whether or not the email belongs to
+/// an account, so the endpoint cannot be used to enumerate users.
+pub async fn do_password_reset(
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    Extension(limiter): Extension<Arc<LoginRateLimiter>>,
+    connect_info: Option<Extension<ConnectInfo<SocketAddr>>>,
+    CsrfProtectedForm(mut form): CsrfProtectedForm<PasswordResetRequestForm>,
+) -> Response {
+    if !form.is_valid() {
+        return (
+            StatusCode::BAD_REQUEST,
+            PasswordResetTemplate { meta, form },
+        )
+            .into_response();
+    }
+
+    let email = form.email.trim();
+    let client_ip = connect_info.map(|Extension(ConnectInfo(address))| address.ip());
+    let limit_key = login_attempt_key(email, client_ip);
+    if let Err(retry_after) = limiter.check(&limit_key) {
+        tracing::warn!(
+            target: "lahak::audit",
+            action = "auth.password_reset.rate_limited",
+            outcome = "denied",
+            "password reset rate limited"
+        );
+        return rate_limited(retry_after);
+    }
+
+    match User::find_active_by_email(&state.db_pool, email).await {
+        Ok(Some(user)) => send_password_reset_email(&state, &meta, &user).await,
+        Ok(None) => {}
+        Err(error) => {
+            tracing::error!(%error, "failed to look up user for password reset");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    }
+
+    PasswordResetSentTemplate { meta }.into_response()
+}
+
+async fn send_password_reset_email(state: &AppState, meta: &TemplateMeta, user: &User) {
+    let token = match PasswordResetToken::issue(&state.db_pool, user.id).await {
+        Ok(token) => token,
+        Err(error) => {
+            tracing::error!(%error, user_id = %user.id, "failed to issue password reset token");
+            return;
+        }
+    };
+
+    let path = match state.urls.reverse_with_query(
+        "auth:password_reset_confirm",
+        UrlArgs::new(),
+        UrlArgs::new().insert("token", token.as_str()),
+    ) {
+        Ok(path) => path,
+        Err(error) => {
+            tracing::error!(%error, "failed to reverse password reset route");
+            return;
+        }
+    };
+    let reset_url = format!(
+        "{}{}",
+        state.settings.application.base_url.trim_end_matches('/'),
+        path.as_str()
+    );
+
+    let subject = meta.fluent("password-reset-email-subject");
+    let intro = meta.fluent_with_args(
+        "password-reset-email-intro",
+        lahak_core::i18n_args!("username" => user.username.clone()),
+    );
+    let instructions = meta.fluent("password-reset-email-instructions");
+    let expiry = meta.fluent_with_args(
+        "password-reset-email-expiry",
+        lahak_core::i18n_args!("hours" => PASSWORD_RESET_TTL.as_secs() / 3600),
+    );
+    // Fluent wraps placeables in invisible Unicode bidi isolation marks. Keep
+    // the URL out of the translated string and strip marks from the
+    // surrounding text so copied links stay clean.
+    let body = format!(
+        "{}\n\n{}\n\n{}\n\n{}",
+        strip_bidi_isolates(intro),
+        instructions,
+        reset_url,
+        strip_bidi_isolates(expiry)
+    );
+
+    let message = match EmailMessage::builder()
+        .to(user.email.as_str())
+        .subject(subject)
+        .text(body)
+        .build()
+    {
+        Ok(message) => message,
+        Err(error) => {
+            tracing::error!(%error, user_id = %user.id, "failed to compose password reset email");
+            return;
+        }
+    };
+
+    if let Err(error) = state.mailers.default().send(message).await {
+        tracing::error!(%error, user_id = %user.id, "failed to send password reset email");
+    }
+}
+
+fn strip_bidi_isolates(text: String) -> String {
+    text.chars()
+        .filter(|character| !matches!(character, '\u{2066}'..='\u{2069}'))
+        .collect()
+}
+
+/// Render the new password form for a valid reset token.
+pub async fn password_reset_confirm(
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    token: CsrfToken,
+    Query(query): Query<PasswordResetConfirmQuery>,
+) -> Response {
+    match PasswordResetToken::find_valid_user(&state.db_pool, &query.token).await {
+        Ok(Some(_)) => {
+            let form = PasswordResetForm {
+                authentication_token: token.authenticity_token().unwrap(),
+                token: query.token,
+                ..PasswordResetForm::default()
+            };
+            (token, PasswordResetConfirmTemplate { meta, form }).into_response()
+        }
+        Ok(None) => (
+            StatusCode::BAD_REQUEST,
+            PasswordResetInvalidTemplate { meta },
+        )
+            .into_response(),
+        Err(error) => {
+            tracing::error!(%error, "failed to validate password reset token");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// Set a new password using a valid reset token.
+pub async fn do_password_reset_confirm(
+    State(state): State<AppState>,
+    meta: TemplateMeta,
+    CsrfProtectedForm(mut form): CsrfProtectedForm<PasswordResetForm>,
+) -> Response {
+    if !form.is_valid() {
+        return (
+            StatusCode::BAD_REQUEST,
+            PasswordResetConfirmTemplate { meta, form },
+        )
+            .into_response();
+    }
+
+    match PasswordResetToken::redeem(&state.db_pool, &form.token, &form.password).await {
+        Ok(Some(user_id)) => {
+            tracing::info!(
+                target: "lahak::audit",
+                action = "auth.password_reset.completed",
+                outcome = "success",
+                user_id = %user_id,
+                "password reset completed"
+            );
+            PasswordResetCompleteTemplate { meta }.into_response()
+        }
+        Ok(None) => (
+            StatusCode::BAD_REQUEST,
+            PasswordResetInvalidTemplate { meta },
+        )
+            .into_response(),
+        Err(error) => {
+            tracing::error!(%error, "failed to redeem password reset token");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }

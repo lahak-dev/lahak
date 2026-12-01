@@ -11,7 +11,7 @@ async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestCont
         .await
         .unwrap();
 
-    assert_eq!(migrations.len(), 7);
+    assert_eq!(migrations.len(), 8);
     assert!(migrations.iter().all(|migration| migration.applied));
     assert!(migrations
         .iter()
@@ -22,4 +22,7 @@ async fn fresh_database_migrations_are_applied_and_app_scoped(ctx: &mut TestCont
     assert!(migrations
         .iter()
         .any(|migration| migration.migration_id == "0007_create_admin_log"));
+    assert!(migrations
+        .iter()
+        .any(|migration| migration.migration_id == "0008_create_password_reset_tokens"));
 }

@@ -1,0 +1,1 @@
+DROP TABLE lahak_password_reset_tokens;

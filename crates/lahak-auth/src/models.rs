@@ -53,6 +53,19 @@ impl User {
          is_active, is_email_confirmed, properties, last_login, created_at, updated_at"
     }
 
+    /// Returns an active user by email address, ignoring case.
+    pub async fn find_active_by_email(
+        pool: &PgPool,
+        email: &str,
+    ) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as(
+            "SELECT * FROM lahak_users WHERE lower(email) = lower($1) AND is_active LIMIT 1",
+        )
+        .bind(email)
+        .fetch_optional(pool)
+        .await
+    }
+
     pub async fn create(
         pool: &PgPool,
         username: &str,
@@ -143,12 +156,17 @@ impl User {
         user_id: Uuid,
         password: &str,
     ) -> Result<(), sqlx::Error> {
+        let mut transaction = pool.begin().await?;
         sqlx::query("UPDATE lahak_users SET password_hash = $1 WHERE id = $2")
             .bind(make_password(password))
             .bind(user_id)
-            .execute(pool)
-            .await
-            .map(|_| ())
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query("DELETE FROM lahak_password_reset_tokens WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await
     }
 
     /// Records a successful login for the user.

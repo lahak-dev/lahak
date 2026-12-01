@@ -10,5 +10,6 @@ mod mail;
 mod meta_extractor;
 mod migrations;
 mod owasp_headers;
+mod password_reset;
 mod static_file;
 mod trailing_slash;

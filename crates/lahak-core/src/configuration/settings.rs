@@ -244,9 +244,10 @@ pub struct ApplicationSettings {
     pub port: u16,
     /// Interface the HTTP server binds to.
     pub host: String,
-    /// Public base URL reserved for features that need absolute URLs.
+    /// Public base URL used by features that need absolute URLs.
     ///
-    /// Lahak does not currently consume this value.
+    /// Password reset emails use this value to build reset links, so it must
+    /// be the origin visitors can reach the site on.
     pub base_url: String,
     /// Site name exposed to templates through `TemplateMeta`.
     pub site_name: String,

@@ -100,7 +100,7 @@ timeout_secs = 10
 | --- | --- | --- | --- |
 | `host` | string | `"127.0.0.1"` | Interface the HTTP server binds to. |
 | `port` | integer | `8000` | Port the HTTP server binds to. |
-| `base_url` | string | `"http://127.0.0.1"` | Public base URL reserved for features that need absolute URLs. Lahak does not currently consume this value. |
+| `base_url` | string | `"http://127.0.0.1"` | Public base URL used by features that need absolute URLs, such as password reset emails. |
 | `site_name` | string | `"Lahak"` | Site name exposed to templates through `TemplateMeta`. |
 | `debug` | boolean | `true` | Debug flag exposed to templates through `TemplateMeta`. |
 | `production` | boolean | `false` | Marks the host as running in production. The demo and site scaffolds use it to add production-only security headers. |
