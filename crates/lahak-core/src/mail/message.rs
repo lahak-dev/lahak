@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::message::{Message, MultiPart, SinglePart};
 
-use super::{EmailAddress, EmailError};
+use super::{sanitize_error_input, EmailAddress, EmailError};
 
 /// A validated alternative body part, such as an HTML version of a message.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,7 +20,10 @@ impl EmailAlternative {
     ) -> Result<Self, EmailError> {
         let content_type = content_type.into();
         content_type.parse::<ContentType>().map_err(|error| {
-            EmailError::InvalidHeader(format!("content type {content_type}: {error}"))
+            EmailError::InvalidHeader(format!(
+                "content type {}: {error}",
+                sanitize_error_input(&content_type)
+            ))
         })?;
 
         Ok(Self {
@@ -218,7 +221,7 @@ impl EmailMessage {
                         .map_err(|error| {
                             EmailError::InvalidHeader(format!(
                                 "content type {}: {error}",
-                                alternative.content_type
+                                sanitize_error_input(&alternative.content_type)
                             ))
                         })?;
                 multipart = multipart.singlepart(
@@ -358,6 +361,25 @@ fn parse_addresses(values: Vec<String>) -> Result<Vec<EmailAddress>, EmailError>
 }
 
 fn validate_header(name: &str, value: &str) -> Result<(), EmailError> {
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    {
+        return Err(EmailError::InvalidHeader(sanitize_error_input(name)));
+    }
+
+    if is_reserved_header(name) {
+        return Err(EmailError::InvalidHeader(format!(
+            "{} is managed by the email API",
+            sanitize_error_input(name)
+        )));
+    }
+
+    validate_header_value(name, value)
+}
+
+fn is_reserved_header(name: &str) -> bool {
     const RESERVED: &[&str] = &[
         "from",
         "to",
@@ -367,35 +389,41 @@ fn validate_header(name: &str, value: &str) -> Result<(), EmailError> {
         "subject",
         "date",
         "message-id",
-        "content-type",
-        "content-transfer-encoding",
+        "sender",
+        "return-path",
+        "received",
+        "received-spf",
+        "delivered-to",
+        "x-original-to",
+        "envelope-to",
+        "authentication-results",
         "mime-version",
+        "errors-to",
+        "disposition-notification-to",
+        "return-receipt-to",
+        "mail-followup-to",
+        "mail-reply-to",
     ];
 
-    if name.is_empty()
-        || !name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    {
-        return Err(EmailError::InvalidHeader(name.to_owned()));
-    }
+    const RESERVED_PREFIXES: &[&str] = &["content-", "resent-", "dkim-", "domainkey-", "arc-"];
 
-    if RESERVED
+    RESERVED
         .iter()
         .any(|reserved| name.eq_ignore_ascii_case(reserved))
-    {
-        return Err(EmailError::InvalidHeader(format!(
-            "{name} is managed by the email API"
-        )));
-    }
-
-    validate_header_value(name, value)
+        || RESERVED_PREFIXES.iter().any(|prefix| {
+            name.get(..prefix.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+        })
 }
 
 fn validate_header_value(name: &str, value: &str) -> Result<(), EmailError> {
-    if value.contains('\r') || value.contains('\n') {
+    if let Some(control) = value.chars().find(|ch| ch.is_control() && *ch != '\t') {
+        let detail = match control {
+            '\r' | '\n' => "a newline".to_owned(),
+            other => format!("control character U+{:04X}", other as u32),
+        };
         return Err(EmailError::InvalidHeader(format!(
-            "{name} contains a newline"
+            "{name} contains {detail}"
         )));
     }
 
@@ -458,5 +486,137 @@ mod tests {
             .text("Body")
             .build()
             .is_err());
+    }
+
+    #[test]
+    fn rejects_other_control_characters_in_subject_and_headers() {
+        for control in ['\u{0}', '\u{0b}', '\u{0c}', '\u{1b}', '\u{7f}'] {
+            assert!(
+                EmailMessage::builder()
+                    .to("alice@example.com")
+                    .subject(format!("Hello{control}"))
+                    .text("Body")
+                    .build()
+                    .is_err(),
+                "subject with U+{:04X} should be rejected",
+                control as u32
+            );
+
+            assert!(
+                EmailMessage::builder()
+                    .to("alice@example.com")
+                    .subject("Hello")
+                    .header("X-Test", format!("value{control}"))
+                    .text("Body")
+                    .build()
+                    .is_err(),
+                "header value with U+{:04X} should be rejected",
+                control as u32
+            );
+        }
+    }
+
+    #[test]
+    fn allows_tabs_in_header_values() {
+        let message = EmailMessage::builder()
+            .to("alice@example.com")
+            .subject("Hello\tWorld")
+            .header("X-Test", "a\tb")
+            .text("Body")
+            .build()
+            .unwrap();
+
+        assert_eq!(message.subject(), "Hello\tWorld");
+        assert_eq!(message.header("x-test"), Some("a\tb"));
+    }
+
+    #[test]
+    fn rejects_semantic_headers_in_extra_headers() {
+        for name in [
+            "Sender",
+            "Return-Path",
+            "Received",
+            "Received-SPF",
+            "Delivered-To",
+            "X-Original-To",
+            "Envelope-To",
+            "Resent-From",
+            "Resent-To",
+            "Resent-Bcc",
+            "Content-Type",
+            "Content-Disposition",
+            "Content-Language",
+            "MIME-Version",
+            "DKIM-Signature",
+            "DomainKey-Signature",
+            "ARC-Seal",
+            "ARC-Message-Signature",
+            "Authentication-Results",
+            "Errors-To",
+            "Disposition-Notification-To",
+        ] {
+            assert!(
+                EmailMessage::builder()
+                    .to("alice@example.com")
+                    .subject("Hello")
+                    .header(name, "value")
+                    .text("Body")
+                    .build()
+                    .is_err(),
+                "{name} should be reserved"
+            );
+        }
+    }
+
+    #[test]
+    fn allows_application_headers() {
+        let message = EmailMessage::builder()
+            .to("alice@example.com")
+            .subject("Hello")
+            .header("List-Unsubscribe", "<mailto:unsubscribe@example.com>")
+            .header("In-Reply-To", "<message@example.com>")
+            .header("X-Campaign", "welcome")
+            .text("Body")
+            .build()
+            .unwrap();
+
+        assert_eq!(
+            message.header("list-unsubscribe"),
+            Some("<mailto:unsubscribe@example.com>")
+        );
+        assert_eq!(message.header("in-reply-to"), Some("<message@example.com>"));
+        assert_eq!(message.header("x-campaign"), Some("welcome"));
+    }
+
+    #[test]
+    fn errors_do_not_echo_raw_control_characters() {
+        let cases = [
+            EmailMessage::builder()
+                .to("alice@example.com\r\nBcc: evil@example.com")
+                .subject("Hello")
+                .text("Body")
+                .build()
+                .unwrap_err(),
+            EmailMessage::builder()
+                .to("alice@example.com")
+                .subject("Hello")
+                .header("Bad\r\nName", "value")
+                .text("Body")
+                .build()
+                .unwrap_err(),
+            EmailMessage::builder()
+                .to("alice@example.com")
+                .subject("Hello")
+                .alternative("text/html\r\nX-Evil: 1", "body")
+                .text("Body")
+                .build()
+                .unwrap_err(),
+        ];
+
+        for error in cases {
+            let display = error.to_string();
+            assert!(!display.contains('\r'), "{display:?}");
+            assert!(!display.contains('\n'), "{display:?}");
+        }
     }
 }

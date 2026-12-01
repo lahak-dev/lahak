@@ -19,6 +19,7 @@ pub use backends::{
     CapturedEmail, ConsoleBackend, DisabledBackend, FileBackend, Inbox, LettreBackend,
     MemoryBackend, SmtpBackend,
 };
+pub(crate) use error::sanitize_error_input;
 pub use error::EmailError;
 pub use factory::build_mailers;
 pub use mailer::{Mailer, Mailers};

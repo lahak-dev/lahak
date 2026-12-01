@@ -2,7 +2,7 @@ use std::{fmt, str::FromStr};
 
 use lettre::message::Mailbox;
 
-use super::EmailError;
+use super::{sanitize_error_input, EmailError};
 
 /// A validated email address with an optional display name.
 ///
@@ -21,9 +21,9 @@ impl EmailAddress {
     /// `Display Name <user@example.com>` form.
     pub fn parse(value: impl AsRef<str>) -> Result<Self, EmailError> {
         let value = value.as_ref();
-        let mailbox: Mailbox = value
-            .parse()
-            .map_err(|error| EmailError::InvalidAddress(format!("{value}: {error}")))?;
+        let mailbox: Mailbox = value.parse().map_err(|error| {
+            EmailError::InvalidAddress(format!("{}: {error}", sanitize_error_input(value)))
+        })?;
         Self::from_mailbox(mailbox)
     }
 
@@ -39,9 +39,9 @@ impl EmailAddress {
             ));
         }
 
-        let email = email_text
-            .parse::<lettre::Address>()
-            .map_err(|error| EmailError::InvalidAddress(format!("{email_text}: {error}")))?;
+        let email = email_text.parse::<lettre::Address>().map_err(|error| {
+            EmailError::InvalidAddress(format!("{}: {error}", sanitize_error_input(email_text)))
+        })?;
 
         Ok(Self {
             name: name.filter(|name| !name.is_empty()),
@@ -117,5 +117,29 @@ mod tests {
     #[test]
     fn rejects_invalid_addresses() {
         assert!(EmailAddress::parse("not an address").is_err());
+    }
+
+    #[test]
+    fn error_messages_do_not_echo_raw_newlines() {
+        let error = EmailAddress::parse("user@example.com\r\nBcc: evil@example.com").unwrap_err();
+        let message = error.to_string();
+        assert!(!message.contains('\r'));
+        assert!(!message.contains('\n'));
+        assert!(message.contains("\\r\\n"));
+
+        let error =
+            EmailAddress::new(None, "user@example.com\r\nBcc: evil@example.com").unwrap_err();
+        let message = error.to_string();
+        assert!(!message.contains('\r'));
+        assert!(!message.contains('\n'));
+    }
+
+    #[test]
+    fn long_invalid_input_is_truncated_in_errors() {
+        let error = EmailAddress::parse("x".repeat(512)).unwrap_err();
+        let message = error.to_string();
+
+        assert!(message.contains('…'));
+        assert!(message.chars().count() < 512);
     }
 }

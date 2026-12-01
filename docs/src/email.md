@@ -79,12 +79,18 @@ async fn send_welcome(state: &AppState, to: &str) -> Result<(), lahak::mail::Ema
 
 - typed `from`, `to`, `cc`, `bcc`, and `reply_to` addresses
 - plain text and HTML alternatives
-- extra headers, with address and transport-managed headers rejected
+- extra headers, with address, MIME, and transport-managed headers rejected
 - `recipients()` and `body_contains()` helpers
 
 Messages are built with private fields and a builder. Additional features,
 such as attachments or provider-specific options, can be added without changing
 backend implementations.
+
+Subjects and header values reject control characters; tab is allowed. Use
+`.header()` only for trusted values. If an application accepts header names or
+values from users, validate them against an explicit allowlist: many semantic
+headers that Lahak does not manage, such as `In-Reply-To`, `List-*`, and
+`Precedence`, can still affect how clients display, thread, or filter a message.
 
 The sender defaults to the mailer's configured `from` address. A message can
 override it with `EmailMessage::builder().from(...)`.
@@ -120,9 +126,13 @@ impl EmailBackend for MyProvider {
 }
 ```
 
-The backend receives a validated message. Address and header injection checks
-have already run. `send_many` has a default implementation that loops over
-`send`; provider backends can override it to use a batch API.
+The backend receives a message whose addresses, MIME headers, and
+transport-managed headers have been validated. CR/LF and other control
+characters are rejected in subjects and header values. This does not make
+arbitrary header values, bodies, or sender overrides trustworthy: applications
+must still treat user-supplied content as untrusted and should allowlist any
+header names they accept from users. `send_many` has a default implementation
+that loops over `send`; provider backends can override it to use a batch API.
 
 If you already have a lettre transport, wrap it instead of reimplementing the
 adapter:
@@ -148,6 +158,24 @@ let (listener, app, session_store) =
 The `run-server` CLI path builds its mailer from `[email]`. Use
 `build_application_with_mailers` when you need to inject a custom backend and
 serve the router yourself.
+
+## Security notes
+
+- The configured `from` is only a default. `EmailMessage::builder().from(...)`
+  overrides both the message header and the SMTP envelope sender. Do not pass
+  user input to `from`; keep a fixed, verified sender and use `reply_to` for the
+  user's address.
+- The mail layer does not rate-limit sends or cap recipient counts, body size,
+  or header size. Applications that send to user-supplied addresses should add
+  per-user or per-IP limits, cooldowns, and recipient caps.
+- Use `tls = "starttls"` or `tls = "implicit"` in production. `tls = "none"`
+  sends credentials and messages in clear text.
+- `console`, `file`, and `memory` backends are for development and testing.
+  Do not enable them in production. The console backend prints message content
+  to standard output, and the file backend writes envelope details, including
+  Bcc addresses.
+- Error messages may include escaped representations of invalid input. Escape
+  them normally if they are rendered in HTML.
 
 ## Capturing email in tests
 

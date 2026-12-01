@@ -59,3 +59,29 @@ impl EmailError {
         }
     }
 }
+
+/// Escape control characters and truncate untrusted input before including it
+/// in an error message.
+///
+/// Errors are commonly logged or rendered without extra escaping. Returning a
+/// raw CR/LF from a rejected address or header could otherwise forge log lines
+/// or inject markup into an error page.
+pub(crate) fn sanitize_error_input(value: &str) -> String {
+    const MAX_CHARS: usize = 128;
+
+    let mut output = String::new();
+    let mut chars = value.chars();
+
+    for _ in 0..MAX_CHARS {
+        match chars.next() {
+            Some(ch) => output.extend(ch.escape_debug()),
+            None => return output,
+        }
+    }
+
+    if chars.next().is_some() {
+        output.push('…');
+    }
+
+    output
+}
