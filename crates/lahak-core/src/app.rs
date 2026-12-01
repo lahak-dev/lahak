@@ -480,7 +480,7 @@ pub async fn ensure_permissions(db_pool: PgPool, registrations: &[AppRegistratio
     tracing::info!("Ensuring {} permissions", permissions.len());
 
     let result = sqlx::query(
-        r#"INSERT INTO permissions (name)
+        r#"INSERT INTO lahak_permissions (name)
             SELECT * from UNNEST ($1::text[])
           ON CONFLICT (name) DO NOTHING"#,
     )

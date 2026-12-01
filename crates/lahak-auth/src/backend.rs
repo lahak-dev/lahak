@@ -135,7 +135,7 @@ impl AuthConfig {
 /// A source of users and credentials.
 ///
 /// Implement this trait to plug a custom authentication mechanism into Lahak.
-/// The built-in [`DatabaseBackend`] authenticates against Lahak's `users`
+/// The built-in [`DatabaseBackend`] authenticates against Lahak's `lahak_users`
 /// table.
 #[async_trait]
 pub trait AuthBackend: Send + Sync + 'static {
@@ -214,10 +214,10 @@ impl DatabaseBackend {
 
         sqlx::query(
             r#"
-            INSERT INTO user_permissions (user_id, permission_id)
-            SELECT $1, permissions.id
-            FROM permissions
-            WHERE permissions.name = ANY($2)
+            INSERT INTO lahak_user_permissions (user_id, permission_id)
+            SELECT $1, lahak_permissions.id
+            FROM lahak_permissions
+            WHERE lahak_permissions.name = ANY($2)
             ON CONFLICT (user_id, permission_id) DO NOTHING
             "#,
         )
@@ -238,10 +238,11 @@ impl AuthBackend for DatabaseBackend {
 
     #[instrument(skip(self, credentials), fields(username = credentials.username()))]
     async fn authenticate(&self, credentials: &Credentials) -> Result<Option<User>, AuthError> {
-        let opt_user: Option<User> = sqlx::query_as("SELECT * FROM users WHERE username = $1")
-            .bind(credentials.username())
-            .fetch_optional(&self.pool)
-            .await?;
+        let opt_user: Option<User> =
+            sqlx::query_as("SELECT * FROM lahak_users WHERE username = $1")
+                .bind(credentials.username())
+                .fetch_optional(&self.pool)
+                .await?;
 
         if let Some(user) = opt_user {
             let pass_ok = check_password_tolerant(credentials.password(), &user.password_hash);
@@ -262,7 +263,7 @@ impl AuthBackend for DatabaseBackend {
     }
 
     async fn get_user(&self, user_id: Uuid) -> Result<Option<User>, AuthError> {
-        let user = sqlx::query_as("SELECT * FROM users WHERE id = $1")
+        let user = sqlx::query_as("SELECT * FROM lahak_users WHERE id = $1")
             .bind(user_id)
             .fetch_optional(&self.pool)
             .await?;
@@ -278,11 +279,11 @@ impl AuthBackend for DatabaseBackend {
     async fn get_all_permissions(&self, user: &User) -> Result<HashSet<Permission>, AuthError> {
         let mut permissions: HashSet<Permission> = sqlx::query_as(
             r#"
-                SELECT DISTINCT permissions.name
-                FROM users
-                JOIN user_permissions ON user_permissions.user_id = users.id
-                JOIN permissions ON user_permissions.permission_id = permissions.id
-                WHERE users.id = $1
+                SELECT DISTINCT lahak_permissions.name
+                FROM lahak_users
+                JOIN lahak_user_permissions ON lahak_user_permissions.user_id = lahak_users.id
+                JOIN lahak_permissions ON lahak_user_permissions.permission_id = lahak_permissions.id
+                WHERE lahak_users.id = $1
                 "#,
         )
         .bind(user.id)
@@ -294,12 +295,12 @@ impl AuthBackend for DatabaseBackend {
         permissions.extend(
             sqlx::query_as::<_, Permission>(
                 r#"
-                SELECT DISTINCT permissions.name
-                FROM users
-                JOIN users_groups ON users.id = users_groups.user_id
-                JOIN groups_permissions ON users_groups.group_id = groups_permissions.group_id
-                JOIN permissions ON groups_permissions.permission_id = permissions.id
-                WHERE users.id = $1
+                SELECT DISTINCT lahak_permissions.name
+                FROM lahak_users
+                JOIN lahak_users_groups ON lahak_users.id = lahak_users_groups.user_id
+                JOIN lahak_groups_permissions ON lahak_users_groups.group_id = lahak_groups_permissions.group_id
+                JOIN lahak_permissions ON lahak_groups_permissions.permission_id = lahak_permissions.id
+                WHERE lahak_users.id = $1
                 "#,
             )
             .bind(user.id)
@@ -315,15 +316,15 @@ impl AuthBackend for DatabaseBackend {
             r#"
             SELECT EXISTS (
                 SELECT 1
-                FROM user_permissions
-                JOIN permissions ON permissions.id = user_permissions.permission_id
-                WHERE user_permissions.user_id = $1 AND permissions.name = $2
+                FROM lahak_user_permissions
+                JOIN lahak_permissions ON lahak_permissions.id = lahak_user_permissions.permission_id
+                WHERE lahak_user_permissions.user_id = $1 AND lahak_permissions.name = $2
                 UNION ALL
                 SELECT 1
-                FROM users_groups
-                JOIN groups_permissions ON groups_permissions.group_id = users_groups.group_id
-                JOIN permissions ON permissions.id = groups_permissions.permission_id
-                WHERE users_groups.user_id = $1 AND permissions.name = $2
+                FROM lahak_users_groups
+                JOIN lahak_groups_permissions ON lahak_groups_permissions.group_id = lahak_users_groups.group_id
+                JOIN lahak_permissions ON lahak_permissions.id = lahak_groups_permissions.permission_id
+                WHERE lahak_users_groups.user_id = $1 AND lahak_permissions.name = $2
             )
             "#,
         )

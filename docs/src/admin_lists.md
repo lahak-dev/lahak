@@ -198,7 +198,7 @@ async fn get_list_filter_options(
     match filter.key {
         "group" => Ok(
             sqlx::query_as::<_, (uuid::Uuid, String)>(
-                "SELECT id, name FROM groups ORDER BY name",
+                "SELECT id, name FROM lahak_groups ORDER BY name",
             )
             .fetch_all(&state.db_pool)
             .await
@@ -234,8 +234,8 @@ if let Some(value) = query.filter("is_active") {
 if let Some(group_id) = query.filter("group") {
     let group_id: uuid::Uuid = group_id.parse().map_err(AdminError::bad_request)?;
     builder.push(
-        " AND EXISTS (SELECT 1 FROM users_groups ug \
-         WHERE ug.user_id = users.id AND ug.group_id = ",
+        " AND EXISTS (SELECT 1 FROM lahak_users_groups ug \
+         WHERE ug.user_id = lahak_users.id AND ug.group_id = ",
     )
     .push_bind(group_id)
     .push(")");

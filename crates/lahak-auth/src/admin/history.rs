@@ -9,7 +9,7 @@ use lahak_core::state::AppState;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-/// Admin history stored in the `admin_log` table.
+/// Admin history stored in the `lahak_admin_log` table.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DbAdminHistory;
 
@@ -50,7 +50,7 @@ impl AdminHistory for DbAdminHistory {
     ) -> Result<(), AdminHistoryError> {
         let object_repr = truncate_object_repr(entry.object_repr);
         sqlx::query(
-            "INSERT INTO admin_log
+            "INSERT INTO lahak_admin_log
                 (user_id, model_name, object_id, object_repr, action_flag, change_message)
              VALUES ($1, $2, $3, $4, $5, '')",
         )
@@ -75,8 +75,8 @@ impl AdminHistory for DbAdminHistory {
         let rows = sqlx::query_as::<_, LogRow>(
             "SELECT l.action_time, l.user_id, u.username, l.model_name, l.object_id,
                     l.object_repr, l.action_flag
-             FROM admin_log l
-             LEFT JOIN users u ON u.id = l.user_id
+             FROM lahak_admin_log l
+             LEFT JOIN lahak_users u ON u.id = l.user_id
              WHERE l.user_id = $1
              ORDER BY l.action_time DESC, l.id DESC
              LIMIT $2",
@@ -102,7 +102,7 @@ impl AdminHistory for DbAdminHistory {
     ) -> Result<AdminHistoryPage, AdminHistoryError> {
         let per_page = per_page.max(1);
         let total: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM admin_log WHERE model_name = $1 AND object_id = $2",
+            "SELECT COUNT(*) FROM lahak_admin_log WHERE model_name = $1 AND object_id = $2",
         )
         .bind(model_name)
         .bind(object_id)
@@ -117,8 +117,8 @@ impl AdminHistory for DbAdminHistory {
         let rows = sqlx::query_as::<_, LogRow>(
             "SELECT l.action_time, l.user_id, u.username, l.model_name, l.object_id,
                     l.object_repr, l.action_flag
-             FROM admin_log l
-             LEFT JOIN users u ON u.id = l.user_id
+             FROM lahak_admin_log l
+             LEFT JOIN lahak_users u ON u.id = l.user_id
              WHERE l.model_name = $1 AND l.object_id = $2
              ORDER BY l.action_time ASC, l.id ASC
              LIMIT $3 OFFSET $4",

@@ -65,7 +65,7 @@ Admin access has two levels:
    `post_add`, `post_change`, `post_delete`, and `post_view`.
 
 `.with_model_permissions(["post"])` contributes these permission names to the
-app registration, so Lahak ensures they exist in the permissions table. Assign
+app registration, so Lahak ensures they exist in the `lahak_permissions` table. Assign
 the appropriate permissions to admin users or their groups. A regular admin
 must have the relevant model permission; a superuser bypasses these per-model
 checks. Setting a permission alone does not bypass the site-wide gate or the
@@ -118,7 +118,7 @@ pipeline.
 ## Operation history
 
 The built-in auth integration also stores successful admin operations in the
-`admin_log` table and renders them in the admin site:
+`lahak_admin_log` table and renders them in the admin site:
 
 - The dashboard shows the current user's ten most recent actions under
   “Recent actions” → “My actions”. Add and change entries link to the affected
@@ -147,7 +147,7 @@ removed or the current user loses access to it, its entries are hidden from the
 dashboard. The table has indexes for recent actions and per-object lookups.
 There is currently no automatic retention policy; prune old rows in the host's
 operational tooling if the log grows unbounded. Run the `migrate` command after
-upgrading so the `admin_log` table exists.
+upgrading so the `lahak_admin_log` table exists.
 
 ## Define a module
 
@@ -354,8 +354,8 @@ For a working example of the built-in user and group modules, see
 `tests/integration/admin.rs`.
 
 The built-in group form assigns permissions with a checkbox list populated from
-the `permissions` table and sorted by name. Saving a group replaces its
-`groups_permissions` rows with the selected permissions, so clearing the
+the `lahak_permissions` table and sorted by name. Saving a group replaces its
+`lahak_groups_permissions` rows with the selected permissions, so clearing the
 selection removes all permissions from the group.
 
 The built-in user admin mirrors Django's layout with sections for the account,

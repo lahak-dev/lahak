@@ -1,7 +1,7 @@
-CREATE TABLE admin_log (
+CREATE TABLE lahak_admin_log (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     action_time TIMESTAMPTZ NOT NULL DEFAULT now(),
-    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES lahak_users(id) ON DELETE SET NULL,
     model_name TEXT NOT NULL,
     object_id TEXT,
     object_repr VARCHAR(200) NOT NULL,
@@ -10,8 +10,8 @@ CREATE TABLE admin_log (
     PRIMARY KEY (id)
 );
 
-CREATE INDEX admin_log_user_recent_idx
-    ON admin_log (user_id, action_time DESC);
+CREATE INDEX lahak_admin_log_user_recent_idx
+    ON lahak_admin_log (user_id, action_time DESC);
 
-CREATE INDEX admin_log_object_idx
-    ON admin_log (model_name, object_id, action_time);
+CREATE INDEX lahak_admin_log_object_idx
+    ON lahak_admin_log (model_name, object_id, action_time);

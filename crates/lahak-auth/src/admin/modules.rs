@@ -141,8 +141,8 @@ fn apply_user_filters(
                 let group_id = uuid::Uuid::from_str(&filter.value).map_err(invalid_id)?;
                 builder
                     .push(
-                        " AND EXISTS (SELECT 1 FROM users_groups ug \
-                         WHERE ug.user_id = users.id AND ug.group_id = ",
+                        " AND EXISTS (SELECT 1 FROM lahak_users_groups ug \
+                         WHERE ug.user_id = lahak_users.id AND ug.group_id = ",
                     )
                     .push_bind(group_id)
                     .push(")");
@@ -276,8 +276,9 @@ impl AdminCrudModule for UserAdmin {
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let mut count_builder =
-            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM users WHERE TRUE");
+        let mut count_builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT COUNT(*) FROM lahak_users WHERE TRUE",
+        );
         apply_user_filters(&mut count_builder, &query.filters)?;
         apply_date_filter(&mut count_builder, query.date.as_ref())?;
         apply_search(
@@ -291,7 +292,7 @@ impl AdminCrudModule for UserAdmin {
             .await
             .map_err(database_error)?;
         let total = usize::try_from(total).unwrap_or(usize::MAX);
-        let full_total = unfiltered_total(state, query, "users")
+        let full_total = unfiltered_total(state, query, "lahak_users")
             .await?
             .unwrap_or(total);
         let offset = query.offset().min(total);
@@ -301,7 +302,7 @@ impl AdminCrudModule for UserAdmin {
 
         let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
             "SELECT id, username, email, first_name, last_name, is_admin, is_superuser, is_active \
-             FROM users WHERE TRUE",
+             FROM lahak_users WHERE TRUE",
         );
         apply_user_filters(&mut builder, &query.filters)?;
         apply_date_filter(&mut builder, query.date.as_ref())?;
@@ -343,7 +344,7 @@ impl AdminCrudModule for UserAdmin {
     ) -> Result<Vec<FilterOption>, AdminError> {
         match filter.key {
             "group" => Ok(sqlx::query_as::<_, (uuid::Uuid, String)>(
-                "SELECT id, name FROM groups ORDER BY name",
+                "SELECT id, name FROM lahak_groups ORDER BY name",
             )
             .fetch_all(&state.db_pool)
             .await
@@ -363,7 +364,7 @@ impl AdminCrudModule for UserAdmin {
     ) -> Result<DateHierarchyOptions, AdminError> {
         let years: Vec<i32> = sqlx::query_scalar(
             "SELECT DISTINCT EXTRACT(YEAR FROM created_at)::int AS year
-             FROM users
+             FROM lahak_users
              ORDER BY year DESC",
         )
         .fetch_all(&state.db_pool)
@@ -385,7 +386,7 @@ impl AdminCrudModule for UserAdmin {
         let year = selection.year;
         let months: Vec<i32> = sqlx::query_scalar(
             "SELECT DISTINCT EXTRACT(MONTH FROM created_at)::int
-             FROM users
+             FROM lahak_users
              WHERE EXTRACT(YEAR FROM created_at) = $1
              ORDER BY 1",
         )
@@ -406,7 +407,7 @@ impl AdminCrudModule for UserAdmin {
         if let Some(month) = selection.month {
             let days: Vec<i32> = sqlx::query_scalar(
                 "SELECT DISTINCT EXTRACT(DAY FROM created_at)::int
-                 FROM users
+                 FROM lahak_users
                  WHERE EXTRACT(YEAR FROM created_at) = $1
                    AND EXTRACT(MONTH FROM created_at) = $2
                  ORDER BY 1",
@@ -441,7 +442,7 @@ impl AdminCrudModule for UserAdmin {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let user: UserAdminEdit = sqlx::query_as(
             "SELECT id, username, email, first_name, last_name, is_admin, is_superuser, \
-             is_active, last_login, created_at FROM users WHERE id = $1",
+             is_active, last_login, created_at FROM lahak_users WHERE id = $1",
         )
         .bind(user_id)
         .fetch_one(&state.db_pool)
@@ -475,11 +476,12 @@ impl AdminCrudModule for UserAdmin {
         }
 
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
-        let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
-            .bind(user_id)
-            .fetch_one(&state.db_pool)
-            .await
-            .map_err(database_error)?;
+        let is_superuser: bool =
+            sqlx::query_scalar("SELECT is_superuser FROM lahak_users WHERE id = $1")
+                .bind(user_id)
+                .fetch_one(&state.db_pool)
+                .await
+                .map_err(database_error)?;
 
         if is_superuser {
             return Err(AdminError::forbidden(
@@ -497,7 +499,7 @@ impl AdminCrudModule for UserAdmin {
     ) -> Result<(), AdminError> {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let (is_admin, is_superuser): (bool, bool) =
-            sqlx::query_as("SELECT is_admin, is_superuser FROM users WHERE id = $1")
+            sqlx::query_as("SELECT is_admin, is_superuser FROM lahak_users WHERE id = $1")
                 .bind(user_id)
                 .fetch_one(&state.db_pool)
                 .await
@@ -511,7 +513,7 @@ impl AdminCrudModule for UserAdmin {
 
         if is_superuser {
             let remaining: i64 =
-                sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_superuser")
+                sqlx::query_scalar("SELECT COUNT(*) FROM lahak_users WHERE is_superuser")
                     .fetch_one(&state.db_pool)
                     .await
                     .map_err(database_error)?;
@@ -527,7 +529,7 @@ impl AdminCrudModule for UserAdmin {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let username: String =
-            sqlx::query_scalar("DELETE FROM users WHERE id = $1 RETURNING username")
+            sqlx::query_scalar("DELETE FROM lahak_users WHERE id = $1 RETURNING username")
                 .bind(user_id)
                 .fetch_one(&mut *tx)
                 .await
@@ -539,7 +541,7 @@ impl AdminCrudModule for UserAdmin {
     async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         Ok(
-            sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
+            sqlx::query_scalar("SELECT username FROM lahak_users WHERE id = $1")
                 .bind(user_id)
                 .fetch_one(&state.db_pool)
                 .await
@@ -606,7 +608,7 @@ async fn get_user_for_password(
     item_id: &str,
 ) -> Result<UserPasswordHeader, StatusCode> {
     let user_id = uuid::Uuid::from_str(item_id).map_err(|_| StatusCode::NOT_FOUND)?;
-    sqlx::query_as("SELECT username, email, is_admin, is_superuser FROM users WHERE id = $1")
+    sqlx::query_as("SELECT username, email, is_admin, is_superuser FROM lahak_users WHERE id = $1")
         .bind(user_id)
         .fetch_one(&state.db_pool)
         .await
@@ -744,8 +746,9 @@ impl AdminCrudModule for GroupAdmin {
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let mut count_builder =
-            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT COUNT(*) FROM groups WHERE TRUE");
+        let mut count_builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT COUNT(*) FROM lahak_groups WHERE TRUE",
+        );
         apply_search(&mut count_builder, query.search.as_deref(), &["name"]);
         let total: i64 = count_builder
             .build_query_scalar()
@@ -753,7 +756,7 @@ impl AdminCrudModule for GroupAdmin {
             .await
             .map_err(database_error)?;
         let total = usize::try_from(total).unwrap_or(usize::MAX);
-        let full_total = unfiltered_total(state, query, "groups")
+        let full_total = unfiltered_total(state, query, "lahak_groups")
             .await?
             .unwrap_or(total);
         let offset = query.offset().min(total);
@@ -761,8 +764,9 @@ impl AdminCrudModule for GroupAdmin {
             return Ok(ListPage::new(Vec::new(), total).with_full_total(full_total));
         }
 
-        let mut builder =
-            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT id, name FROM groups WHERE TRUE");
+        let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT id, name FROM lahak_groups WHERE TRUE",
+        );
         apply_search(&mut builder, query.search.as_deref(), &["name"]);
         builder
             .push(" ORDER BY ")
@@ -796,17 +800,17 @@ impl AdminCrudModule for GroupAdmin {
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
-        let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
+        let name: String = sqlx::query_scalar("SELECT name FROM lahak_groups WHERE id = $1")
             .bind(group_id)
             .fetch_one(&state.db_pool)
             .await
             .map_err(database_error)?;
         let permissions = sqlx::query_scalar(
-            "SELECT permissions.name
-             FROM groups_permissions
-             JOIN permissions ON permissions.id = groups_permissions.permission_id
-             WHERE groups_permissions.group_id = $1
-             ORDER BY permissions.name",
+            "SELECT lahak_permissions.name
+             FROM lahak_groups_permissions
+             JOIN lahak_permissions ON lahak_permissions.id = lahak_groups_permissions.permission_id
+             WHERE lahak_groups_permissions.group_id = $1
+             ORDER BY lahak_permissions.name",
         )
         .bind(group_id)
         .fetch_all(&state.db_pool)
@@ -832,7 +836,7 @@ impl AdminCrudModule for GroupAdmin {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let has_permissions: bool = sqlx::query_scalar(
             "SELECT EXISTS (
-                SELECT 1 FROM groups_permissions WHERE group_id = $1
+                SELECT 1 FROM lahak_groups_permissions WHERE group_id = $1
             )",
         )
         .bind(group_id)
@@ -861,7 +865,7 @@ impl AdminCrudModule for GroupAdmin {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let has_permissions: bool = sqlx::query_scalar(
             "SELECT EXISTS (
-                SELECT 1 FROM groups_permissions WHERE group_id = $1
+                SELECT 1 FROM lahak_groups_permissions WHERE group_id = $1
             )",
         )
         .bind(group_id)
@@ -881,22 +885,25 @@ impl AdminCrudModule for GroupAdmin {
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
-        let name: String = sqlx::query_scalar("DELETE FROM groups WHERE id = $1 RETURNING name")
-            .bind(group_id)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(database_error)?;
+        let name: String =
+            sqlx::query_scalar("DELETE FROM lahak_groups WHERE id = $1 RETURNING name")
+                .bind(group_id)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(database_error)?;
         tx.commit().await.map_err(database_error)?;
         Ok(name)
     }
 
     async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
-        Ok(sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
-            .bind(group_id)
-            .fetch_one(&state.db_pool)
-            .await
-            .map_err(database_error)?)
+        Ok(
+            sqlx::query_scalar("SELECT name FROM lahak_groups WHERE id = $1")
+                .bind(group_id)
+                .fetch_one(&state.db_pool)
+                .await
+                .map_err(database_error)?,
+        )
     }
 }
 
@@ -956,7 +963,7 @@ impl AdminForm for AdminUserFormEdit {
             if let Some(id) = id {
                 let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
                 let (current_superuser, current_active): (bool, bool) =
-                    sqlx::query_as("SELECT is_superuser, is_active FROM users WHERE id = $1")
+                    sqlx::query_as("SELECT is_superuser, is_active FROM lahak_users WHERE id = $1")
                         .bind(user_id)
                         .fetch_one(&state.db_pool)
                         .await
@@ -964,7 +971,7 @@ impl AdminForm for AdminUserFormEdit {
 
                 if current_superuser && !self.is_superuser {
                     let remaining: i64 =
-                        sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_superuser")
+                        sqlx::query_scalar("SELECT COUNT(*) FROM lahak_users WHERE is_superuser")
                             .fetch_one(&state.db_pool)
                             .await
                             .map_err(database_error)?;
@@ -975,7 +982,7 @@ impl AdminForm for AdminUserFormEdit {
 
                 if current_superuser && current_active && !self.is_active {
                     let remaining: i64 = sqlx::query_scalar(
-                        "SELECT COUNT(*) FROM users WHERE is_superuser AND is_active",
+                        "SELECT COUNT(*) FROM lahak_users WHERE is_superuser AND is_active",
                     )
                     .fetch_one(&state.db_pool)
                     .await
@@ -993,7 +1000,7 @@ impl AdminForm for AdminUserFormEdit {
         let id = id.ok_or_else(|| AdminError::bad_request("Missing id for edit"))?;
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
         let (is_admin, is_superuser): (bool, bool) =
-            sqlx::query_as("SELECT is_admin, is_superuser FROM users WHERE id = $1")
+            sqlx::query_as("SELECT is_admin, is_superuser FROM lahak_users WHERE id = $1")
                 .bind(user_id)
                 .fetch_one(&state.db_pool)
                 .await
@@ -1066,7 +1073,7 @@ impl AdminForm for AdminUserFormEdit {
         if let Some(id) = id {
             let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
             let (last_login, created_at): (Option<time::OffsetDateTime>, time::OffsetDateTime) =
-                sqlx::query_as("SELECT last_login, created_at FROM users WHERE id = $1")
+                sqlx::query_as("SELECT last_login, created_at FROM lahak_users WHERE id = $1")
                     .bind(user_id)
                     .fetch_one(&state.db_pool)
                     .await
@@ -1078,7 +1085,7 @@ impl AdminForm for AdminUserFormEdit {
 }
 
 async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
-    sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM groups ORDER BY name")
+    sqlx::query_as::<_, (String, String)>("SELECT id::text, name FROM lahak_groups ORDER BY name")
         .fetch_all(&state.db_pool)
         .await
         .map_err(database_error)
@@ -1086,7 +1093,7 @@ async fn group_options(state: &AppState) -> Result<Vec<(String, String)>, AdminE
 
 async fn permission_options(state: &AppState) -> Result<Vec<(String, String)>, AdminError> {
     Ok(
-        sqlx::query_scalar::<_, String>("SELECT name FROM permissions ORDER BY name")
+        sqlx::query_scalar::<_, String>("SELECT name FROM lahak_permissions ORDER BY name")
             .fetch_all(&state.db_pool)
             .await
             .map_err(database_error)?
@@ -1101,11 +1108,11 @@ async fn group_permission_names(
     group_id: uuid::Uuid,
 ) -> Result<Vec<String>, AdminError> {
     sqlx::query_scalar(
-        "SELECT permissions.name
-         FROM groups_permissions
-         JOIN permissions ON permissions.id = groups_permissions.permission_id
-         WHERE groups_permissions.group_id = $1
-         ORDER BY permissions.name",
+        "SELECT lahak_permissions.name
+         FROM lahak_groups_permissions
+         JOIN lahak_permissions ON lahak_permissions.id = lahak_groups_permissions.permission_id
+         WHERE lahak_groups_permissions.group_id = $1
+         ORDER BY lahak_permissions.name",
     )
     .bind(group_id)
     .fetch_all(&state.db_pool)
@@ -1115,7 +1122,7 @@ async fn group_permission_names(
 
 async fn user_group_ids(state: &AppState, user_id: uuid::Uuid) -> Result<Vec<String>, AdminError> {
     sqlx::query_scalar(
-        "SELECT group_id::text FROM users_groups WHERE user_id = $1 ORDER BY group_id",
+        "SELECT group_id::text FROM lahak_users_groups WHERE user_id = $1 ORDER BY group_id",
     )
     .bind(user_id)
     .fetch_all(&state.db_pool)
@@ -1128,11 +1135,11 @@ async fn user_permission_names(
     user_id: uuid::Uuid,
 ) -> Result<Vec<String>, AdminError> {
     sqlx::query_scalar(
-        "SELECT permissions.name
-         FROM user_permissions
-         JOIN permissions ON permissions.id = user_permissions.permission_id
-         WHERE user_permissions.user_id = $1
-         ORDER BY permissions.name",
+        "SELECT lahak_permissions.name
+         FROM lahak_user_permissions
+         JOIN lahak_permissions ON lahak_permissions.id = lahak_user_permissions.permission_id
+         WHERE lahak_user_permissions.user_id = $1
+         ORDER BY lahak_permissions.name",
     )
     .bind(user_id)
     .fetch_all(&state.db_pool)
@@ -1149,12 +1156,13 @@ async fn groups_have_permissions(state: &AppState, groups: &[String]) -> Result<
         .iter()
         .map(|id| uuid::Uuid::from_str(id).map_err(invalid_id))
         .collect::<Result<Vec<_>, _>>()?;
-    let count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = ANY($1)")
-            .bind(&group_ids)
-            .fetch_one(&state.db_pool)
-            .await
-            .map_err(database_error)?;
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM lahak_groups_permissions WHERE group_id = ANY($1)",
+    )
+    .bind(&group_ids)
+    .fetch_one(&state.db_pool)
+    .await
+    .map_err(database_error)?;
     Ok(count > 0)
 }
 
@@ -1163,14 +1171,14 @@ async fn replace_group_permissions(
     group_id: uuid::Uuid,
     permissions: &[String],
 ) -> Result<(), AdminError> {
-    sqlx::query("DELETE FROM groups_permissions WHERE group_id = $1")
+    sqlx::query("DELETE FROM lahak_groups_permissions WHERE group_id = $1")
         .bind(group_id)
         .execute(&mut *connection)
         .await
         .map_err(database_error)?;
     sqlx::query(
-        "INSERT INTO groups_permissions (group_id, permission_id)
-         SELECT $1, id FROM permissions WHERE name = ANY($2)
+        "INSERT INTO lahak_groups_permissions (group_id, permission_id)
+         SELECT $1, id FROM lahak_permissions WHERE name = ANY($2)
          ON CONFLICT (group_id, permission_id) DO NOTHING",
     )
     .bind(group_id)
@@ -1191,13 +1199,13 @@ async fn set_user_groups(
         .map(|id| uuid::Uuid::from_str(id).map_err(invalid_id))
         .collect::<Result<Vec<_>, _>>()?;
     let mut tx = state.db_pool.begin().await.map_err(database_error)?;
-    sqlx::query("DELETE FROM users_groups WHERE user_id = $1")
+    sqlx::query("DELETE FROM lahak_users_groups WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
         .await
         .map_err(database_error)?;
     for group_id in group_ids {
-        sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+        sqlx::query("INSERT INTO lahak_users_groups (user_id, group_id) VALUES ($1, $2)")
             .bind(user_id)
             .bind(group_id)
             .execute(&mut *tx)
@@ -1214,14 +1222,14 @@ async fn set_user_permissions(
     permissions: &[String],
 ) -> Result<(), AdminError> {
     let mut tx = state.db_pool.begin().await.map_err(database_error)?;
-    sqlx::query("DELETE FROM user_permissions WHERE user_id = $1")
+    sqlx::query("DELETE FROM lahak_user_permissions WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
         .await
         .map_err(database_error)?;
     sqlx::query(
-        "INSERT INTO user_permissions (user_id, permission_id)
-         SELECT $1, id FROM permissions WHERE name = ANY($2)
+        "INSERT INTO lahak_user_permissions (user_id, permission_id)
+         SELECT $1, id FROM lahak_permissions WHERE name = ANY($2)
          ON CONFLICT (user_id, permission_id) DO NOTHING",
     )
     .bind(user_id)
@@ -1273,14 +1281,14 @@ impl AdminForm for AdminGroupForm {
     ) -> Result<AdminSubmitResult, AdminError> {
         let mut tx = state.db_pool.begin().await.map_err(database_error)?;
         let (group_id, name): (uuid::Uuid, String) = if let Some(id) = id {
-            sqlx::query_as("UPDATE groups SET name = $1 WHERE id = $2 RETURNING id, name")
+            sqlx::query_as("UPDATE lahak_groups SET name = $1 WHERE id = $2 RETURNING id, name")
                 .bind(self.name.trim())
                 .bind(uuid::Uuid::from_str(id).map_err(invalid_id)?)
                 .fetch_one(&mut *tx)
                 .await
                 .map_err(database_error)?
         } else {
-            sqlx::query_as("INSERT INTO groups (name) VALUES ($1) RETURNING id, name")
+            sqlx::query_as("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id, name")
                 .bind(self.name.trim())
                 .fetch_one(&mut *tx)
                 .await

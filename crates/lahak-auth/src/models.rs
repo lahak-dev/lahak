@@ -64,7 +64,7 @@ impl User {
     ) -> Result<Self, CreateUserError> {
         let query = format!(
             r#"
-            INSERT INTO users (username, email, password_hash, is_admin, is_superuser, is_active)
+            INSERT INTO lahak_users (username, email, password_hash, is_admin, is_superuser, is_active)
             VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING {}
             "#,
@@ -103,7 +103,7 @@ impl User {
     ) -> Result<Self, CreateUserError> {
         let query = format!(
             r#"
-            UPDATE users 
+            UPDATE lahak_users
             SET
                 username = $1, 
                 email = $2,
@@ -143,7 +143,7 @@ impl User {
         user_id: Uuid,
         password: &str,
     ) -> Result<(), sqlx::Error> {
-        sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+        sqlx::query("UPDATE lahak_users SET password_hash = $1 WHERE id = $2")
             .bind(make_password(password))
             .bind(user_id)
             .execute(pool)
@@ -153,7 +153,7 @@ impl User {
 
     /// Records a successful login for the user.
     pub async fn record_login(pool: &PgPool, user_id: Uuid) -> Result<(), sqlx::Error> {
-        sqlx::query("UPDATE users SET last_login = now() WHERE id = $1")
+        sqlx::query("UPDATE lahak_users SET last_login = now() WHERE id = $1")
             .bind(user_id)
             .execute(pool)
             .await

@@ -1,1 +1,1 @@
-ALTER TABLE users DROP COLUMN full_name;
+ALTER TABLE lahak_users DROP COLUMN full_name;

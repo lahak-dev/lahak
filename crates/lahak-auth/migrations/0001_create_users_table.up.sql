@@ -1,4 +1,4 @@
-CREATE TABLE users (
+CREATE TABLE lahak_users (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     email VARCHAR(254) NOT NULL UNIQUE,
     username VARCHAR(150) NOT NULL UNIQUE,
@@ -23,6 +23,6 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER set_timestamp
-BEFORE UPDATE ON users
+BEFORE UPDATE ON lahak_users
 FOR EACH ROW
 EXECUTE PROCEDURE trigger_set_timestamp();

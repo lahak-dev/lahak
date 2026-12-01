@@ -1,4 +1,4 @@
-ALTER TABLE users ADD COLUMN full_name VARCHAR(255);
+ALTER TABLE lahak_users ADD COLUMN full_name VARCHAR(255);
 
-UPDATE users
+UPDATE lahak_users
 SET full_name = NULLIF(btrim(first_name || ' ' || last_name), '');

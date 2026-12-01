@@ -139,7 +139,7 @@ async fn login_page_success(ctx: &mut TestContext) {
     assert_eq!(location, "/");
 
     let last_login_recorded: bool =
-        sqlx::query_scalar("SELECT last_login IS NOT NULL FROM users WHERE username = $1")
+        sqlx::query_scalar("SELECT last_login IS NOT NULL FROM lahak_users WHERE username = $1")
             .bind(&user.username)
             .fetch_one(&ctx.db_pool)
             .await
@@ -200,7 +200,7 @@ async fn changing_the_password_invalidates_existing_sessions(ctx: &mut TestConte
     let resp = get_login_response(&client, ctx, &user).await;
     assert!(resp.status().is_redirection());
 
-    sqlx::query("UPDATE users SET password_hash = $1 WHERE username = $2")
+    sqlx::query("UPDATE lahak_users SET password_hash = $1 WHERE username = $2")
         .bind(djangohashers::make_password("a-brand-new-password"))
         .bind(&user.username)
         .execute(&ctx.db_pool)
@@ -217,7 +217,7 @@ async fn changing_the_password_invalidates_existing_sessions(ctx: &mut TestConte
 #[tokio::test]
 async fn inactive_users_cannot_log_in(ctx: &mut TestContext) {
     let user = create_fake_user(ctx, false, false, None).await;
-    sqlx::query("UPDATE users SET is_active = false WHERE username = $1")
+    sqlx::query("UPDATE lahak_users SET is_active = false WHERE username = $1")
         .bind(&user.username)
         .execute(&ctx.db_pool)
         .await

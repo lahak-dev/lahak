@@ -1,1 +1,1 @@
-DROP TABLE admin_log;
+DROP TABLE lahak_admin_log;

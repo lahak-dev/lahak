@@ -347,7 +347,7 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active)
          SELECT 'bulk-' || i || '@example.com',
                 'bulk-' || lpad(i::text, 3, '0'),
                 'x',
@@ -482,7 +482,7 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active)
          VALUES ('aaa-sort@example.com', 'aaa-sort', 'x', TRUE),
                 ('zzz-sort@example.com', 'zzz-sort', 'x', TRUE)",
     )
@@ -564,7 +564,7 @@ async fn test_admin_listing_static_filters(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_admin, is_superuser, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_admin, is_superuser, is_active)
          VALUES ('active-admin@example.com', 'active-admin', 'x', TRUE, FALSE, TRUE),
                 ('inactive@example.com', 'inactive-user', 'x', FALSE, FALSE, FALSE),
                 ('other-superuser@example.com', 'other-superuser', 'x', FALSE, TRUE, TRUE)",
@@ -661,7 +661,7 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active)
          VALUES ('group-member@example.com', 'group-member', 'x', TRUE),
                 ('group-outsider@example.com', 'group-outsider', 'x', TRUE)",
     )
@@ -670,16 +670,16 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
     .unwrap();
 
     let group_id: uuid::Uuid =
-        sqlx::query_scalar("INSERT INTO groups (name) VALUES ('Filter Group') RETURNING id")
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ('Filter Group') RETURNING id")
             .fetch_one(&ctx.db_pool)
             .await
             .unwrap();
     let member_id: uuid::Uuid =
-        sqlx::query_scalar("SELECT id FROM users WHERE username = 'group-member'")
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = 'group-member'")
             .fetch_one(&ctx.db_pool)
             .await
             .unwrap();
-    sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+    sqlx::query("INSERT INTO lahak_users_groups (user_id, group_id) VALUES ($1, $2)")
         .bind(member_id)
         .bind(group_id)
         .execute(&ctx.db_pool)
@@ -716,7 +716,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active, created_at)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active, created_at)
          VALUES ('date-2024-jan@example.com', 'date-2024-jan', 'x', TRUE, '2024-01-15 12:00:00+00'),
                 ('date-2024-feb@example.com', 'date-2024-feb', 'x', TRUE, '2024-02-20 12:00:00+00'),
                 ('date-2023@example.com', 'date-2023', 'x', TRUE, '2023-05-01 12:00:00+00')",
@@ -838,7 +838,7 @@ async fn test_admin_listing_search(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active)
          VALUES ('alice@example.com', 'alice-search', 'x', TRUE),
                 ('bob@example.com', 'bob-search', 'x', TRUE),
                 ('alice-other@example.com', 'other-alice', 'x', TRUE),
@@ -963,7 +963,7 @@ async fn test_admin_listing_item_links_preserve_state(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     sqlx::query(
-        "INSERT INTO users (email, username, password_hash, is_active)
+        "INSERT INTO lahak_users (email, username, password_hash, is_active)
          VALUES ('state-alice@example.com', 'state-alice', 'x', TRUE),
                 ('state-bob@example.com', 'state-bob', 'x', TRUE)",
     )
@@ -1101,7 +1101,7 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
         ]),
     )
     .await;
-    let target_id: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM users WHERE username = $1")
+    let target_id: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM lahak_users WHERE username = $1")
         .bind(&target.username)
         .fetch_one(&ctx.db_pool)
         .await
@@ -1169,11 +1169,12 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
         .await
         .unwrap();
     assert!(resp.status().is_redirection());
-    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
-        .bind(target_id.0)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let password_hash: String =
+        sqlx::query_scalar("SELECT password_hash FROM lahak_users WHERE id = $1")
+            .bind(target_id.0)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(djangohashers::check_password_tolerant(
         "new-password",
         &password_hash
@@ -1198,19 +1199,20 @@ async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut
     let target = create_fake_user(ctx, false, false, None).await;
     let operator =
         create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     let editors: uuid::Uuid =
-        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
             .bind("Editors")
             .fetch_one(&ctx.db_pool)
             .await
             .unwrap();
     let reviewers: uuid::Uuid =
-        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
             .bind("Reviewers")
             .fetch_one(&ctx.db_pool)
             .await
@@ -1239,7 +1241,7 @@ async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut
     assert!(resp.status().is_redirection());
 
     let mut assigned: Vec<uuid::Uuid> =
-        sqlx::query_scalar("SELECT group_id FROM users_groups WHERE user_id = $1")
+        sqlx::query_scalar("SELECT group_id FROM lahak_users_groups WHERE user_id = $1")
             .bind(target_id)
             .fetch_all(&ctx.db_pool)
             .await
@@ -1250,11 +1252,12 @@ async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut
     assert_eq!(assigned, expected);
 
     // Editing the profile must not touch the password.
-    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
-        .bind(target_id)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let password_hash: String =
+        sqlx::query_scalar("SELECT password_hash FROM lahak_users WHERE id = $1")
+            .bind(target_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(djangohashers::check_password_tolerant(
         &target.password,
         &password_hash
@@ -1267,11 +1270,12 @@ async fn test_admin_user_edit_manages_direct_permissions(ctx: &mut TestContext) 
     let client = get_client(true, Some(Policy::none()));
     let operator = create_fake_user(ctx, false, true, None).await;
     let target = create_fake_user(ctx, false, false, None).await;
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
 
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
@@ -1295,9 +1299,9 @@ async fn test_admin_user_edit_manages_direct_permissions(ctx: &mut TestContext) 
     let granted: bool = sqlx::query_scalar(
         "SELECT EXISTS (
             SELECT 1
-            FROM user_permissions
-            JOIN permissions ON permissions.id = user_permissions.permission_id
-            WHERE user_permissions.user_id = $1 AND permissions.name = 'user_view'
+            FROM lahak_user_permissions
+            JOIN lahak_permissions ON lahak_permissions.id = lahak_user_permissions.permission_id
+            WHERE lahak_user_permissions.user_id = $1 AND lahak_permissions.name = 'user_view'
         )",
     )
     .bind(target_id)
@@ -1343,11 +1347,12 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
         ]),
     )
     .await;
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
 
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
@@ -1369,11 +1374,12 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
     let confirmation_body = resp.text().await.unwrap();
     let authentication_token = authentication_token_from_body(&confirmation_body);
     assert!(confirmation_body.contains(&target.username));
-    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
-        .bind(target_id)
-        .fetch_optional(&ctx.db_pool)
-        .await
-        .unwrap();
+    let still_exists: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE id = $1")
+            .bind(target_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(still_exists.is_some());
 
     let resp = client
@@ -1384,11 +1390,12 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
-        .bind(target_id)
-        .fetch_optional(&ctx.db_pool)
-        .await
-        .unwrap();
+    let still_exists: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE id = $1")
+            .bind(target_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(still_exists.is_some());
 
     let resp = client
@@ -1398,11 +1405,12 @@ async fn test_admin_user_delete(ctx: &mut TestContext) {
         .await
         .unwrap();
     assert!(resp.status().is_redirection());
-    let deleted: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
-        .bind(target_id)
-        .fetch_optional(&ctx.db_pool)
-        .await
-        .unwrap();
+    let deleted: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE id = $1")
+            .bind(target_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(deleted.is_none());
 }
 
@@ -1412,11 +1420,12 @@ async fn test_admin_user_delete_requires_delete_permission(ctx: &mut TestContext
     let client = get_client(true, Some(Policy::none()));
     let target = create_fake_user(ctx, false, false, None).await;
     let viewer = create_fake_user(ctx, true, false, Some(&[Permission::from("user_view")])).await;
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
 
     let resp = get_login_response(&client, ctx, &viewer).await;
     assert!(resp.status().is_redirection());
@@ -1431,11 +1440,12 @@ async fn test_admin_user_delete_requires_delete_permission(ctx: &mut TestContext
     let resp = client.post(ctx.url(&delete_url)).send().await.unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    let still_exists: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
-        .bind(target_id)
-        .fetch_optional(&ctx.db_pool)
-        .await
-        .unwrap();
+    let still_exists: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE id = $1")
+            .bind(target_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(still_exists.is_some());
 }
 
@@ -1464,17 +1474,17 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .unwrap();
     assert!(resp.status().is_redirection());
 
-    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM groups WHERE name = $1")
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM lahak_groups WHERE name = $1")
         .bind("Editors")
         .fetch_one(&ctx.db_pool)
         .await
         .unwrap();
     let group_permissions: Vec<String> = sqlx::query_scalar(
-        "SELECT permissions.name
-         FROM groups_permissions
-         JOIN permissions ON permissions.id = groups_permissions.permission_id
-         WHERE groups_permissions.group_id = $1
-         ORDER BY permissions.name",
+        "SELECT lahak_permissions.name
+         FROM lahak_groups_permissions
+         JOIN lahak_permissions ON lahak_permissions.id = lahak_groups_permissions.permission_id
+         WHERE lahak_groups_permissions.group_id = $1
+         ORDER BY lahak_permissions.name",
     )
     .bind(group_id)
     .fetch_all(&ctx.db_pool)
@@ -1482,12 +1492,13 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
     .unwrap();
     assert_eq!(group_permissions, ["group_view"]);
 
-    let member_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&member.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
-    sqlx::query("INSERT INTO users_groups (user_id, group_id) VALUES ($1, $2)")
+    let member_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&member.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    sqlx::query("INSERT INTO lahak_users_groups (user_id, group_id) VALUES ($1, $2)")
         .bind(member_id)
         .bind(group_id)
         .execute(&ctx.db_pool)
@@ -1517,18 +1528,18 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .await
         .unwrap();
     assert!(resp.status().is_redirection());
-    let name: String = sqlx::query_scalar("SELECT name FROM groups WHERE id = $1")
+    let name: String = sqlx::query_scalar("SELECT name FROM lahak_groups WHERE id = $1")
         .bind(group_id)
         .fetch_one(&ctx.db_pool)
         .await
         .unwrap();
     assert_eq!(name, "Content Editors");
     let group_permissions: Vec<String> = sqlx::query_scalar(
-        "SELECT permissions.name
-         FROM groups_permissions
-         JOIN permissions ON permissions.id = groups_permissions.permission_id
-         WHERE groups_permissions.group_id = $1
-         ORDER BY permissions.name",
+        "SELECT lahak_permissions.name
+         FROM lahak_groups_permissions
+         JOIN lahak_permissions ON lahak_permissions.id = lahak_groups_permissions.permission_id
+         WHERE lahak_groups_permissions.group_id = $1
+         ORDER BY lahak_permissions.name",
     )
     .bind(group_id)
     .fetch_all(&ctx.db_pool)
@@ -1555,20 +1566,20 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
     assert!(resp.status().is_redirection());
 
     let group_exists: Option<uuid::Uuid> =
-        sqlx::query_scalar("SELECT id FROM groups WHERE id = $1")
+        sqlx::query_scalar("SELECT id FROM lahak_groups WHERE id = $1")
             .bind(group_id)
             .fetch_optional(&ctx.db_pool)
             .await
             .unwrap();
     assert!(group_exists.is_none());
     let user_group_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM users_groups WHERE group_id = $1")
+        sqlx::query_scalar("SELECT COUNT(*) FROM lahak_users_groups WHERE group_id = $1")
             .bind(group_id)
             .fetch_one(&ctx.db_pool)
             .await
             .unwrap();
     let group_permission_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = $1")
+        sqlx::query_scalar("SELECT COUNT(*) FROM lahak_groups_permissions WHERE group_id = $1")
             .bind(group_id)
             .fetch_one(&ctx.db_pool)
             .await
@@ -1624,7 +1635,7 @@ async fn test_admin_user_add_cannot_create_superuser_without_superuser_actor(
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE username = $1")
+    let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lahak_users WHERE username = $1")
         .bind(&username)
         .fetch_one(&ctx.db_pool)
         .await
@@ -1641,11 +1652,12 @@ async fn test_admin_user_change_cannot_promote_self_to_superuser(ctx: &mut TestC
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    let operator_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&operator.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let operator_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&operator.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     let edit_url = format!("{}/user/{operator_id}", ctx.settings.application.admin_url);
     let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
     let resp = client
@@ -1662,11 +1674,12 @@ async fn test_admin_user_change_cannot_promote_self_to_superuser(ctx: &mut TestC
         .unwrap();
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
-    let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
-        .bind(operator_id)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let is_superuser: bool =
+        sqlx::query_scalar("SELECT is_superuser FROM lahak_users WHERE id = $1")
+            .bind(operator_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(!is_superuser);
 }
 
@@ -1680,11 +1693,12 @@ async fn test_admin_user_change_cannot_reset_superuser_password(ctx: &mut TestCo
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     let password_url = format!(
         "{}/user/{target_id}/change-password",
         ctx.settings.application.admin_url
@@ -1700,7 +1714,7 @@ async fn test_admin_group_change_cannot_grant_permissions(ctx: &mut TestContext)
     let operator =
         create_fake_user(ctx, true, false, Some(&[Permission::from("group_change")])).await;
     let group_id: uuid::Uuid =
-        sqlx::query_scalar("INSERT INTO groups (name) VALUES ($1) RETURNING id")
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
             .bind(format!("locked-{}", uuid::Uuid::new_v4()))
             .fetch_one(&ctx.db_pool)
             .await
@@ -1723,7 +1737,7 @@ async fn test_admin_group_change_cannot_grant_permissions(ctx: &mut TestContext)
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
 
     let permission_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM groups_permissions WHERE group_id = $1")
+        sqlx::query_scalar("SELECT COUNT(*) FROM lahak_groups_permissions WHERE group_id = $1")
             .bind(group_id)
             .fetch_one(&ctx.db_pool)
             .await
@@ -1741,11 +1755,12 @@ async fn test_admin_cannot_delete_superuser_without_superuser_actor(ctx: &mut Te
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     let delete_url = format!(
         "{}/user/{target_id}/delete",
         ctx.settings.application.admin_url
@@ -1762,11 +1777,12 @@ async fn test_admin_cannot_remove_or_delete_the_last_superuser(ctx: &mut TestCon
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    let operator_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&operator.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let operator_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&operator.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
 
     let edit_url = format!("{}/user/{operator_id}", ctx.settings.application.admin_url);
     let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
@@ -1783,11 +1799,12 @@ async fn test_admin_cannot_remove_or_delete_the_last_superuser(ctx: &mut TestCon
         .unwrap();
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
 
-    let is_superuser: bool = sqlx::query_scalar("SELECT is_superuser FROM users WHERE id = $1")
-        .bind(operator_id)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let is_superuser: bool =
+        sqlx::query_scalar("SELECT is_superuser FROM lahak_users WHERE id = $1")
+            .bind(operator_id)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     assert!(is_superuser);
 
     let delete_url = format!(
@@ -1808,11 +1825,12 @@ async fn test_admin_password_form_does_not_reflect_passwords(ctx: &mut TestConte
     let resp = get_login_response(&client, ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     let password_url = format!(
         "{}/user/{target_id}/change-password",
         ctx.settings.application.admin_url
@@ -1854,7 +1872,7 @@ async fn test_admin_recent_actions_and_object_history(ctx: &mut TestContext) {
         .unwrap();
     assert!(resp.status().is_redirection());
 
-    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM groups WHERE name = $1")
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM lahak_groups WHERE name = $1")
         .bind("History Group")
         .fetch_one(&ctx.db_pool)
         .await
@@ -1933,7 +1951,7 @@ async fn test_admin_recent_actions_and_object_history(ctx: &mut TestContext) {
     assert!(resp.status().is_redirection());
 
     let rows: Vec<(i16, String)> = sqlx::query_as(
-        "SELECT action_flag, object_repr FROM admin_log
+        "SELECT action_flag, object_repr FROM lahak_admin_log
          WHERE model_name = 'group' AND object_id = $1
          ORDER BY action_time, id",
     )
@@ -2037,14 +2055,15 @@ async fn test_admin_recent_actions_are_per_user(ctx: &mut TestContext) {
 #[tokio::test]
 async fn test_admin_history_access_follows_view_or_change_permission(ctx: &mut TestContext) {
     let target = create_fake_user(ctx, false, false, None).await;
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     sqlx::query(
-        "INSERT INTO admin_log (user_id, model_name, object_id, object_repr, action_flag)
-         SELECT id, 'user', $1, $2, 2 FROM users WHERE username = $3",
+        "INSERT INTO lahak_admin_log (user_id, model_name, object_id, object_repr, action_flag)
+         SELECT id, 'user', $1, $2, 2 FROM lahak_users WHERE username = $3",
     )
     .bind(target_id.to_string())
     .bind(&target.username)
@@ -2099,18 +2118,19 @@ async fn test_admin_history_access_follows_view_or_change_permission(ctx: &mut T
 async fn test_admin_history_survives_user_deletion(ctx: &mut TestContext) {
     let actor = create_fake_user(ctx, false, true, None).await;
     let target = create_fake_user(ctx, false, false, None).await;
-    let actor_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
+    let actor_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
         .bind(&actor.username)
         .fetch_one(&ctx.db_pool)
         .await
         .unwrap();
-    let target_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM users WHERE username = $1")
-        .bind(&target.username)
-        .fetch_one(&ctx.db_pool)
-        .await
-        .unwrap();
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
     sqlx::query(
-        "INSERT INTO admin_log (user_id, model_name, object_id, object_repr, action_flag)
+        "INSERT INTO lahak_admin_log (user_id, model_name, object_id, object_repr, action_flag)
          VALUES ($1, 'user', $2, $3, 2)",
     )
     .bind(actor_id)
@@ -2120,14 +2140,14 @@ async fn test_admin_history_survives_user_deletion(ctx: &mut TestContext) {
     .await
     .unwrap();
 
-    sqlx::query("DELETE FROM users WHERE id = $1")
+    sqlx::query("DELETE FROM lahak_users WHERE id = $1")
         .bind(actor_id)
         .execute(&ctx.db_pool)
         .await
         .unwrap();
 
     let (user_id, object_repr): (Option<uuid::Uuid>, String) = sqlx::query_as(
-        "SELECT user_id, object_repr FROM admin_log
+        "SELECT user_id, object_repr FROM lahak_admin_log
          WHERE model_name = 'user' AND object_id = $1",
     )
     .bind(target_id.to_string())
