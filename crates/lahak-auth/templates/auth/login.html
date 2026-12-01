@@ -7,6 +7,9 @@
 {% if meta.is_authenticated() %}
   <div class="alert alert-warning" role="alert">{{ "already-logged-in" | i18n::t}}</div>
 {% else %}
+{% if logged_out %}
+  <div class="alert alert-success" role="alert">{{ "logged-out" | i18n::t }}</div>
+{% endif %}
 <div class="grid">
   <div></div> <!-- for centering the form -->
   <div>

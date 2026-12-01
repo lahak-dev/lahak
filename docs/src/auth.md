@@ -206,9 +206,11 @@ authorizer.
 
 The built-in routes at `/auth/login` and `/auth/logout` use the configured
 backends. `GET /auth/logout` renders a confirmation form; the actual logout is
-a CSRF-protected `POST /auth/logout`. The session cookie is named
-`lahak_session` in development and `__Host-lahak_session` in production, with
-`Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`.
+a CSRF-protected `POST /auth/logout`. After a successful logout, Lahak redirects
+to `/auth/login?logged_out=true`, which displays a confirmation message, and
+sets `Clear-Site-Data`. The session cookie is named `lahak_session` in
+development and `__Host-lahak_session` in production, with `Secure`, `HttpOnly`,
+`SameSite=Strict`, and `Path=/`.
 
 The routes are also named `auth:login` and `auth:logout` for use with
 `reverse()` and the template `urls::url` filter. See

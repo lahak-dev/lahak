@@ -37,6 +37,7 @@ use super::{
 struct LoginTemplate {
     meta: TemplateMeta,
     form: LoginForm,
+    logged_out: bool,
 }
 
 /// Partial template for the login form, included by LoginTemplate
@@ -54,13 +55,6 @@ struct LoginFormTemplate {
 struct LogoutConfirmTemplate {
     meta: TemplateMeta,
     authentication_token: String,
-}
-
-/// Logout success page template
-#[derive(Template, TemplateResponse)]
-#[template(path = "auth/logout.html")]
-struct LogoutTemplate {
-    meta: TemplateMeta,
 }
 
 /// Password reset request page template.
@@ -110,6 +104,8 @@ pub struct PasswordResetConfirmQuery {
 pub struct LoginQuery {
     #[serde(default)]
     pub next: Option<String>,
+    #[serde(default)]
+    pub logged_out: bool,
 }
 
 pub async fn login(
@@ -132,7 +128,11 @@ pub async fn login(
         ..LoginForm::default()
     };
 
-    let template = LoginTemplate { meta, form };
+    let template = LoginTemplate {
+        meta,
+        form,
+        logged_out: query.logged_out,
+    };
 
     (token, template).into_response()
 }
@@ -149,7 +149,11 @@ pub async fn do_login(
 ) -> impl IntoResponse {
     if !creds.is_valid() {
         if !hx_request {
-            let template = LoginTemplate { meta, form: creds };
+            let template = LoginTemplate {
+                meta,
+                form: creds,
+                logged_out: false,
+            };
             return (StatusCode::BAD_REQUEST, template).into_response();
         }
         let template = LoginFormTemplate { meta, form: creds };
@@ -179,7 +183,11 @@ pub async fn do_login(
                 .add_error_to_field("__global__", &ValidationError::new("login-failed"))
                 .unwrap();
             if !hx_request {
-                let template = LoginTemplate { meta, form: creds };
+                let template = LoginTemplate {
+                    meta,
+                    form: creds,
+                    logged_out: false,
+                };
                 return (StatusCode::UNAUTHORIZED, template).into_response();
             } else {
                 let template = LoginFormTemplate { meta, form: creds };
@@ -229,14 +237,21 @@ pub async fn logout_confirm(meta: TemplateMeta, token: CsrfToken) -> impl IntoRe
 
 /// Log out after a CSRF-protected confirmation.
 pub async fn do_logout(
-    mut meta: TemplateMeta,
+    meta: TemplateMeta,
     mut auth_session: AuthSession,
     CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
     match auth_session.logout().await {
         Ok(_) => {
-            meta.user = None;
-            let mut response = LogoutTemplate { meta }.into_response();
+            let login_url = meta
+                .urls
+                .reverse_with_query(
+                    "auth:login",
+                    UrlArgs::new(),
+                    UrlArgs::new().insert("logged_out", "true"),
+                )
+                .expect("auth login route must be registered");
+            let mut response = Redirect::to(login_url.as_str()).into_response();
             response.headers_mut().insert(
                 axum::http::header::HeaderName::from_static(
                     lahak_core::http::owasp_headers::CLEAR_SITE_DATA,

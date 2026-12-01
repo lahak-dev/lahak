@@ -183,8 +183,18 @@ async fn logout_clears_the_session(ctx: &mut TestContext) {
         .send()
         .await
         .unwrap();
-    assert!(resp.status().is_success());
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER);
+    assert_eq!(resp.headers()["Location"], "/auth/login?logged_out=true");
     assert!(resp.headers().get("clear-site-data").is_some());
+
+    let resp = client
+        .get(ctx.url("/auth/login?logged_out=true"))
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("You have been logged out"), "{body}");
 
     let resp = client.get(ctx.url("/")).send().await.unwrap();
     let body = resp.text().await.unwrap();
