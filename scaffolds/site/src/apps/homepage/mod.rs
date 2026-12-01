@@ -1,8 +1,11 @@
+//! The site homepage and health check.
+
 mod routes;
 
-use axum::{http::StatusCode, routing::get, Router};
 use crate::core::app::AppRegistration;
+use axum::{http::StatusCode, routing::get, Router};
 
+/// Register the homepage and health-check routes.
 pub fn register() -> AppRegistration {
     AppRegistration::new(
         "homepage",

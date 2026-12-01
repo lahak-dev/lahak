@@ -6,12 +6,14 @@ use crate::core::i18n;
 use crate::core::i18n_args;
 use crate::core::urls;
 
+/// The {{project-name}} index template.
 #[derive(Template, TemplateResponse)]
 #[template(path = "{{crate_name}}/templates/index.html")]
 pub struct IndexTemplate {
     meta: TemplateMeta,
 }
 
+/// Render the {{project-name}} index page.
 pub async fn index(meta: TemplateMeta) -> IndexTemplate {
     IndexTemplate { meta }
 }
