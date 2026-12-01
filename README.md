@@ -1,12 +1,161 @@
 # Lahak
 
-Opinionated web development framework
+Lahak is a batteries-included web framework for Rust. It borrows Django's
+ergonomics and pairs them with explicit SQL, secure defaults, and
+server-rendered HTML.
 
 Website: <https://lahak.dev> · Documentation: <https://docs.lahak.dev>
 
-## Requirements
+## Status
 
-Lahak requires Rust 1.94.0 or newer.
+Lahak is pre-1.0 (currently 0.1.0). APIs may change between minor releases
+while the framework stabilizes. PostgreSQL is required.
+
+## Design goals
+
+Lahak takes Django's developer experience as its starting point and rebuilds it
+for Rust: keep the parts that make application development pleasant, and drop
+the parts that make it slow or opaque.
+
+- **Django ergonomics, Rust foundations.** Configuration, CLI, sessions, auth,
+  admin, forms, i18n, email, migrations, and asset handling are designed to
+  work together, so a new project starts with a working application instead of
+  a pile of integration decisions. There is no interpreter, no garbage
+  collector, and no runtime to deploy: just a single binary with predictable
+  memory use.
+- **Explicit SQL, not an ORM.** Most ORMs trade clarity for convenience: lazy
+  loading, implicit N+1 queries, and model classes that slowly absorb business
+  logic. Lahak uses `sqlx` and plain SQL. Queries are visible, reviewable, and
+  owned by the application; models stay data.
+- **Secure by default.** CSRF protection, secure session cookies, production
+  security headers, host validation, request body limits, safe redirects, and
+  login rate limiting are part of the framework rather than a checklist you
+  remember later.
+- **Conventions with escape hatches.** `lahak::run` wires the normal path;
+  `run_async`, `build_application`, and the individual crates are there when an
+  application needs a custom stack, and the admin can be disabled entirely.
+- **HTML first.** Server-rendered Askama templates, htmx in the default
+  template, and bundled Pico CSS make interactive pages without a SPA.
+  JavaScript is an enhancement, not a requirement.
+- **The boring parts ship too.** Migrations, a minifying and gzip-compressing
+  asset pipeline, Fluent-based i18n with RTL support, pluggable email backends,
+  admin CRUD, project checks, and scaffolding are included.
+
+## Features
+
+### Application shell
+
+- A single `lahak::run` entry point that loads configuration, initializes
+  tracing, registers the CLI, and dispatches. `run_async` and
+  `build_application` expose the pieces for custom stacks.
+- Layered configuration: built-in defaults, TOML files, and `LAHAK_*`
+  environment overrides, with `dump-config` for inspection.
+- One Clap CLI shared by the host and its apps; feature crates contribute
+  commands such as `create-user` and `migrate`.
+- Structured tracing with environment filtering and live reload during
+  development.
+
+### HTTP, sessions, and security
+
+- Axum 0.8 routing with app-scoped URL roots, named routes, and trailing-slash
+  redirects.
+- PostgreSQL-backed sessions with secure, HTTP-only, SameSite cookies.
+- CSRF synchronizer tokens for state-changing forms, including fallback-key
+  rotation.
+- Production security headers: CSP, HSTS, frame options, permissions policy,
+  and more.
+- Host validation, request body limits, local-only redirects, and per-user plus
+  global login rate limiting.
+
+### Templates and UI
+
+- Askama compile-time templates. `TemplateMeta` provides the language,
+  direction, site name, current path, authenticated user, and flash messages.
+- Template metadata providers contribute global per-request values.
+- htmx in the default template and bundled Pico CSS.
+- Session-backed flash messages for user feedback across redirects.
+
+### Forms
+
+- `#[derive(LahakForm)]` generates widgets, field metadata, and presentation
+  attributes.
+- Validation through `validator`, with field-level and non-field errors.
+- A CSRF-protected form extractor and localized error messages.
+
+### Authentication and permissions
+
+- Session-backed authentication with a built-in users table and
+  Django-compatible password hashes.
+- Pluggable authentication backends.
+- Groups plus per-model and custom permissions, with staff and superuser flags.
+- Login, logout, and password reset with single-use, hashed, expiring tokens.
+- Per-user and global login rate limiting.
+
+### Admin
+
+- A reusable admin site with typed CRUD modules and custom admin pages.
+- Paginated lists with opt-in sorting, filters, date hierarchy, and search.
+- Operation history and permission-aware access.
+- Built-in user and group administration.
+
+### Database
+
+- PostgreSQL via `sqlx`, with explicit SQL instead of an ORM.
+- App-owned, dependency-aware migrations, with `migrate` and
+  `show-migrations`.
+- Database connectivity and pending-migration checks.
+
+### Internationalization
+
+- Fluent translation catalogs with BCP 47 language negotiation.
+- Automatic RTL/LTR direction, a language-switching route, and
+  app-contributed translations.
+
+### Email
+
+- Provider-neutral messages with SMTP, file, console, memory, and disabled
+  backends.
+
+### Assets and tooling
+
+- Build-time CSS minification, gzip sidecars, and compile-time embedding.
+- ETag/304 caching and `collect-static` for serving assets externally.
+- Project checks with stable IDs, tags, deployment thresholds, and
+  configurable failure levels.
+- Cargo Generate templates for websites and app modules.
+
+## Quick start
+
+Lahak requires Rust 1.94.0 or newer and a PostgreSQL database.
+
+The default configuration connects to `localhost:5432` as `postgres` with no
+password and expects a database named `lahak`. Override those values with
+`LAHAK_DATABASE__*` environment variables or a TOML configuration file.
+
+To try the bundled demo:
+
+```shell
+git clone https://github.com/meirkriheli/lahak
+cd lahak
+cargo run -p lahak-demo -- migrate
+cargo run -p lahak-demo -- run-server
+```
+
+To create a new site:
+
+```shell
+cargo install cargo-generate
+cargo generate --git https://github.com/meirkriheli/lahak \
+  --path scaffolds/site --name my-site
+cd my-site
+cargo run -- migrate
+cargo run -- run-server
+```
+
+The scaffold resolves Lahak from crates.io, so it becomes usable once 0.1.0 is
+published; until then, use the demo or point the dependency at a local
+checkout. See the [scaffolding guide](docs/src/scaffolding.md) for the full
+workflow and the app-module template.
 
 ## Workspace crates
 
@@ -19,6 +168,7 @@ The reusable pieces are split into workspace crates:
 - `lahak-auth` — authentication, users, permissions, routes, and auth CLI
   commands; built-in user and group admin modules
 - `lahak-admin` — the reusable admin site and module framework
+- `lahak-assets-build` — build-time CSS minification and asset processing
 - `lahak_derive` — procedural macros used by the framework
 
 Applications normally depend on `lahak` and start with a single call:
