@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use axum::{
-    extract::{FromRequestParts, OriginalUri, Request},
+    extract::{FromRequestParts, OriginalUri, Request, State},
     http::request::Parts,
     middleware::Next,
     response::{IntoResponse, Response},
@@ -7,6 +9,7 @@ use axum::{
 use lahak_core::{
     admin::{AdminActor, AdminAuthorizer, AdminPermission},
     state::AppState,
+    urls::UrlRegistry,
 };
 
 use crate::{models::Permission, session::AuthSession};
@@ -21,7 +24,12 @@ pub async fn can_connect_to_admin(auth_session: AuthSession) -> bool {
 
 /// Middleware that redirects unauthenticated or unauthorized users to the
 /// login page.
-pub async fn admin_guard(auth_session: AuthSession, mut request: Request, next: Next) -> Response {
+pub async fn admin_guard(
+    State(urls): State<Arc<UrlRegistry>>,
+    auth_session: AuthSession,
+    mut request: Request,
+    next: Next,
+) -> Response {
     let actor = AdminActor {
         user_id: auth_session.user.as_ref().map(|user| user.id),
         is_admin: auth_session.user.as_ref().is_some_and(|user| user.is_admin),
@@ -44,7 +52,7 @@ pub async fn admin_guard(auth_session: AuthSession, mut request: Request, next: 
             .path_and_query()
             .map(|path| path.as_str())
             .unwrap_or("/");
-        crate::routes::create_redirect_for_login_to(next).into_response()
+        crate::routes::create_redirect_for_login_to(&urls, next).into_response()
     }
 }
 

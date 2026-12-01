@@ -15,14 +15,14 @@
     <header>
       <nav>
         <ul>
-          <li><strong><a href="/">{{ meta.site_name }}</a></strong></li>
+          <li><strong><a href="{{ "homepage:index" | urls::url }}">{{ meta.site_name }}</a></strong></li>
         </ul>
 {% block language_selector %}
         {% if meta.supported_languages.len() > 1 %}
         <ul class="language-selector">
           {% for option in meta.supported_languages %}
           {% if !option.current %}
-          <li><a href="/i18n/language?language={{ option.code|urlencode_strict }}&next={{ meta.path|urlencode_strict }}" hreflang="{{ option.code }}">{{ option.name }}</a></li>
+          <li><a href="{{ "i18n:set_language" | urls::url }}?language={{ option.code|urlencode_strict }}&next={{ meta.path|urlencode_strict }}" hreflang="{{ option.code }}">{{ option.name }}</a></li>
           {% endif %}
           {% endfor %}
         </ul>
@@ -34,9 +34,9 @@
         {%- when Some with (user) -%}
         {%- let username = user.username.as_str() %}
           <li>{{ "hello-user" | i18n::t(i18n_args!("user" => username)) }}</li>
-          <li><a href="/auth/logout">{{ "logout" | i18n::t}}</a></li>
+          <li><a href="{{ "auth:logout" | urls::url }}">{{ "logout" | i18n::t}}</a></li>
         {%- when None %}
-          <li><a href="/auth/login?next={{ meta.path|urlencode_strict }}">{{ "login" | i18n::t}}</a></li>
+          <li><a href="{{ "auth:login" | urls::url }}?next={{ meta.path|urlencode_strict }}">{{ "login" | i18n::t}}</a></li>
         {%- endmatch %}
         </ul>
 {%- endblock user_panel %}

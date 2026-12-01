@@ -6,7 +6,7 @@
 
 {% block content %}
   <div class="alert alert-warning" role="alert">{{ "confirm-logout" | i18n::t }}</div>
-  <form method="post" action="/auth/logout">
+  <form method="post" action="{{ "auth:logout" | urls::url }}">
     {{ csrf::render(authentication_token) }}
     <button type="submit">{{ "logout" | i18n::t }}</button>
   </form>

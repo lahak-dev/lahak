@@ -12,17 +12,19 @@ use url::form_urlencoded;
 
 use crate::admin::errors::AdminError;
 use crate::admin::history::{
-    build_history_pagination, encode_path_segment, format_action_time, AdminAction, AdminHistory,
-    AdminLogEntry, NewAdminLogEntry, HISTORY_PAGE_SIZE, RECENT_ACTION_LIMIT,
+    build_history_pagination, format_action_time, AdminAction, AdminHistory, AdminLogEntry,
+    NewAdminLogEntry, HISTORY_PAGE_SIZE, RECENT_ACTION_LIMIT,
 };
 use crate::admin::list::{
     list_page_url, AdminListConfig, AdminListFilterKind, DateSelection, FilterLabel,
     FilterOptionView, FilterView, ListFilterValue, ListOrder, ListParams, ListView, ListViewInput,
 };
 use crate::admin::module::{AdminCrudModule, AdminForm};
+use crate::admin::route_names;
 use crate::admin::templates::{
     AdminDeleteConfirmationTemplate, AdminFormSection, AdminHistoryEntryView, AdminHistoryTemplate,
-    AdminIndexTemplate, AdminModelFormTemplate, AdminModelIndexTemplate, RecentActionView,
+    AdminIndexTemplate, AdminModelFormTemplate, AdminModelIndexTemplate, AdminModelLink,
+    RecentActionView,
 };
 use lahak_core::admin::{
     audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminAuthorizer,
@@ -34,10 +36,12 @@ use lahak_core::forms::{CsrfForm, LahakForm};
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
+use lahak_core::urls::UrlArgs;
 
 use super::extractors::{
     AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminHistoryAccess, AdminListAccess,
 };
+use super::reverse_url;
 
 pub async fn admin_index(
     State(state): State<AppState>,
@@ -49,7 +53,7 @@ pub async fn admin_index(
     request: Request,
 ) -> Response {
     let (mut parts, _) = request.into_parts();
-    let mut grouped_admins: HashMap<&str, Vec<&'static AdminMeta>> = HashMap::new();
+    let mut grouped_admins: HashMap<&str, Vec<AdminModelLink>> = HashMap::new();
     let mut authorized_modules: HashMap<&str, &'static AdminMeta> = HashMap::new();
     for admin_meta in modules.iter().copied() {
         if authorizer
@@ -64,7 +68,14 @@ pub async fn admin_index(
             grouped_admins
                 .entry(admin_meta.group_title)
                 .or_default()
-                .push(admin_meta);
+                .push(AdminModelLink {
+                    meta: admin_meta,
+                    url: reverse_url(
+                        &state,
+                        &route_names::changelist(admin_meta.model_name),
+                        UrlArgs::new(),
+                    ),
+                });
             authorized_modules.insert(admin_meta.model_name, admin_meta);
         }
     }
@@ -87,7 +98,6 @@ pub async fn admin_index(
         grouped_admins,
         recent_actions,
         history_enabled,
-        admin_url: state.settings.application.admin_url,
     }
     .into_response()
 }
@@ -98,7 +108,6 @@ fn build_recent_actions(
     modules: &HashMap<&str, &'static AdminMeta>,
     entries: Vec<AdminLogEntry>,
 ) -> Vec<RecentActionView> {
-    let admin_url = state.settings.application.admin_url.trim_end_matches('/');
     entries
         .into_iter()
         .filter_map(|entry| {
@@ -107,10 +116,10 @@ fn build_recent_actions(
                 None
             } else {
                 entry.object_id.as_deref().map(|object_id| {
-                    format!(
-                        "{admin_url}/{}/{}",
-                        admin_meta.model_name,
-                        encode_path_segment(object_id)
+                    reverse_url(
+                        state,
+                        &route_names::change(admin_meta.model_name),
+                        UrlArgs::new().insert("item_id", object_id),
                     )
                 })
             };
@@ -173,11 +182,17 @@ pub async fn admin_list<M: AdminCrudModule>(
         return Redirect::to(&location).into_response();
     }
 
-    let admin_url = state.settings.application.admin_url;
     let breadcrumbs = vec![
-        (admin_url.clone(), meta.fluent("admin")),
         (
-            format!("{admin_url}/{}", M::META.model_name),
+            reverse_url(&state, route_names::index(), UrlArgs::new()),
+            meta.fluent("admin"),
+        ),
+        (
+            reverse_url(
+                &state,
+                &route_names::changelist(M::META.model_name),
+                UrlArgs::new(),
+            ),
             meta.fluent(M::META.verbose_name_plural),
         ),
     ];
@@ -199,6 +214,12 @@ pub async fn admin_list<M: AdminCrudModule>(
         rows: page.rows,
         breadcrumbs,
         can_add,
+        add_url: reverse_url(
+            &state,
+            &route_names::add(M::META.model_name),
+            UrlArgs::new(),
+        ),
+        change_route: route_names::change(M::META.model_name),
         list,
     }
     .into_response()
@@ -280,19 +301,27 @@ pub async fn admin_item_history<M: AdminCrudModule>(
             action_label: meta.fluent(entry.action.message_id()),
         })
         .collect();
-    let admin_url = state.settings.application.admin_url;
-    let item_url = format!(
-        "{admin_url}/{}/{}",
-        M::META.model_name,
-        encode_path_segment(&item_id)
-    );
     let breadcrumbs = vec![
-        (admin_url.clone(), meta.fluent("admin")),
         (
-            format!("{admin_url}/{}/", M::META.model_name),
+            reverse_url(&state, route_names::index(), UrlArgs::new()),
+            meta.fluent("admin"),
+        ),
+        (
+            reverse_url(
+                &state,
+                &route_names::changelist(M::META.model_name),
+                UrlArgs::new(),
+            ),
             meta.fluent(M::META.verbose_name_plural),
         ),
-        (item_url, object_repr.clone()),
+        (
+            reverse_url(
+                &state,
+                &route_names::change(M::META.model_name),
+                UrlArgs::new().insert("item_id", &item_id),
+            ),
+            object_repr.clone(),
+        ),
         (original_uri.path().to_owned(), meta.fluent("history")),
     ];
 
@@ -552,11 +581,10 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
             )
             .await;
     let history_url = history.map(|_| {
-        format!(
-            "{}/{}/{}/history",
-            state.settings.application.admin_url,
-            M::META.model_name,
-            encode_path_segment(&item_id)
+        reverse_url(
+            &state,
+            &route_names::history(M::META.model_name),
+            UrlArgs::new().insert("item_id", &item_id),
         )
     });
     let template = render_form::<M, M::EditForm>(
@@ -647,20 +675,50 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     } else {
         meta.fluent_with_args("add-model", i18n_args!("model_name" => model_name))
     };
-    let admin_url = &state.settings.application.admin_url;
-    let list_url = next
-        .clone()
-        .unwrap_or_else(|| format!("{admin_url}/{}/", M::META.model_name));
+    let list_url = next.clone().unwrap_or_else(|| {
+        reverse_url(
+            state,
+            &route_names::changelist(M::META.model_name),
+            UrlArgs::new(),
+        )
+    });
     let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
+    let item_url = if is_edit {
+        item_id.as_deref().map(|id| {
+            reverse_url(
+                state,
+                &route_names::change(M::META.model_name),
+                UrlArgs::new().insert("item_id", id),
+            )
+        })
+    } else {
+        Some(reverse_url(
+            state,
+            &route_names::add(M::META.model_name),
+            UrlArgs::new(),
+        ))
+    };
+    let delete_url = if can_delete && is_edit {
+        item_id.as_deref().map(|id| {
+            reverse_url(
+                state,
+                &route_names::delete(M::META.model_name),
+                UrlArgs::new().insert("item_id", id),
+            )
+        })
+    } else {
+        None
+    };
     let breadcrumbs = vec![
-        (admin_url.clone(), meta.fluent("admin")),
+        (
+            reverse_url(state, route_names::index(), UrlArgs::new()),
+            meta.fluent("admin"),
+        ),
         (list_url, meta.fluent(M::META.verbose_name_plural)),
         (
-            format!(
-                "{admin_url}/{}/{}",
-                M::META.model_name,
-                item_id.as_deref().unwrap_or("new")
-            ),
+            item_url.unwrap_or_else(|| {
+                reverse_url(state, &route_names::add(M::META.model_name), UrlArgs::new())
+            }),
             action_desc.clone(),
         ),
     ];
@@ -683,6 +741,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         authentication_token,
         next_query,
         history_url,
+        delete_url,
     }
 }
 
@@ -710,16 +769,31 @@ pub async fn admin_item_delete_confirm<M: AdminCrudModule>(
         Ok(item) => item,
         Err(e) => return e.into_response(),
     };
-    let admin_url = state.settings.application.admin_url;
-    let base_item_url = format!("{admin_url}/{}/{}", M::META.model_name, item_id);
     let next_query = next.as_deref().map(next_query_string).unwrap_or_default();
-    let item_url = format!("{base_item_url}{next_query}");
-    let delete_url = format!("{base_item_url}/delete{next_query}");
-    let list_url = next
-        .clone()
-        .unwrap_or_else(|| format!("{admin_url}/{}/", M::META.model_name));
+    let item_url = reverse_url(
+        &state,
+        &route_names::change(M::META.model_name),
+        UrlArgs::new().insert("item_id", &item_id),
+    );
+    let item_url = format!("{item_url}{next_query}");
+    let delete_url = reverse_url(
+        &state,
+        &route_names::delete(M::META.model_name),
+        UrlArgs::new().insert("item_id", &item_id),
+    );
+    let delete_url = format!("{delete_url}{next_query}");
+    let list_url = next.clone().unwrap_or_else(|| {
+        reverse_url(
+            &state,
+            &route_names::changelist(M::META.model_name),
+            UrlArgs::new(),
+        )
+    });
     let breadcrumbs = vec![
-        (admin_url.clone(), meta.fluent("admin")),
+        (
+            reverse_url(&state, route_names::index(), UrlArgs::new()),
+            meta.fluent("admin"),
+        ),
         (list_url, meta.fluent(M::META.verbose_name_plural)),
         (item_url, item.clone()),
         (delete_url, meta.fluent("delete")),
@@ -770,11 +844,10 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
         let authentication_token = form.authentication_token().to_owned();
         let history_url = if is_edit && history.is_some() {
             item_id.map(|id| {
-                format!(
-                    "{}/{}/{}/history",
-                    state.settings.application.admin_url,
-                    M::META.model_name,
-                    encode_path_segment(id)
+                reverse_url(
+                    state,
+                    &route_names::history(M::META.model_name),
+                    UrlArgs::new().insert("item_id", id),
                 )
             })
         } else {
@@ -821,10 +894,10 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             };
             add_message(session, message, MessageLevel::Success).await;
             let redirect_url = next.map(str::to_owned).unwrap_or_else(|| {
-                format!(
-                    "{}/{}/",
-                    state.settings.application.admin_url,
-                    M::META.model_name
+                reverse_url(
+                    state,
+                    &route_names::changelist(M::META.model_name),
+                    UrlArgs::new(),
                 )
             });
             axum::response::Redirect::to(&redirect_url).into_response()
@@ -899,10 +972,10 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
             )
             .await;
             let redirect_url = next.unwrap_or_else(|| {
-                format!(
-                    "{}/{}/",
-                    state.settings.application.admin_url,
-                    M::META.model_name
+                reverse_url(
+                    &state,
+                    &route_names::changelist(M::META.model_name),
+                    UrlArgs::new(),
                 )
             });
             axum::response::Redirect::to(&redirect_url).into_response()

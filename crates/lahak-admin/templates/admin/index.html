@@ -8,7 +8,7 @@
 {% block content %}
 <nav aria-label="Breadcrumb" class="breadcrumb">
   <ul>
-    <li><a href="{{admin_url}}" aria-current="page">{{ "admin" | i18n::t }}</a></li>
+    <li><a href="{{ "admin:index" | urls::url }}" aria-current="page">{{ "admin" | i18n::t }}</a></li>
   </ul>
 </nav>
 <div class="admin-dashboard{% if !history_enabled %} admin-dashboard-single{% endif %}">
@@ -17,7 +17,7 @@
     <details open>
       <summary role="button">{{ group_title | i18n::t }}</summary>
       {% for admin_model in admin_models %}
-      <p><a href="{{admin_url}}/{{admin_model.model_name}}/">{{ admin_model.verbose_name_plural | i18n::t }}</a></p>
+      <p><a href="{{ admin_model.url }}">{{ admin_model.meta.verbose_name_plural | i18n::t }}</a></p>
       {% endfor %}
     </details>
     {% endfor %}

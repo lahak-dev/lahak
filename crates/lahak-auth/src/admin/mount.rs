@@ -8,7 +8,7 @@ use lahak_admin::admin::history::AdminHistory;
 use lahak_admin::AdminSite;
 use lahak_core::{
     admin::AdminAuthorizer, app::AppRegistration, configuration::Settings,
-    i18n::AppTranslationContext, state::AppState,
+    i18n::AppTranslationContext, state::AppState, urls::UrlRegistry,
 };
 
 use super::access::{admin_guard, AuthAdminAuthorizer};
@@ -54,6 +54,18 @@ where
     let authorizer: Arc<dyn AdminAuthorizer> = Arc::new(authorizer);
     let history: Arc<dyn AdminHistory> = Arc::new(history);
 
+    let mut urls =
+        UrlRegistry::from_registrations(registrations).expect("valid app route manifest");
+    urls.insert_manifest("i18n", &lahak_core::i18n::route_manifest())
+        .expect("valid i18n route manifest");
+    urls.insert_manifest_at(
+        "admin",
+        &settings.application.admin_url,
+        &lahak_admin::admin::route_manifest(registrations),
+    )
+    .expect("valid admin route manifest");
+    let urls = Arc::new(urls);
+
     let routes = site
         .routes()
         .layer(Extension(authorizer))
@@ -62,7 +74,7 @@ where
             "auth-admin".to_owned(),
             Some(&*lahak_admin::LOCALES),
         )))
-        .layer(middleware::from_fn(admin_guard));
+        .layer(middleware::from_fn_with_state(urls, admin_guard));
 
     Router::<AppState>::new().nest(&settings.application.admin_url, routes)
 }

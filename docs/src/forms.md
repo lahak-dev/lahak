@@ -134,7 +134,7 @@ available both for validation and redisplay.
 Templates iterate over the form's bound fields:
 
 ```html
-<form method="post" action="/auth/login"
+<form method="post" action="{{ "auth:login" | urls::url }}"
       {% if form.is_multipart() %}enctype="multipart/form-data"{% endif %}>
   {% for field in form.fields() %}
     {{ field.render(&meta)|safe }}
@@ -143,6 +143,9 @@ Templates iterate over the form's bound fields:
   <button type="submit">{{ "submit" | i18n::t }}</button>
 </form>
 ```
+
+Import `use lahak::core::urls;` in the module that defines the template so the
+`url` filter is in scope. See [Named routes and URL reversing](urls.md).
 
 `BoundField::render` delegates to its widget, which renders the control and the
 default label/help/error wrapper. The `|safe` filter is intentional: the widget

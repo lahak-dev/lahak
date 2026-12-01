@@ -52,6 +52,10 @@ the `admin_guard` gate, and nests the result at
 `settings.application.admin_url`. Use `mount_admin_with` to keep the gate but
 resolve per-model permissions through a different authorizer, or
 `mount_admin_with_history` to also supply a custom operation-history store.
+`mount_admin` also supplies its named-route registry to the `admin_guard`
+middleware. If you apply `admin_guard` yourself, install it with
+`middleware::from_fn_with_state(urls, admin_guard)` using the host's
+`UrlRegistry`.
 
 ## Access and permissions
 
@@ -211,6 +215,23 @@ The built-in routes are mounted below `/{model_name}/`:
 - `GET /new` and `POST /new` add an item.
 - `GET /{item_id}` and `POST /{item_id}` edit an item.
 - `GET /{item_id}/delete` confirms deletion; `POST` performs it.
+
+Every standard admin route has a name. Names are namespaced with `admin:` and
+can be used with `reverse()` or the template `urls::url` filter:
+
+| Name | Path |
+| --- | --- |
+| `admin:index` | `{admin_url}` |
+| `admin:{model}_changelist` | `{admin_url}/{model}/` |
+| `admin:{model}_add` | `{admin_url}/{model}/new` |
+| `admin:{model}_change` | `{admin_url}/{model}/{item_id}` |
+| `admin:{model}_delete` | `{admin_url}/{model}/{item_id}/delete` |
+| `admin:{model}_history` | `{admin_url}/{model}/{item_id}/history` |
+
+Modules can name their own extra routes by implementing
+`AdminCrudModule::named_routes()` or `AdminModule::named_routes()`. The built-in
+user module contributes `admin:user_change_password`. See
+[Named routes and URL reversing](urls.md).
 
 Admin URLs follow the host's trailing-slash policy. With the default
 `application.append_slash = true`, the alternate slash form redirects to the

@@ -1,0 +1,205 @@
+# Named routes and URL reversing
+
+Lahak can build URLs from route names, similar to Django's `reverse()` and
+`{% url %}` tag.
+
+Axum has no named routes and does not expose its route table, so Lahak keeps a
+small, optional name-to-pattern manifest alongside the router. Request
+dispatch is still performed entirely by Axum; the manifest is only consulted
+when generating a URL.
+
+## Names
+
+Route names are namespaced by the app's stable ID:
+
+```text
+blog:post_detail
+auth:login
+admin:user_change
+i18n:set_language
+```
+
+Framework-owned routes use the reserved `admin:` and `i18n:` namespaces. App
+IDs `admin` and `i18n` are therefore reserved. Route names may contain ASCII
+letters, digits, `-`, `_`, and `.`; the namespace separator is added by Lahak.
+
+## Declaring named routes
+
+Use `AppRouter` when every route in the app can be declared through it:
+
+```rust,ignore
+use lahak::core::urls::AppRouter;
+
+pub fn register() -> AppRegistration {
+    let (routes, url_routes) = AppRouter::new()
+        .route("post_list", "/posts", get(list))
+        .route("post_detail", "/posts/{post_id}", get(detail))
+        .into_parts();
+
+    AppRegistration::new("blog", "/blog", routes)
+        .with_url_routes(url_routes)
+}
+```
+
+Or keep a plain Axum `Router` and attach a manifest:
+
+```rust,ignore
+use lahak::core::urls::{RouteManifest, NamedRoute};
+
+let routes = Router::new()
+    .route("/posts", get(list))
+    .route("/posts/{post_id}", get(detail));
+
+let url_routes = RouteManifest::new()
+    .route("post_list", "/posts")
+    .route("post_detail", "/posts/{post_id}");
+
+AppRegistration::new("blog", "/blog", routes)
+    .with_url_routes(url_routes)
+```
+
+The path is the same Axum path, including `{param}` and `{*rest}` syntax.
+
+### Mixing named and unnamed routes
+
+Naming is per route, not per app. A plain `Router` remains fully supported:
+
+```rust,ignore
+use lahak::core::urls::{NamedRouteExt, RouteManifest};
+
+let mut url_routes = RouteManifest::new();
+
+let routes = Router::new()
+    .route("/health", get(health))                                   // unnamed
+    .named_route(&mut url_routes, "post_list", "/posts", get(list))   // named
+    .named_route(&mut url_routes, "post_detail", "/posts/{post_id}", get(detail))
+    .layer(tower_http::trace::TraceLayer::new_for_http());            // normal Axum
+
+AppRegistration::new("blog", "/blog", routes)
+    .with_url_routes(url_routes);
+```
+
+Unnamed routes dispatch normally; they simply cannot be reversed.
+
+`AppRouter` supports the same mix with `route_unnamed` and `merge_unnamed`,
+which is useful when an app combines its own routes with a third-party
+router:
+
+```rust,ignore
+let (routes, url_routes) = AppRouter::new()
+    .route("post_list", "/posts", get(list))
+    .merge_unnamed(vendor::routes())
+    .into_parts();
+```
+
+## Reversing in Rust
+
+`AppState` carries the registry:
+
+```rust,ignore
+use lahak::url_args;
+
+let url = state
+    .urls
+    .reverse("blog:post_detail", url_args!("post_id" => post.id))?;
+```
+
+With query parameters:
+
+```rust,ignore
+let url = state.urls.reverse_with_query(
+    "blog:post_list",
+    url_args!(),
+    url_args!("page" => 2, "q" => "rust"),
+)?;
+```
+
+Path parameters are percent-encoded. A `{*rest}` wildcard keeps `/`
+separators and encodes each segment individually.
+
+Errors are explicit: an unknown name, a missing parameter, or an extra
+parameter returns `ReverseError`.
+
+## Reversing in templates
+
+Import the `urls` module in the Rust module that defines the Askama template:
+
+```rust,ignore
+use lahak::core::urls;
+```
+
+Then:
+
+```html
+<a href="{{ "blog:post_list" | urls::url }}">All posts</a>
+<a href="{{ "blog:post_detail" | urls::url(urls::args!("post_id" => post.id)) }}">
+  {{ post.title }}
+</a>
+```
+
+For query strings, append encoded values as usual:
+
+```html
+<a href="{{ "auth:login" | urls::url }}?next={{ meta.path|urlencode_strict }}">
+  Login
+</a>
+```
+
+A missing route or argument fails template rendering, rather than emitting a
+broken link.
+
+## Framework routes
+
+The built-in auth, i18n, and admin routes are named automatically.
+
+| Name | Path |
+| --- | --- |
+| `auth:login` | `/auth/login` |
+| `auth:logout` | `/auth/logout` |
+| `i18n:set_language` | `/i18n/language` |
+| `admin:index` | `{admin_url}` |
+| `admin:{model}_changelist` | `{admin_url}/{model}/` |
+| `admin:{model}_add` | `{admin_url}/{model}/new` |
+| `admin:{model}_change` | `{admin_url}/{model}/{item_id}` |
+| `admin:{model}_delete` | `{admin_url}/{model}/{item_id}/delete` |
+| `admin:{model}_history` | `{admin_url}/{model}/{item_id}/history` |
+| `admin:{model}_change_password` | `{admin_url}/{model}/{item_id}/change-password` |
+
+Admin modules can name additional routes by implementing
+`AdminCrudModule::named_routes()` or `AdminModule::named_routes()`. Paths are
+relative to the module URL and are exposed as `admin:{model}_{name}`.
+
+## Opaque routers and third-party packages
+
+A route whose path pattern is not known cannot be reversed. This affects
+third-party Axum packages and nested routers that do not expose route names.
+Lahak supports three approaches:
+
+1. **Name the mount point.** `RouteManifest::mount("vendor", "/vendor")` adds
+   `vendor` for the root and `vendor_path` for `/vendor/{*path}`.
+2. **Name the public paths yourself.** Add the patterns the host needs to a
+   `RouteManifest`.
+3. **Let the package expose its own manifest.** Merge it with the app's
+   manifest.
+
+```rust,ignore
+let manifest = RouteManifest::new().mount("vendor", "/vendor");
+// vendor      -> /vendor
+// vendor_path -> /vendor/{*path}
+```
+
+Nothing forces a package to adopt Lahak. Routes that are not named are still
+mounted and dispatched normally; `reverse()` simply reports an unknown route.
+
+## Validation
+
+`validate_registrations` rejects:
+
+- duplicate route names within an app;
+- names containing characters outside the allowed set;
+- paths that are not absolute or do not use valid Axum syntax;
+- app IDs in the reserved `admin` or `i18n` namespaces.
+
+The registry is built once at startup. Because framework route names are
+generated from the same admin module metadata that mounts the routes, the
+built-in names are always present.

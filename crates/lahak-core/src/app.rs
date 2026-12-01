@@ -16,6 +16,7 @@ use super::i18n::AppTranslationContext;
 use super::migrations::AppMigration;
 use super::state::AppState;
 use super::static_assets::AppStaticAssets;
+use super::urls::{validate_route_name, validate_route_path, RouteManifest};
 
 /// The pieces an application contributes to the server.
 ///
@@ -41,6 +42,7 @@ pub struct AppRegistration {
     pub(crate) id: String,
     pub(crate) url_root: String,
     pub(crate) routes: Router<AppState>,
+    pub(crate) url_routes: RouteManifest,
     pub(crate) permissions: Vec<String>,
     pub(crate) cli_commands: Vec<Command>,
     pub(crate) cli_handler: Option<Arc<dyn CliCommandHandler>>,
@@ -67,6 +69,7 @@ impl AppRegistration {
             id: id.into(),
             url_root: url_root.into(),
             routes,
+            url_routes: RouteManifest::new(),
             permissions: vec![],
             cli_commands: vec![],
             cli_handler: None,
@@ -87,6 +90,24 @@ impl AppRegistration {
     /// Return the URL prefix where this app's routes are mounted.
     pub fn url_root(&self) -> &str {
         &self.url_root
+    }
+
+    /// Return this app's named routes.
+    ///
+    /// Named routes are optional. Routes that are not named still dispatch
+    /// normally; they simply cannot be reversed.
+    pub fn url_routes(&self) -> &RouteManifest {
+        &self.url_routes
+    }
+
+    /// Attach named routes to this app.
+    ///
+    /// Names are local to the app and are exposed as `{app-id}:{name}`. Paths
+    /// use Axum's path syntax and are resolved relative to the app's
+    /// [`url_root`](Self::url_root).
+    pub fn with_url_routes(mut self, routes: RouteManifest) -> Self {
+        self.url_routes = self.url_routes.merge(routes);
+        self
     }
 
     /// Return this app's embedded static asset provider, if it has one.
@@ -247,6 +268,22 @@ pub enum AppRegistrationError {
     InvalidAppId(String),
     #[error("duplicate app ID `{0}`")]
     DuplicateAppId(String),
+    #[error("app ID `{0}` is reserved for framework routes")]
+    ReservedAppId(String),
+    #[error("invalid route name `{name}` in app `{app}`: {reason}")]
+    InvalidRouteName {
+        app: String,
+        name: String,
+        reason: String,
+    },
+    #[error("duplicate route name `{name}` in app `{app}`")]
+    DuplicateRouteName { app: String, name: String },
+    #[error("invalid route path `{path}` in app `{app}`: {reason}")]
+    InvalidRoutePath {
+        app: String,
+        path: String,
+        reason: String,
+    },
     #[error("CLI command `{command}` is registered by both `{first_app}` and `{second_app}`")]
     DuplicateCliCommand {
         command: String,
@@ -281,8 +318,35 @@ pub fn validate_registrations(
         {
             return Err(AppRegistrationError::InvalidAppId(app.id.clone()));
         }
+        if matches!(app.id.as_str(), "admin" | "i18n") {
+            return Err(AppRegistrationError::ReservedAppId(app.id.clone()));
+        }
         if !app_ids.insert(app.id.as_str()) {
             return Err(AppRegistrationError::DuplicateAppId(app.id.clone()));
+        }
+
+        let mut route_names = std::collections::HashSet::new();
+        for route in app.url_routes.routes() {
+            validate_route_name(route.name()).map_err(|reason| {
+                AppRegistrationError::InvalidRouteName {
+                    app: app.id.clone(),
+                    name: route.name().to_owned(),
+                    reason,
+                }
+            })?;
+            if !route_names.insert(route.name()) {
+                return Err(AppRegistrationError::DuplicateRouteName {
+                    app: app.id.clone(),
+                    name: route.name().to_owned(),
+                });
+            }
+            validate_route_path(route.path()).map_err(|reason| {
+                AppRegistrationError::InvalidRoutePath {
+                    app: app.id.clone(),
+                    path: route.path().to_owned(),
+                    reason,
+                }
+            })?;
         }
 
         for command in &app.cli_commands {
@@ -500,6 +564,7 @@ mod tests {
     use clap::Command;
 
     use super::{validate_registrations, AppRegistration, AppRegistrationError, CliCommandHandler};
+    use crate::urls::{RouteManifest, UrlArgs, UrlRegistry};
     use crate::{configuration::settings::Settings, state::AppState};
 
     struct NoopHandler;
@@ -567,6 +632,77 @@ mod tests {
                 first_app: "app-one".to_owned(),
                 second_app: "app-two".to_owned(),
             })
+        );
+    }
+
+    #[test]
+    fn registration_validation_accepts_named_and_unnamed_routes() {
+        let named =
+            registration("blog").with_url_routes(RouteManifest::new().route("post_list", "/posts"));
+        assert_eq!(validate_registrations(&[named]), Ok(()));
+        assert_eq!(
+            validate_registrations(&[registration("blog")]),
+            Ok(()),
+            "apps with no manifest are still valid"
+        );
+    }
+
+    #[test]
+    fn registration_validation_rejects_bad_route_names_and_paths() {
+        let duplicate = registration("blog").with_url_routes(
+            RouteManifest::new()
+                .route("post", "/posts")
+                .route("post", "/other"),
+        );
+        assert_eq!(
+            validate_registrations(&[duplicate]),
+            Err(AppRegistrationError::DuplicateRouteName {
+                app: "blog".to_owned(),
+                name: "post".to_owned(),
+            })
+        );
+
+        let namespaced =
+            registration("blog").with_url_routes(RouteManifest::new().route("blog:post", "/posts"));
+        assert!(matches!(
+            validate_registrations(&[namespaced]),
+            Err(AppRegistrationError::InvalidRouteName { .. })
+        ));
+
+        let relative =
+            registration("blog").with_url_routes(RouteManifest::new().route("post", "posts"));
+        assert!(matches!(
+            validate_registrations(&[relative]),
+            Err(AppRegistrationError::InvalidRoutePath { .. })
+        ));
+    }
+
+    #[test]
+    fn registration_validation_rejects_reserved_app_ids() {
+        assert_eq!(
+            validate_registrations(&[registration("admin")]),
+            Err(AppRegistrationError::ReservedAppId("admin".to_owned()))
+        );
+        assert_eq!(
+            validate_registrations(&[registration("i18n")]),
+            Err(AppRegistrationError::ReservedAppId("i18n".to_owned()))
+        );
+    }
+
+    #[test]
+    fn registry_prefixes_app_names_and_url_roots() {
+        let registration = registration("blog")
+            .with_url_routes(RouteManifest::new().route("post_detail", "/posts/{post_id}"));
+        let mut registration = registration;
+        registration.url_root = "/blog".to_owned();
+
+        let registry = UrlRegistry::from_registrations(&[registration]).unwrap();
+        assert_eq!(
+            registry
+                .reverse("blog:post_detail", UrlArgs::new().insert("post_id", 7))
+                .unwrap()
+                .as_str(),
+            "/blog/posts/7"
         );
     }
 }

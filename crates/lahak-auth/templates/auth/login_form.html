@@ -1,5 +1,5 @@
 {% import "csrf.html" as csrf %}
-<form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %} action="/auth/login" hx-post="/auth/login" hx-target="this" hx-swap="outerHTML">
+<form method="post"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %} action="{{ "auth:login" | urls::url }}" hx-post="{{ "auth:login" | urls::url }}" hx-target="this" hx-swap="outerHTML">
   <h1>{{ "login" | i18n::t }}</h1>
   {{ csrf::render(form.authentication_token) }}
   {{ form.render_non_field_errors(&meta)|safe }}

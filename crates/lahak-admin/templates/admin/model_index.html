@@ -8,7 +8,7 @@
       {% let model_name -%}
       {{- admin_meta.verbose_name | i18n::t -}}
       {%- endlet %}
-      <a href="new{{ list.next_query }}" role="button" class="admin-add">{{ "add-model" | i18n::t(i18n_args!("model_name" => model_name)) }}</a>
+      <a href="{{ add_url }}{{ list.next_query }}" role="button" class="admin-add">{{ "add-model" | i18n::t(i18n_args!("model_name" => model_name)) }}</a>
       {% endif %}
     </div>
     <div class="admin-list-layout{% if !list.filters.is_empty() %} with-filters{% endif %}">
@@ -112,7 +112,7 @@
                 {%- let is_link_col = admin_meta.link_column_indexes.contains(loop.index0) -%}
                 {%- let link = admin_meta.link_value(row) -%}
                 {%- let has_link = is_link_col && link.is_some() -%}
-                {%- if has_link %}<a href="{{ link.unwrap_or("") }}{{ list.next_query }}">{% endif -%}
+                {%- if has_link %}<a href="{{ change_route | urls::url(urls::args!("item_id" => link.unwrap_or(""))) }}{{ list.next_query }}">{% endif -%}
                 {%- if let Some(json_value) = row.get(col) -%}
                   {%- match json_value -%}
                     {%- when serde_json::Value::String with (value) -%}

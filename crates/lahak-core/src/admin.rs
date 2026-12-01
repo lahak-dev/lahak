@@ -200,6 +200,17 @@ pub struct AdminListSummary {
     pub search_columns: &'static [&'static str],
 }
 
+/// Build the route name for a standard admin action.
+///
+/// Admin routes use the `admin:{model}_{action}` convention, for example
+/// `admin:user_change`.
+pub fn admin_route_name(model: &str, action: &str) -> String {
+    format!("admin:{model}_{action}")
+}
+
+/// The name of the admin index route.
+pub const ADMIN_INDEX_ROUTE: &str = "admin:index";
+
 /// A mounted admin module. Implementations provide their metadata and complete
 /// router, including any module-specific routes.
 pub trait AdminModule: Send + Sync + 'static {
@@ -209,6 +220,14 @@ pub trait AdminModule: Send + Sync + 'static {
     /// Return list configuration for project checks, when applicable.
     fn list_summary(&self) -> Option<AdminListSummary> {
         None
+    }
+
+    /// Return names for module-specific routes.
+    ///
+    /// Paths are relative to the module's admin URL and use Axum's path syntax.
+    /// The host namespaces them as `admin:{model}_{name}`.
+    fn named_routes(&self) -> Vec<crate::urls::NamedRoute> {
+        Vec::new()
     }
 }
 

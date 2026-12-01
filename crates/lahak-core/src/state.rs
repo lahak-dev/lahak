@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::configuration::Settings;
 use super::extractors::TemplateMetaProvider;
 use super::mail::{Mailer, Mailers};
+use super::urls::UrlRegistry;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use sqlx::PgPool;
@@ -16,6 +17,7 @@ pub struct AppState {
     pub supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
     pub template_meta_providers: Arc<Vec<Arc<dyn TemplateMetaProvider>>>,
     pub mailers: Mailers,
+    pub urls: Arc<UrlRegistry>,
 }
 
 impl FromRef<AppState> for Mailer {

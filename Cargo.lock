@@ -2343,7 +2343,6 @@ dependencies = [
  "hmac 0.12.1",
  "httpdate",
  "lahak-assets-build",
- "lahak_derive",
  "lettre",
  "rust-embed",
  "serde",

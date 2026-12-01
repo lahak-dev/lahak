@@ -5,6 +5,7 @@ use lahak::core::extractors::TemplateMeta;
 use lahak::core::i18n;
 use lahak::core::i18n::CurrentLanguage;
 use lahak::core::i18n_args;
+use lahak::core::urls;
 
 use super::DemoTemplateMeta;
 

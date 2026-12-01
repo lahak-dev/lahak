@@ -6,6 +6,7 @@
 - [CLI Commands](cli_commands.md)
 - [Project checks](checks.md)
 - [App Registration](app_registration.md)
+- [Named routes and URL reversing](urls.md)
 - [Scaffolding](scaffolding.md)
 - [Admin](admin.md)
   - [Admin lists](admin_lists.md)

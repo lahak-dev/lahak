@@ -26,8 +26,11 @@ use lahak_admin::admin::list::{
     FilterOption, ListFilterValue, ListOrder, ListPage, ListQuery,
 };
 use lahak_admin::admin::module::{AdminCrudModule, AdminFieldset, AdminForm, AdminSubmitResult};
+use lahak_admin::admin::reverse_url;
+use lahak_admin::admin::route_names;
 use lahak_core::admin::{
-    audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminMeta,
+    admin_route_name, audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor,
+    AdminMeta,
 };
 use lahak_core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak_core::forms::Choices;
@@ -36,6 +39,7 @@ use lahak_core::i18n;
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
+use lahak_core::urls::{self, NamedRoute, UrlArgs};
 use time::macros::format_description;
 use tower_sessions::Session;
 
@@ -269,6 +273,13 @@ impl AdminCrudModule for UserAdmin {
             "/{item_id}/change-password",
             get(change_password).post(do_change_password),
         )
+    }
+
+    fn named_routes() -> Vec<NamedRoute> {
+        vec![NamedRoute::new(
+            "change_password",
+            "/{item_id}/change-password",
+        )]
     }
 
     fn fieldsets(is_add: bool) -> &'static [AdminFieldset] {
@@ -574,15 +585,23 @@ fn password_breadcrumbs(
     item_id: &str,
     username: &str,
 ) -> Vec<(String, String)> {
-    let admin_url = &state.settings.application.admin_url;
+    let admin_url = reverse_url(state, route_names::index(), UrlArgs::new());
+    let list_url = reverse_url(state, &route_names::changelist("user"), UrlArgs::new());
+    let item_url = reverse_url(
+        state,
+        &route_names::change("user"),
+        UrlArgs::new().insert("item_id", item_id),
+    );
+    let password_url = reverse_url(
+        state,
+        &admin_route_name("user", "change_password"),
+        UrlArgs::new().insert("item_id", item_id),
+    );
     vec![
-        (admin_url.clone(), meta.fluent("admin")),
-        (format!("{admin_url}/user/"), meta.fluent("Users")),
-        (format!("{admin_url}/user/{item_id}/"), username.to_owned()),
-        (
-            format!("{admin_url}/user/{item_id}/change-password"),
-            meta.fluent("change-password"),
-        ),
+        (admin_url, meta.fluent("admin")),
+        (list_url, meta.fluent("Users")),
+        (item_url, username.to_owned()),
+        (password_url, meta.fluent("change-password")),
     ]
 }
 
@@ -603,9 +622,10 @@ fn populate_user_displays(
     created_at: time::OffsetDateTime,
 ) {
     form.password_display = "********".to_owned();
-    form.password_change_url = format!(
-        "{}/user/{user_id}/change-password",
-        state.settings.application.admin_url
+    form.password_change_url = reverse_url(
+        state,
+        &admin_route_name("user", "change_password"),
+        UrlArgs::new().insert("item_id", user_id),
     );
     form.last_login_display = display_datetime(last_login);
     form.date_joined_display = display_datetime(Some(created_at));
@@ -720,9 +740,10 @@ async fn do_change_password(
         MessageLevel::Success,
     )
     .await;
-    Redirect::to(&format!(
-        "{}/user/{item_id}",
-        state.settings.application.admin_url
+    Redirect::to(&reverse_url(
+        &state,
+        &route_names::change("user"),
+        UrlArgs::new().insert("item_id", item_id),
     ))
     .into_response()
 }

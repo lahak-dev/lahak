@@ -9,6 +9,7 @@ use lahak_core::{
     extractors::TemplateMeta,
     forms::{BoundField, CsrfProtected, LahakForm},
     state::AppState,
+    urls::NamedRoute,
 };
 
 use super::errors::AdminError;
@@ -294,6 +295,14 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     /// Add module-specific routes beneath this module's admin URL.
     fn get_extra_routes() -> Router<AppState> {
         Router::new()
+    }
+
+    /// Name module-specific routes.
+    ///
+    /// Paths are relative to `/{model_name}`. The host exposes them as
+    /// `admin:{model_name}_{name}`.
+    fn named_routes() -> Vec<NamedRoute> {
+        Vec::new()
     }
 
     /// Return links to actions available on an edit form.

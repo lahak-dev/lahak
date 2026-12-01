@@ -129,6 +129,28 @@ Registration validation checks app IDs and CLI command names; it does not
 resolve overlapping route patterns. Avoid conflicting routes when composing
 routers.
 
+## Named routes
+
+Apps can optionally name routes so templates and handlers can reverse them
+into URLs. Naming is per route: an app may mix named and unnamed routes, and
+apps that do not want named routes need no changes.
+
+```rust,ignore
+use lahak::core::urls::AppRouter;
+
+let (routes, url_routes) = AppRouter::new()
+    .route("post_list", "/posts", get(list))
+    .route("post_detail", "/posts/{post_id}", get(detail))
+    .into_parts();
+
+AppRegistration::new("blog", "/blog", routes)
+    .with_url_routes(url_routes)
+```
+
+Route names are exposed as `{app-id}:{name}`. See
+[Named routes and URL reversing](urls.md) for template filters, reversing from
+handlers, framework route names, and handling third-party routers.
+
 ## Permissions
 
 Apps can contribute permission names that Lahak ensures exist in the database:

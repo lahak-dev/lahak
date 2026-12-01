@@ -17,8 +17,9 @@ use validator::ValidationError;
 use lahak_core::extractors::CsrfProtectedForm;
 use lahak_core::extractors::TemplateMeta;
 use lahak_core::forms::{CsrfForm, LahakForm};
-use lahak_core::http::redirect::{encode_query_value, local_redirect_path};
+use lahak_core::http::redirect::local_redirect_path;
 use lahak_core::i18n;
+use lahak_core::urls::{self, UrlArgs, UrlRegistry};
 
 use super::{
     forms::LoginForm,
@@ -71,7 +72,11 @@ pub async fn login(
 ) -> Response {
     let next = query.next.as_deref().and_then(local_redirect_path);
     if query.next.is_some() && next.is_none() {
-        return Redirect::to("/auth/login").into_response();
+        let login_url = meta
+            .urls
+            .reverse("auth:login", UrlArgs::new())
+            .expect("auth login route must be registered");
+        return Redirect::to(login_url.as_str()).into_response();
     }
 
     let form = LoginForm {
@@ -202,19 +207,29 @@ pub async fn do_logout(
     }
 }
 
-pub fn create_redirect_for_login() -> Redirect {
-    Redirect::temporary("/auth/login")
+pub fn create_redirect_for_login(urls: &UrlRegistry) -> Redirect {
+    let login_url = urls
+        .reverse("auth:login", UrlArgs::new())
+        .expect("auth login route must be registered");
+    Redirect::temporary(login_url.as_str())
 }
 
 /// Redirect to the login page and return to `next` after a successful login.
 ///
 /// Unsafe external targets are ignored and the visitor lands on `/` after
 /// logging in.
-pub fn create_redirect_for_login_to(next: &str) -> Redirect {
+pub fn create_redirect_for_login_to(urls: &UrlRegistry, next: &str) -> Redirect {
     match local_redirect_path(next) {
         Some(next) => {
-            Redirect::temporary(&format!("/auth/login?next={}", encode_query_value(&next)))
+            let login_url = urls
+                .reverse_with_query(
+                    "auth:login",
+                    UrlArgs::new(),
+                    UrlArgs::new().insert("next", next),
+                )
+                .expect("auth login route must be registered");
+            Redirect::temporary(login_url.as_str())
         }
-        None => create_redirect_for_login(),
+        None => create_redirect_for_login(urls),
     }
 }

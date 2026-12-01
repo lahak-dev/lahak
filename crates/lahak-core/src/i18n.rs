@@ -312,6 +312,11 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/i18n/language", get(set_language))
 }
 
+/// Named routes contributed by the core i18n integration.
+pub fn route_manifest() -> crate::urls::RouteManifest {
+    crate::urls::RouteManifest::new().route("set_language", "/i18n/language")
+}
+
 #[derive(Debug, Deserialize)]
 struct LanguageSelection {
     language: String,

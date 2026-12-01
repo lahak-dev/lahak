@@ -210,6 +210,10 @@ a CSRF-protected `POST /auth/logout`. The session cookie is named
 `lahak_session` in development and `__Host-lahak_session` in production, with
 `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`.
 
+The routes are also named `auth:login` and `auth:logout` for use with
+`reverse()` and the template `urls::url` filter. See
+[Named routes and URL reversing](urls.md).
+
 The login page accepts a `next` query parameter and carries it through the form
 as a hidden field. After a successful login, Lahak redirects to that target when
 it is a local path, otherwise to `/`. Absolute URLs, protocol-relative URLs, and

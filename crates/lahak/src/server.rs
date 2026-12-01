@@ -28,6 +28,7 @@ use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::mail::{build_mailers, Mailers};
 use lahak_core::state::AppState;
 use lahak_core::static_assets::CoreAssets;
+use lahak_core::urls::UrlRegistry;
 
 /// Build the default Lahak application router.
 ///
@@ -118,6 +119,7 @@ pub async fn build_application_with_mailers(
         supported_languages: AppState::supported_languages(settings),
         template_meta_providers: Arc::new(template_meta_providers),
         mailers,
+        urls: Arc::new(build_url_registry(settings, registrations)),
     };
 
     let mut routes = lahak_core::app::get_routes(registrations);
@@ -184,8 +186,34 @@ pub async fn build_application_with_mailers(
     (listener, app, session_store)
 }
 
-struct RunServerCommand;
+/// Build the route manifest used for URL reversing.
+///
+/// App routes are namespaced by app ID. Framework-owned routes use the
+/// reserved `i18n:` and `admin:` namespaces.
+fn build_url_registry(settings: &Settings, registrations: &[AppRegistration]) -> UrlRegistry {
+    #[cfg(not(feature = "admin"))]
+    let _ = settings;
 
+    let mut urls = UrlRegistry::from_registrations(registrations)
+        .unwrap_or_else(|error| panic!("invalid app route manifest: {error}"));
+
+    urls.insert_manifest("i18n", &lahak_core::i18n::route_manifest())
+        .unwrap_or_else(|error| panic!("invalid i18n route manifest: {error}"));
+
+    #[cfg(feature = "admin")]
+    {
+        urls.insert_manifest_at(
+            "admin",
+            &settings.application.admin_url,
+            &lahak_admin::admin::route_manifest(registrations),
+        )
+        .unwrap_or_else(|error| panic!("invalid admin route manifest: {error}"));
+    }
+
+    urls
+}
+
+struct RunServerCommand;
 #[async_trait::async_trait]
 impl HostCliCommandHandler for RunServerCommand {
     async fn handle_command(

@@ -47,6 +47,10 @@ where
             search_columns: M::LIST.search_columns,
         })
     }
+
+    fn named_routes(&self) -> Vec<lahak_core::urls::NamedRoute> {
+        M::named_routes()
+    }
 }
 
 /// Register a typed CRUD module with an [`AppRegistration`].

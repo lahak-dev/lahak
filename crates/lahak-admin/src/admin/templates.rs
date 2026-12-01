@@ -8,8 +8,16 @@ use serde_json::Value;
 use crate::admin::history::HistoryPaginationView;
 use crate::admin::list::ListView;
 use crate::admin::module::AdminFormAction;
+use lahak_core::admin::AdminMeta;
+use lahak_core::extractors::TemplateMeta;
 use lahak_core::i18n;
-use lahak_core::{admin::AdminMeta, extractors::TemplateMeta};
+use lahak_core::urls;
+
+/// One model link on the admin dashboard.
+pub struct AdminModelLink {
+    pub meta: &'static AdminMeta,
+    pub url: String,
+}
 
 /// One entry in the dashboard's recent-actions list.
 pub struct RecentActionView {
@@ -27,10 +35,9 @@ pub struct RecentActionView {
 #[template(path = "admin/index.html")]
 pub struct AdminIndexTemplate {
     pub meta: TemplateMeta,
-    pub grouped_admins: HashMap<&'static str, Vec<&'static AdminMeta>>,
+    pub grouped_admins: HashMap<&'static str, Vec<AdminModelLink>>,
     pub recent_actions: Vec<RecentActionView>,
     pub history_enabled: bool,
-    pub admin_url: String,
 }
 
 /// Template for a specific admin module index (usually listing items)
@@ -42,6 +49,8 @@ pub struct AdminModelIndexTemplate {
     pub rows: Vec<Value>,
     pub breadcrumbs: Vec<(String, String)>,
     pub can_add: bool,
+    pub add_url: String,
+    pub change_route: String,
     pub list: ListView,
 }
 
@@ -72,6 +81,7 @@ pub struct AdminModelFormTemplate {
     pub authentication_token: String,
     pub next_query: String,
     pub history_url: Option<String>,
+    pub delete_url: Option<String>,
 }
 
 /// One row in an object's history table.

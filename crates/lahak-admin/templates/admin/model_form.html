@@ -40,7 +40,9 @@
             <a role="button" class="secondary" href="{{ history_url }}">{{ "history" | i18n::t }}</a>
             {% endif %}
             {% if can_delete %}
-            <a role="button" class="admin-delete" href="{{ breadcrumbs[2].0 }}/delete{{ next_query }}">{{ "delete" | i18n::t }}</a>
+            {% if let Some(delete_url) = delete_url %}
+            <a role="button" class="admin-delete" href="{{ delete_url }}{{ next_query }}">{{ "delete" | i18n::t }}</a>
+            {% endif %}
             {% endif %}
         </div>
     </form>

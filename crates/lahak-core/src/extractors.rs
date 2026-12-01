@@ -8,6 +8,7 @@ use crate::messages::{get_messages, Message};
 use super::forms::CsrfProtected;
 use super::i18n::{resolve_i18n_context, AppTranslationContext, I18nContext, LOCALES};
 use super::state::AppState;
+use super::urls::UrlRegistry;
 
 use axum::extract::{FromRef, FromRequest, FromRequestParts, OriginalUri, Request};
 use axum::http::{request::Parts, Extensions, StatusCode};
@@ -148,6 +149,8 @@ pub struct TemplateMeta {
     translation_context: Option<AppTranslationContext>,
     /// The authenticated user, if any
     pub user: Option<TemplateUser>,
+    /// Named routes registered for this host.
+    pub urls: Arc<UrlRegistry>,
     /// The session
     pub session: Session,
     /// messages from the session for the current request, added here to be available in templates
@@ -186,6 +189,7 @@ pub(crate) fn test_meta() -> TemplateMeta {
         parsed_lang: "en-US".parse(),
         translation_context: None,
         user: None,
+        urls: Arc::new(UrlRegistry::default()),
         session: Session::new(None, Arc::new(MemoryStore::default()), None),
         messages: None,
         extensions: TemplateMetaExtensions::default(),
@@ -427,6 +431,7 @@ where
             parsed_lang,
             translation_context,
             user,
+            urls: Arc::clone(&app_state.urls),
             session,
             messages,
             extensions,
