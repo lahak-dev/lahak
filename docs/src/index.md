@@ -2,6 +2,9 @@
 
 Lahak is an opinionated web development framework.
 
+The project website is <https://lahak.dev>; this book is published at
+<https://docs.lahak.dev>.
+
 This book documents the framework's architecture and the conventions used to
 build applications with it.
 

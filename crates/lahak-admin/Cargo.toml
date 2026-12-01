@@ -7,6 +7,8 @@ description = "Reusable admin site components for Lahak applications"
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
 
 [dependencies]
 async-trait = "0.1.92"

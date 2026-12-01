@@ -7,6 +7,8 @@ description = "Authentication components for Lahak applications"
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
 
 [features]
 admin = ["dep:lahak-admin"]

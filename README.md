@@ -2,6 +2,8 @@
 
 Opinionated web development framework
 
+Website: <https://lahak.dev> · Documentation: <https://docs.lahak.dev>
+
 ## Requirements
 
 Lahak requires Rust 1.94.0 or newer.

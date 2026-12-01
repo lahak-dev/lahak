@@ -2,6 +2,8 @@
 
 A website built with Lahak.
 
+Documentation: <https://docs.lahak.dev>
+
 Requires Rust 1.94.0 or newer.
 
 ## Run locally

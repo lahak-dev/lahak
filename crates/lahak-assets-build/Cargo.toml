@@ -7,6 +7,8 @@ description = "Build-time asset processing helpers for Lahak apps"
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
 
 [dependencies]
 flate2 = "1.1.9"
