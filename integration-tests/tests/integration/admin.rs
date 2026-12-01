@@ -298,7 +298,15 @@ async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) 
         .unwrap();
     assert_eq!(
         listing_headers(&body),
-        ["Username", "Email", "First name", "Last name", "Staff",]
+        [
+            "Username",
+            "Email",
+            "First name",
+            "Last name",
+            "Staff",
+            "Superuser",
+            "Active",
+        ]
     );
 
     let body = client
@@ -312,7 +320,15 @@ async fn test_admin_listing_column_titles_are_translated(ctx: &mut TestContext) 
         .unwrap();
     assert_eq!(
         listing_headers(&body),
-        ["שם משתמש", "דואר אלקטרוני", "שם פרטי", "שם משפחה", "צוות",]
+        [
+            "שם משתמש",
+            "דואר אלקטרוני",
+            "שם פרטי",
+            "שם משפחה",
+            "צוות",
+            "משתמש על",
+            "פעיל",
+        ]
     );
 
     let group_list_url = format!("{}/group/", ctx.settings.application.admin_url);
@@ -517,6 +533,13 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     );
     assert_eq!(listing_header_aria_sort(&body, "Staff").as_deref(), None);
     assert_eq!(listing_header_link(&body, "Staff"), None);
+    assert_eq!(
+        listing_header_aria_sort(&body, "Superuser").as_deref(),
+        None
+    );
+    assert_eq!(listing_header_link(&body, "Superuser"), None);
+    assert_eq!(listing_header_aria_sort(&body, "Active").as_deref(), None);
+    assert_eq!(listing_header_link(&body, "Active"), None);
 
     // Clicking the active header toggles the direction.
     let body = client

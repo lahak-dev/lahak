@@ -218,7 +218,15 @@ const USER_META: AdminMeta = AdminMeta::new(
     "User",
     "Users",
     "authentication-and-permissions",
-    &["username", "email", "first_name", "last_name", "is_admin"],
+    &[
+        "username",
+        "email",
+        "first_name",
+        "last_name",
+        "is_admin",
+        "is_superuser",
+        "is_active",
+    ],
 );
 
 const USER_LIST: AdminListConfig = AdminListConfig::new()
