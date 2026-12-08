@@ -96,4 +96,6 @@ expects a database named `lahak`; override those values with
 `LAHAK_DATABASE__*` environment variables or a TOML configuration file.
 
 See [Scaffolding](scaffolding.md) for the website and app-module templates, and
-[Configuration](configuration.md) for database settings.
+[Configuration](configuration.md) for database settings. When the site is ready
+to ship, [Deploying](deploying.md) covers the release build, migrations, service
+setup, and reverse proxy.

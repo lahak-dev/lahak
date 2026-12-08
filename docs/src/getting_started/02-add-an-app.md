@@ -9,7 +9,7 @@ translations it contributes.
 From the site root, generate a new module with the app template:
 
 ```shell
-cargo generate --git https://github.com/meirkriheli/lahak \
+cargo generate --git https://github.com/lahak-dev/lahak \
   --path scaffolds/app --name notes --init --no-workspace
 ```
 

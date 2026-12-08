@@ -1,7 +1,7 @@
 # Next steps
 
 You now have a working Lahak site with a data-backed app, a validated form, and
-admin CRUD. From here, the reference chapters cover the rest of the framework:
+admin CRUD. From here, the remaining chapters cover the rest of the framework:
 
 - [App registration](../app_registration.md) — permissions, CLI commands,
   checks, template metadata, static assets, migrations, and translations.
@@ -20,5 +20,7 @@ admin CRUD. From here, the reference chapters cover the rest of the framework:
   required `application.secret_key`, allowed hosts, and database overrides.
 - [Project checks](../checks.md) and [CLI commands](../cli_commands.md) — run
   deployment checks, inspect routes, and collect static assets.
+- [Deploying](../deploying.md) — build a release binary, apply migrations, run
+  under systemd, put nginx in front, and follow a deploy checklist.
 - [Scaffolding](../scaffolding.md) — the full website and app template
   workflows.

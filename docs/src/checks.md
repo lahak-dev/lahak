@@ -100,6 +100,9 @@ The checks are intentionally a low-hanging-fruit checklist, not a substitute
 for an application security review. SQL injection, XSS, authorization logic,
 and upload handling still require code review and tests.
 
+For the full production sequence around these checks, see
+[Deploying](deploying.md).
+
 ## App-provided checks
 
 Apps can contribute checks through their registration:

@@ -137,7 +137,7 @@ password and expects a database named `lahak`. Override those values with
 To try the bundled demo:
 
 ```shell
-git clone https://github.com/meirkriheli/lahak
+git clone https://github.com/lahak-dev/lahak
 cd lahak
 cargo run -p lahak-demo -- migrate
 cargo run -p lahak-demo -- run-server
@@ -147,7 +147,7 @@ To create a new site:
 
 ```shell
 cargo install cargo-generate
-cargo generate --git https://github.com/meirkriheli/lahak \
+cargo generate --git https://github.com/lahak-dev/lahak \
   --path scaffolds/site --name my-site
 cd my-site
 cargo run -- migrate
@@ -161,6 +161,9 @@ app-module template.
 For a step-by-step tutorial that adds a data-backed app, a validated form, and
 admin CRUD, see the
 [Getting Started tutorial](docs/src/getting_started/index.md).
+
+When you are ready to ship, the [deployment guide](docs/src/deploying.md) covers
+the release build, migrations, systemd, nginx, and a deploy checklist.
 
 ## Workspace crates
 

@@ -1,0 +1,119 @@
+# Lahak application reverse proxy
+#
+# Install as /etc/nginx/sites-available/my-site.conf, adjust the host names,
+# certificate paths, and upstream address, then symlink it into
+# sites-enabled/ and reload nginx:
+#
+#   sudo nginx -t && sudo systemctl reload nginx
+#
+# The application binds to 127.0.0.1:8000 by default. Keep it on loopback and
+# let nginx terminate TLS.
+#
+# Notes:
+# - On nginx 1.25.1+, prefer "listen 443 ssl;" plus "http2 on;" instead of
+#   "listen 443 ssl http2;".
+# - Lahak adds CSP, HSTS, frame, and permissions headers when
+#   application.production is true. The proxy does not duplicate them.
+# - If application.allowed_hosts is set, preserving the original Host header is
+#   required.
+
+# Login rate limiting. nginx includes files from sites-enabled/ in the http
+# context, so limit_req_zone belongs here. Adjust the rate for your traffic.
+limit_req_zone $binary_remote_addr zone=lahak_login:10m rate=10r/m;
+
+upstream lahak_app {
+    server 127.0.0.1:8000;
+    keepalive 16;
+}
+
+# HTTP -> HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com www.example.com;
+    return 301 https://example.com$request_uri;
+}
+
+# www -> apex
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    return 301 https://example.com$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    server_tokens off;
+
+    # Match or exceed application.max_request_body_bytes (2 MiB by default).
+    client_max_body_size 2m;
+
+    location / {
+        proxy_pass http://lahak_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    # Lahak's built-in limiter is per process; enforce per-client login limits
+    # here. The regex matches the built-in auth login route and language-prefixed
+    # forms such as /en-US/auth/login. Adjust it if you mount auth elsewhere.
+    # Keep these proxy directives in sync with location / above.
+    location ~ "^/(?:[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*/)?auth/login/?$" {
+        limit_req zone=lahak_login burst=5 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://lahak_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+    }
+
+    # Optional: serve collected assets directly from disk. Run
+    #   my-site collect-static --destination /srv/my-site/staticfiles
+    # first, then uncomment these blocks. gzip_static requires the
+    # ngx_http_gzip_static_module.
+    #
+    # Skip a location if your application owns that URL prefix.
+    #
+    # location ^~ /static/ {
+    #     alias /srv/my-site/staticfiles/static/;
+    #     expires 1h;
+    #     access_log off;
+    #     gzip_static on;
+    # }
+    # location ^~ /css/ {
+    #     alias /srv/my-site/staticfiles/css/;
+    #     expires 1h;
+    #     access_log off;
+    #     gzip_static on;
+    # }
+    # location ^~ /js/ {
+    #     alias /srv/my-site/staticfiles/js/;
+    #     expires 1h;
+    #     access_log off;
+    #     gzip_static on;
+    # }
+}

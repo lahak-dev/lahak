@@ -1,0 +1,38 @@
+# Copy to /etc/systemd/system/my-site.service and adjust the paths, user, and
+# group. Then run:
+#
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now my-site
+#
+# Put environment variables and secrets in EnvironmentFile, not in this unit.
+# Apply migrations as a separate deploy step; do not add "migrate" to
+# ExecStartPre.
+
+[Unit]
+Description=My Lahak site
+Documentation=https://docs.lahak.dev/deploying.html
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lahak
+Group=lahak
+WorkingDirectory=/srv/my-site
+EnvironmentFile=/etc/my-site/lahak.env
+ExecStart=/srv/my-site/bin/my-site run-server
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+
+# Hardening. ReadWritePaths must include any directory the application writes
+# to, such as the staticfiles destination or a file email backend.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/my-site
+
+[Install]
+WantedBy=multi-user.target

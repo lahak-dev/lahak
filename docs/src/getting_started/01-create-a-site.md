@@ -32,7 +32,7 @@ See [Configuration](../configuration.md) for the full list of settings.
 Create a new site from the bundled template:
 
 ```shell
-cargo generate --git https://github.com/meirkriheli/lahak \
+cargo generate --git https://github.com/lahak-dev/lahak \
   --path scaffolds/site --name my-site
 cd my-site
 ```

@@ -2,6 +2,8 @@
 
 [Introduction](index.md)
 
+# Tutorial
+
 - [Getting Started](getting_started/index.md)
   - [Create a site](getting_started/01-create-a-site.md)
   - [Add an app](getting_started/02-add-an-app.md)
@@ -9,12 +11,19 @@
   - [Add a form](getting_started/04-forms.md)
   - [Use the admin](getting_started/05-admin.md)
   - [Next steps](getting_started/06-next-steps.md)
+
+# Guides
+
 - [Configuration](configuration.md)
-- [CLI Commands](cli_commands.md)
+- [Scaffolding](scaffolding.md)
 - [Project checks](checks.md)
+- [Deploying](deploying.md)
+
+# Reference
+
+- [CLI Commands](cli_commands.md)
 - [App Registration](app_registration.md)
 - [Named routes and URL reversing](urls.md)
-- [Scaffolding](scaffolding.md)
 - [Admin](admin.md)
   - [Admin lists](admin_lists.md)
 - [Authentication](auth.md)

@@ -27,6 +27,12 @@ To use Lahak without the admin site, build with:
 cargo check --no-default-features
 ```
 
+## Deploy
+
+Build with `cargo build --release` and follow the
+[deployment guide](https://docs.lahak.dev/deploying.html) for migrations,
+systemd, nginx, and a deploy checklist.
+
 ## Apps
 
 Apps are Rust modules under `src/apps/`. To scaffold another app, use Lahak's
