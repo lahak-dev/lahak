@@ -2,6 +2,13 @@
 
 [Introduction](index.md)
 
+- [Getting Started](getting_started/index.md)
+  - [Create a site](getting_started/01-create-a-site.md)
+  - [Add an app](getting_started/02-add-an-app.md)
+  - [Store data](getting_started/03-database.md)
+  - [Add a form](getting_started/04-forms.md)
+  - [Use the admin](getting_started/05-admin.md)
+  - [Next steps](getting_started/06-next-steps.md)
 - [Configuration](configuration.md)
 - [CLI Commands](cli_commands.md)
 - [Project checks](checks.md)

@@ -85,23 +85,15 @@ while the framework stabilizes. PostgreSQL is required.
 
 ## Getting started
 
-Lahak requires Rust 1.94.0 or newer and a PostgreSQL database. The default
+New to Lahak? The [Getting Started tutorial](getting_started/index.md) builds a
+small notes application from the website scaffold: it covers the project layout,
+routes and templates, migrations and explicit SQL, a validated form, and admin
+CRUD.
+
+You need Rust 1.94.0 or newer and a PostgreSQL database. The default
 configuration connects to `localhost:5432` as `postgres` with no password and
 expects a database named `lahak`; override those values with
 `LAHAK_DATABASE__*` environment variables or a TOML configuration file.
 
-Generate a site with the bundled [Cargo Generate](https://cargo-generate.github.io/cargo-generate/)
-template:
-
-```shell
-cargo install cargo-generate
-cargo generate --git https://github.com/meirkriheli/lahak \
-  --path scaffolds/site --name my-site
-cd my-site
-cargo run -- migrate
-cargo run -- run-server
-```
-
-The scaffold resolves Lahak from crates.io. See [Scaffolding](scaffolding.md)
-for the full workflow, including the app-module template and registration
-steps.
+See [Scaffolding](scaffolding.md) for the website and app-module templates, and
+[Configuration](configuration.md) for database settings.

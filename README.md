@@ -158,6 +158,10 @@ The scaffold resolves Lahak from crates.io. See the
 [scaffolding guide](docs/src/scaffolding.md) for the full workflow and the
 app-module template.
 
+For a step-by-step tutorial that adds a data-backed app, a validated form, and
+admin CRUD, see the
+[Getting Started tutorial](docs/src/getting_started/index.md).
+
 ## Workspace crates
 
 The reusable pieces are split into workspace crates:

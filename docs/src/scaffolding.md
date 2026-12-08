@@ -9,6 +9,10 @@ Install Cargo Generate if needed:
 cargo install cargo-generate
 ```
 
+For a guided walkthrough that starts from these templates and builds a
+data-backed app with a form and admin CRUD, see the
+[Getting Started tutorial](getting_started/index.md).
+
 ## Create a website
 
 Generate a standalone website from the Lahak repository:
