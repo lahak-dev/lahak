@@ -254,6 +254,14 @@ cd docs
 mdbook serve
 ```
 
+The docs share the landing page's design tokens and fonts. Theme overrides
+live in `docs/theme/`: `index.hbs` adds the branded header and footer,
+`css/lahak.css` holds the palette and component styling, and `fonts/` contains
+the self-hosted Inter, Space Grotesk, JetBrains Mono, and Noto Sans Hebrew
+faces. The `index.hbs` template tracks mdBook's upstream template, so re-check
+it when upgrading mdBook. Rebuild with `mdbook build` after changing any theme
+file.
+
 ## License
 
 Licensed under either of

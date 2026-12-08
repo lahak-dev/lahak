@@ -1,0 +1,39 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("{{ resource "fonts/space-grotesk-latin.woff2" }}") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("{{ resource "fonts/inter-latin.woff2" }}") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("{{ resource "fonts/jetbrains-mono-latin.woff2" }}") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Hebrew";
+  src: url("{{ resource "fonts/noto-sans-hebrew-regular.woff2" }}") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Hebrew";
+  src: url("{{ resource "fonts/noto-sans-hebrew-black.woff2" }}") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
