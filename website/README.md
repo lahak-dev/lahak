@@ -59,32 +59,82 @@ website/
 
 ## Deploying with nginx
 
-The landing page is static; the docs are an mdBook. From the repository root,
-build the docs first:
+The landing page is static and the docs are an mdBook, so production is two
+document roots on the existing nginx host (`meirkriheli.com`, Ubuntu, nginx
+1.30, Certbot 1.21 with the nginx plugin):
+
+- <https://lahak.dev> → `/srv/lahak.dev/` (contents of `website/`)
+- <https://docs.lahak.dev> → `/srv/docs.lahak.dev/` (contents of `docs/book/`)
+
+`lahak.dev`, `www.lahak.dev`, and `docs.lahak.dev` already have DNS records
+pointing at that host (`www` and `docs` are CNAMEs to the apex).
+
+### 1. Build the docs
+
+`docs/book/` is not checked in; build it from the repository root:
 
 ```shell
-cd docs
-mdbook build
+cd docs && mdbook build
 ```
 
-That writes `docs/book/`. The host is expected to serve:
+### 2. Create the document roots (once)
 
-- <https://lahak.dev> → `website/`
-- <https://docs.lahak.dev> → `docs/book/`
-
-A sample configuration is in
-[`deploy/nginx/lahak.conf.example`](../deploy/nginx/lahak.conf.example). Copy it
-to `/etc/nginx/sites-available/lahak.conf`, adjust the `root` and
-`ssl_certificate*` paths for your host, symlink it into
-`/etc/nginx/sites-enabled/`, then run:
+`/srv` is root-owned, but the sites themselves are owned by the deploying user
+and readable by the nginx worker:
 
 ```shell
+sudo mkdir -p /srv/lahak.dev /srv/docs.lahak.dev
+sudo chown meir:www-data /srv/lahak.dev /srv/docs.lahak.dev
+```
+
+### 3. Issue the certificate before installing the vhost
+
+The vhost points at `/etc/letsencrypt/live/lahak.dev/`, so the certificate has
+to exist first or `nginx -t` fails. Certbot's nginx plugin answers the HTTP-01
+challenge with a temporary block that it reverts afterwards — no permanent
+`/.well-known/acme-challenge/` location is needed:
+
+```shell
+sudo certbot certonly --nginx \
+  -d lahak.dev -d www.lahak.dev -d docs.lahak.dev --cert-name lahak.dev
+```
+
+### 4. Install the vhost
+
+```shell
+sudo install -m 644 deploy/nginx/lahak.conf.example \
+  /etc/nginx/sites-available/lahak.conf
+sudo ln -s ../sites-available/lahak.conf /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-The config covers the HTTP-to-HTTPS redirect, the `www` redirect, the strict CSP
-for the landing page, and a slightly relaxed header set for the docs (mdBook
-uses inline scripts and styles).
+The config covers the HTTP-to-HTTPS redirects, the `www` redirect, the strict
+CSP for the landing page, and a slightly relaxed header set for the docs
+(mdBook uses inline scripts and styles). It requires nginx 1.25.1+ for
+`http2 on;`, and it coexists with the `listen 80 default_server` block Certbot
+left in the `meirkriheli.com` vhost: exact `server_name` matches win.
+
+### 5. Publish
+
+No sudo and no nginx reload are needed for content changes:
+
+```shell
+rsync -a --delete --exclude README.md website/ meirkriheli.com:/srv/lahak.dev/
+rsync -a --delete docs/book/ meirkriheli.com:/srv/docs.lahak.dev/
+```
+
+### 6. Verify
+
+```shell
+curl -sSI https://lahak.dev/ | head -3
+curl -sSI https://www.lahak.dev/ | head -3    # 301 to the apex
+curl -sSI https://docs.lahak.dev/ | head -3
+curl -sSI https://lahak.dev/ | grep -i content-security-policy
+```
+
+Renewal is handled by `certbot.timer` (twice daily). Because the certificate was
+requested with `certonly --nginx`, the renewal config keeps
+`authenticator = nginx`, and the HTTP redirects in the vhost do not interfere.
 
 `_headers` remains in the tree for static hosts that support it (Cloudflare
 Pages, Netlify). nginx ignores it; the `add_header` directives in the sample

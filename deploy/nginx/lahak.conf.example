@@ -1,24 +1,36 @@
 # Lahak landing page + docs
 #
-# Install as /etc/nginx/sites-available/lahak.conf, symlink it into
-# /etc/nginx/sites-enabled/, then:
+# Install as /etc/nginx/sites-available/lahak.conf and symlink it into
+# /etc/nginx/sites-enabled/.
 #
-#   sudo nginx -t && sudo systemctl reload nginx
+# Issue the certificate BEFORE enabling this file: the ssl_certificate paths
+# below must exist or `nginx -t` fails. With Certbot's nginx plugin the
+# HTTP-01 challenge is answered by a temporary server block that Certbot
+# reverts afterwards, so no permanent /.well-known/acme-challenge/ location is
+# needed here:
 #
-# Adjust the root paths and certificate paths for your host. Build the docs
-# first with:
+#   sudo certbot certonly --nginx \
+#     -d lahak.dev -d www.lahak.dev -d docs.lahak.dev --cert-name lahak.dev
 #
-#   cd docs && mdbook build
+# The paths below assume:
 #
-# The example assumes a single multi-SAN certificate covering
-# lahak.dev, www.lahak.dev, and docs.lahak.dev. Use separate certificate
-# paths if you issue separate certificates.
+#   lahak.dev       -> /srv/lahak.dev/       (contents of website/)
+#   docs.lahak.dev  -> /srv/docs.lahak.dev/  (contents of docs/book/ after
+#                                             `cd docs && mdbook build`)
+#
+# Both directories must be readable by the nginx worker user.
 #
 # Notes:
-# - If the distro's default site catches these hostnames, disable
-#   /etc/nginx/sites-enabled/default.
-# - On nginx 1.25.1+, prefer "listen 443 ssl;" plus "http2 on;" instead of
-#   "listen 443 ssl http2;".
+# - On nginx 1.25.1+ use "listen 443 ssl;" plus "http2 on;". The older
+#   "listen 443 ssl http2;" form is deprecated and may not parse.
+# - Another vhost may own "listen 80 default_server" (Certbot leaves a
+#   `return 404` block behind); an exact server_name match still wins, so the
+#   distro default site does not need to be disabled.
+# - The HTTP -> HTTPS redirects below do not break renewal: Certbot inserts
+#   `rewrite ^(/.well-known/acme-challenge/.*) $1 break;` ahead of the
+#   redirect while validating.
+# - If a certificate covers different names, use one server block per
+#   certificate or point every block at the right fullchain/privkey pair.
 
 # ---------------------------------------------------------------------------
 # HTTP -> HTTPS
@@ -26,12 +38,14 @@
 
 server {
     listen 80;
+    listen [::]:80;
     server_name lahak.dev www.lahak.dev;
     return 301 https://lahak.dev$request_uri;
 }
 
 server {
     listen 80;
+    listen [::]:80;
     server_name docs.lahak.dev;
     return 301 https://docs.lahak.dev$request_uri;
 }
@@ -41,10 +55,12 @@ server {
 # ---------------------------------------------------------------------------
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name lahak.dev;
 
-    root /srv/lahak/website;
+    root /srv/lahak.dev;
     index index.html;
 
     ssl_certificate     /etc/letsencrypt/live/lahak.dev/fullchain.pem;
@@ -72,6 +88,8 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # `expires` does not cancel add_header inheritance; a nested add_header
+    # would, so keep cache directives to `expires` here.
     location /assets/ {
         expires 1h;
     }
@@ -79,7 +97,9 @@ server {
 
 # www -> apex
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name www.lahak.dev;
 
     ssl_certificate     /etc/letsencrypt/live/lahak.dev/fullchain.pem;
@@ -94,10 +114,12 @@ server {
 # ---------------------------------------------------------------------------
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name docs.lahak.dev;
 
-    root /srv/lahak/docs/book;
+    root /srv/docs.lahak.dev;
     index index.html;
 
     ssl_certificate     /etc/letsencrypt/live/lahak.dev/fullchain.pem;
