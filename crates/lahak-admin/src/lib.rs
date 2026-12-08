@@ -19,5 +19,5 @@ pub use lahak_core::admin::AdminMeta;
 
 /// Embedded CSS and template assets owned by the admin crate.
 #[derive(rust_embed::RustEmbed, Clone)]
-#[folder = "assets/"]
+#[folder = "$OUT_DIR/assets/"]
 pub struct StaticAssets;

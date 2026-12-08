@@ -31,7 +31,7 @@ thiserror = "2.0.20"
 url = "2.5.4"
 uuid = { version = "1.25.0", features = ["serde"] }
 validator = { version = "0.21.0", features = ["derive"] }
-rust-embed = "8.12.0"
+rust-embed = { version = "8.12.0", features = ["interpolate-folder-path"] }
 
 [build-dependencies]
 lahak-assets-build = { path = "../lahak-assets-build", version = "0.1.0" }

@@ -13,7 +13,7 @@ use rust_embed::{EmbeddedFile, RustEmbed};
 
 /// Framework-owned assets shared by every app, embedded from `lahak-core`.
 #[derive(RustEmbed, Clone)]
-#[folder = "assets/"]
+#[folder = "$OUT_DIR/assets/"]
 pub struct CoreAssets;
 
 /// A type-erased view of one app's compile-time embedded static assets.

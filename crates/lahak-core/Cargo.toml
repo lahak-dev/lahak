@@ -56,7 +56,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unic-langid = "0.9.6"
 uuid = { version = "1.25.0", features = ["serde"] }
 validator = { version = "0.21.0", features = ["derive"] }
-rust-embed = { version = "8.12.0", features = ["mime-guess"] }
+rust-embed = { version = "8.12.0", features = ["mime-guess", "interpolate-folder-path"] }
 
 [build-dependencies]
 lahak-assets-build = { path = "../lahak-assets-build", version = "0.1.0" }
