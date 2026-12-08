@@ -8,6 +8,16 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Fixed
+
+- Generate embedded assets under `OUT_DIR` so crate packaging and publishing
+  can verify the `lahak-core` and `lahak-admin` build scripts.
+- Update the Cargo Generate commands for cargo-generate 0.26: the template
+  subfolder is positional, and the removed `--no-workspace` flag is gone.
+  The scaffolds now require cargo-generate 0.26 or newer.
+
 ## [0.1.0] - 2026-12-08
 
 Initial public release.
@@ -47,5 +57,6 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/lahak-dev/lahak/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/lahak-dev/lahak/releases/tag/v0.1.0

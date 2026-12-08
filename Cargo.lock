@@ -2107,7 +2107,7 @@ dependencies = [
 
 [[package]]
 name = "lahak"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "askama",
  "async-trait",
@@ -2132,7 +2132,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-admin"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "askama",
  "async-trait",
@@ -2158,7 +2158,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-assets-build"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "lightningcss",
@@ -2166,7 +2166,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-auth"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "askama",
  "async-trait",
@@ -2201,7 +2201,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "askama",
  "async-trait",
@@ -2243,7 +2243,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-demo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "askama",
  "async-trait",
@@ -2253,7 +2253,7 @@ dependencies = [
 
 [[package]]
 name = "lahak-integration-tests"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "djangohashers",
@@ -2271,7 +2271,7 @@ dependencies = [
 
 [[package]]
 name = "lahak_derive"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "darling 0.24.1",
  "heck",

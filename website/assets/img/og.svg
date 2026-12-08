@@ -30,7 +30,7 @@
   <!-- Version pill -->
   <rect x="950" y="56" width="178" height="38" rx="19" fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".14"/>
   <circle cx="978" cy="75" r="3.5" fill="#6ee7a8"/>
-  <text x="992" y="81" font-family="'JetBrains Mono', monospace" font-size="15" letter-spacing=".4" fill="#98a2b3">v0.1.0 · pre-1.0</text>
+  <text x="992" y="81" font-family="'JetBrains Mono', monospace" font-size="15" letter-spacing=".4" fill="#98a2b3">v0.1.1 · pre-1.0</text>
 
   <!-- Headline -->
   <text x="72" y="304" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="82" font-weight="600" letter-spacing="-2.4" fill="#98a2b3">Django ergonomics<tspan fill="#6f7b8d">.</tspan></text>

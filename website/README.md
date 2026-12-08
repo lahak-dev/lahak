@@ -157,7 +157,7 @@ files or point Fontconfig at a directory containing them.
 
 ## Editing the version
 
-`v0.1.0` currently appears in:
+`v0.1.1` currently appears in:
 
 - the hero eyebrow in `index.html`
 - the `SoftwareSourceCode` JSON-LD in `index.html`
