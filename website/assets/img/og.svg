@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="og-title">
+  <title id="og-title">Lahak — Django ergonomics, Rust foundations</title>
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity=".035" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6b3d" stop-opacity=".22"/>
+      <stop offset="100%" stop-color="#ff6b3d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6b3d" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#ff6b3d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="#0a0c10"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <ellipse cx="1000" cy="350" rx="420" ry="330" fill="url(#glow)"/>
+  <ellipse cx="120" cy="620" rx="380" ry="220" fill="url(#glow2)"/>
+
+  <!-- Flock lockup -->
+  <g transform="translate(72 58) scale(1.6)">
+<g stroke="#f2f4f8" stroke-width="3.294" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 17) scale(0.85)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+    <g stroke="#f2f4f8" stroke-width="3.294" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(24 17) scale(0.85)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+    <g stroke="#ff6b3d" stroke-width="2.24" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(16 7) scale(1.25)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+  </g>
+  <text x="136" y="95" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="42" font-weight="600" letter-spacing="-1.1" fill="#f2f4f8">lahak</text>
+
+  <!-- Version pill -->
+  <rect x="950" y="56" width="178" height="38" rx="19" fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".14"/>
+  <circle cx="978" cy="75" r="3.5" fill="#6ee7a8"/>
+  <text x="992" y="81" font-family="'JetBrains Mono', monospace" font-size="15" letter-spacing=".4" fill="#98a2b3">v0.1.0 · pre-1.0</text>
+
+  <!-- Headline -->
+  <text x="72" y="304" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="82" font-weight="600" letter-spacing="-2.4" fill="#98a2b3">Django ergonomics<tspan fill="#6f7b8d">.</tspan></text>
+  <text x="72" y="406" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="96" font-weight="600" letter-spacing="-3" fill="#f2f4f8">Rust foundations<tspan fill="#ff6b3d">.</tspan></text>
+
+  <!-- Subline -->
+  <text x="72" y="474" font-family="'Inter', sans-serif" font-size="27" fill="#98a2b3">A batteries-included web framework for Rust.</text>
+  <text x="72" y="512" font-family="'JetBrains Mono', monospace" font-size="19" letter-spacing=".2" fill="#6f7b8d">Explicit SQL. Secure defaults. One binary to deploy.</text>
+
+  <!-- Hebrew wordmark -->
+  <text x="1010" y="402" text-anchor="middle" direction="rtl" font-family="'Noto Sans Hebrew', sans-serif" font-size="142" font-weight="900" fill="#f2f4f8"><tspan fill="#ff6b3d">ל</tspan>הק</text>
+  <text x="1010" y="452" text-anchor="middle" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="22" font-weight="600" letter-spacing="8" fill="#98a2b3">lahak</text>
+
+  <!-- Footer line -->
+  <line x1="72" y1="552" x2="1128" y2="552" stroke="#ffffff" stroke-opacity=".08"/>
+  <text x="72" y="596" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="24" font-weight="500" letter-spacing="-.3" fill="#ff6b3d">One band. One binary.</text>
+  <text x="1128" y="596" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="19" fill="#98a2b3">lahak.dev</text>
+</svg>

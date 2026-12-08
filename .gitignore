@@ -2,3 +2,5 @@
 /docs/book
 dev.toml
 assets/
+!website/assets/
+!website/assets/**

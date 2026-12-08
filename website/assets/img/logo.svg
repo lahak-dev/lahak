@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 32" role="img" aria-labelledby="lahak-logo-title">
+  <title id="lahak-logo-title">Lahak — Django ergonomics, Rust foundations</title>
+<g stroke="#f2f4f8" stroke-width="3.294" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 17) scale(0.85)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+<g stroke="#f2f4f8" stroke-width="3.294" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(24 17) scale(0.85)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+<g stroke="#ff6b3d" stroke-width="2.24" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(16 7) scale(1.25)"><path d="M-7 2 C-4.5 -1.5 -2 -3 0 -1 C2 -3 4.5 -1.5 7 2"/></g>
+  <text x="42" y="24" font-family="'Space Grotesk', 'Inter', sans-serif" font-size="26" font-weight="600" letter-spacing="-.6" fill="#f2f4f8">lahak</text>
+</svg>
