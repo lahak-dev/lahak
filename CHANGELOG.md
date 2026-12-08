@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to Lahak are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Lahak is pre-1.0, so minor releases may contain breaking API changes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-08
+
+Initial public release.
+
+### Added
+
+- Opinionated `lahak::run!` entry point with layered TOML and `LAHAK_*`
+  environment configuration, tracing, CLI dispatch, and a default server
+  assembly.
+- Reusable `lahak-core`, `lahak-auth`, `lahak-admin`, `lahak-assets-build`, and
+  `lahak_derive` crates.
+- Axum 0.8 routing with app-scoped URL roots, named routes, URL reversing,
+  route introspection, and trailing-slash redirects.
+- PostgreSQL-backed sessions, CSRF synchronizer tokens, production security
+  headers, host validation, request body limits, safe redirects, and login rate
+  limiting.
+- Askama templates with `TemplateMeta`, flash messages, htmx, and bundled Pico
+  CSS.
+- `#[derive(LahakForm)]`, widget rendering, `validator` integration, and a
+  CSRF-protected form extractor.
+- Session-backed authentication with Django-compatible password hashes,
+  pluggable backends, groups and permissions, staff and superuser flags, login,
+  logout, and password reset with single-use tokens.
+- A reusable admin site with typed CRUD modules, paginated lists with sorting,
+  filters, date hierarchy, search, operation history, and built-in user and
+  group administration.
+- Explicit SQL through `sqlx` with app-owned, dependency-aware migrations and
+  migration commands.
+- Fluent-based internationalization with BCP 47 negotiation, optional or
+  required language-prefixed URLs, RTL/LTR direction, and language switching.
+- Provider-neutral email with SMTP, file, console, memory, and disabled
+  backends.
+- Build-time CSS minification, gzip sidecars, embedded assets, ETag/304
+  caching, and `collect-static`.
+- Project checks with stable IDs, deployment thresholds, and configurable
+  failure levels.
+- Cargo Generate templates for websites and app modules, plus a complete
+  Getting Started tutorial, deployment guide, and landing page.
+
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/lahak-dev/lahak/releases/tag/v0.1.0

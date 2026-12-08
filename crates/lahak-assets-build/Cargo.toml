@@ -8,8 +8,13 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
+readme.workspace = true
+keywords = ["assets", "css", "minify", "gzip", "build"]
+categories = ["development-tools", "web-programming"]
 
 [dependencies]
 flate2 = "1.1.9"
 lightningcss = { version = "1.0.0-alpha.72", default-features = false }
+
+[package.metadata.docs.rs]
+all-features = true

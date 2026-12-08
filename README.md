@@ -155,15 +155,16 @@ cargo run -- run-server
 ```
 
 The scaffold resolves Lahak from crates.io. See the
-[scaffolding guide](docs/src/scaffolding.md) for the full workflow and the
-app-module template.
+[scaffolding guide](https://docs.lahak.dev/scaffolding.html) for the full
+workflow and the app-module template.
 
 For a step-by-step tutorial that adds a data-backed app, a validated form, and
 admin CRUD, see the
-[Getting Started tutorial](docs/src/getting_started/index.md).
+[Getting Started tutorial](https://docs.lahak.dev/getting_started/index.html).
 
-When you are ready to ship, the [deployment guide](docs/src/deploying.md) covers
-the release build, migrations, systemd, nginx, and a deploy checklist.
+When you are ready to ship, the
+[deployment guide](https://docs.lahak.dev/deploying.html) covers the release
+build, migrations, systemd, nginx, and a deploy checklist.
 
 ## Workspace crates
 
@@ -211,8 +212,9 @@ cargo watch -x 'run -p lahak-demo -- run-server'
 ## Scaffolding
 
 The `scaffolds/` directory contains Cargo Generate templates for a standalone
-website and app modules. See the [scaffolding guide](docs/src/scaffolding.md)
-for usage and registration instructions.
+website and app modules. See the
+[scaffolding guide](https://docs.lahak.dev/scaffolding.html) for usage and
+registration instructions.
 
 ## Integration tests
 
@@ -262,12 +264,23 @@ faces. The `index.hbs` template tracks mdBook's upstream template, so re-check
 it when upgrading mdBook. Rebuild with `mdbook build` after changing any theme
 file.
 
+## Contributing
+
+Contributions are welcome. See
+[CONTRIBUTING.md](https://github.com/lahak-dev/lahak/blob/main/CONTRIBUTING.md)
+for the development workflow and
+[SECURITY.md](https://github.com/lahak-dev/lahak/blob/main/SECURITY.md) for
+reporting vulnerabilities privately. Release notes are in
+[CHANGELOG.md](https://github.com/lahak-dev/lahak/blob/main/CHANGELOG.md).
+
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0
+  ([LICENSE-APACHE](https://github.com/lahak-dev/lahak/blob/main/LICENSE-APACHE))
+- MIT license
+  ([LICENSE-MIT](https://github.com/lahak-dev/lahak/blob/main/LICENSE-MIT))
 
 at your option.
 
@@ -276,7 +289,7 @@ for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
 
 Bundled third-party assets and their notices are listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[THIRD-PARTY-NOTICES.md](https://github.com/lahak-dev/lahak/blob/main/THIRD-PARTY-NOTICES.md).
 
 Dependency licenses can be checked with [cargo-deny](https://github.com/EmbarkStudios/cargo-deny):
 

@@ -33,3 +33,16 @@ allow = [
 
 # Workspace members that are not published do not need a license expression.
 private = { ignore = true }
+
+[advisories]
+unmaintained = "all"
+# basic-toml is pulled in by askama_derive (the latest askama release) and has
+# no fixed upgrade. It is a proc-macro build-time dependency, not shipped code.
+ignore = ["RUSTSEC-2026-0374"]
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

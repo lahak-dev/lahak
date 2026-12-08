@@ -8,7 +8,9 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
+readme.workspace = true
+keywords = ["web-framework", "web", "axum", "django", "postgres"]
+categories = ["web-programming"]
 
 [features]
 default = ["admin"]
@@ -34,3 +36,6 @@ tower-sessions-core = { version = "0.15.0", features = ["axum-core", "deletion-t
 tower-sessions-sqlx-store = { version = "0.16.0", features = ["postgres"] }
 tracing = "0.1.44"
 unic-langid = "0.9.6"
+
+[package.metadata.docs.rs]
+all-features = true

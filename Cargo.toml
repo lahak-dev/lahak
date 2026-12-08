@@ -17,4 +17,5 @@ authors = ["Meir Kriheli <mkriheli@gmail.com>"]
 repository = "https://github.com/lahak-dev/lahak"
 homepage = "https://lahak.dev"
 documentation = "https://docs.lahak.dev"
+readme = "README.md"
 license = "MIT OR Apache-2.0"

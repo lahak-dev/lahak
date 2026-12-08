@@ -8,7 +8,9 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
+readme.workspace = true
+keywords = ["derive", "macros", "web", "forms", "askama"]
+categories = ["development-tools"]
 
 [lib]
 proc-macro = true
@@ -20,3 +22,6 @@ proc-macro-crate = "3.5.0"
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
 syn = "3.0.3"
+
+[package.metadata.docs.rs]
+all-features = true

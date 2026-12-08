@@ -8,7 +8,9 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
+readme.workspace = true
+keywords = ["web-framework", "web", "axum", "config", "postgres"]
+categories = ["web-programming"]
 
 [dependencies]
 askama = "0.16.0"
@@ -58,3 +60,6 @@ rust-embed = { version = "8.12.0", features = ["mime-guess"] }
 
 [build-dependencies]
 lahak-assets-build = { path = "../lahak-assets-build", version = "0.1.0" }
+
+[package.metadata.docs.rs]
+all-features = true

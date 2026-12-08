@@ -8,7 +8,9 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-documentation.workspace = true
+readme.workspace = true
+keywords = ["admin", "web", "axum", "crud", "dashboard"]
+categories = ["web-programming"]
 
 [dependencies]
 async-trait = "0.1.92"
@@ -33,3 +35,6 @@ rust-embed = "8.12.0"
 
 [build-dependencies]
 lahak-assets-build = { path = "../lahak-assets-build", version = "0.1.0" }
+
+[package.metadata.docs.rs]
+all-features = true

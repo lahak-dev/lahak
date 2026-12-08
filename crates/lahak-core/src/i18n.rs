@@ -493,7 +493,7 @@ pub fn localize_routes(routes: Router<AppState>, state: &AppState) -> Router<App
         });
     }
 
-    localized.unwrap_or_else(Router::new)
+    localized.unwrap_or_default()
 }
 
 /// The built-in provider that negotiates the request language.
