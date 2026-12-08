@@ -5,4 +5,4 @@ language = "en"
 src = "src"
 
 [output.html]
-git-repository-url = "https://github.com/meirkriheli/lahak"
+git-repository-url = "https://github.com/lahak-dev/lahak"

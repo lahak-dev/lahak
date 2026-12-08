@@ -1,6 +1,6 @@
 # lahak.dev
 
-The static landing page for [Lahak](https://github.com/meirkriheli/lahak), the
+The static landing page for [Lahak](https://github.com/lahak-dev/lahak), the
 batteries-included web framework for Rust.
 
 ## Preview
