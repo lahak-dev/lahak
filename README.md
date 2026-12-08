@@ -108,6 +108,8 @@ the parts that make it slow or opaque.
 ### Internationalization
 
 - Fluent translation catalogs with BCP 47 language negotiation.
+- Optional or required language-prefixed URLs for shareable, SEO-friendly
+  links.
 - Automatic RTL/LTR direction, a language-switching route, and
   app-contributed translations.
 

@@ -6,6 +6,7 @@ mod csrf;
 mod health_check;
 mod index;
 mod language;
+mod language_prefix;
 mod mail;
 mod meta_extractor;
 mod migrations;

@@ -22,6 +22,7 @@ use lahak_core::configuration::Settings;
 use lahak_core::csrf::{csrf_cookie_name, derive_csrf_fallbacks, derive_csrf_material};
 use lahak_core::db::{get_db_conn, ConnOpts};
 use lahak_core::http::host_validation::{validate_host, AllowedHosts};
+use lahak_core::http::language_prefix::{self, LanguagePrefix};
 use lahak_core::http::middleware::add_owasp_headers;
 use lahak_core::http::trailing_slash::{self, TrailingSlash};
 use lahak_core::mail::{build_mailers, Mailers};
@@ -110,16 +111,31 @@ pub async fn build_application_with_mailers(
             .flat_map(|app| app.template_meta_providers().iter().cloned()),
     );
 
+    let supported_languages = AppState::supported_languages(settings);
+    let language_urls = Arc::new(
+        lahak_core::i18n::LanguageUrlCatalog::new(&settings.i18n, &supported_languages)
+            .unwrap_or_else(|error| panic!("invalid language URL configuration: {error}")),
+    );
     let app_state = AppState {
         settings: settings.clone(),
         db_pool: db_pool.clone(),
-        supported_languages: AppState::supported_languages(settings),
+        supported_languages,
+        language_urls,
         template_meta_providers: Arc::new(template_meta_providers),
         mailers,
         urls: Arc::new(build_url_registry(settings, registrations)),
     };
 
-    let mut routes = lahak_core::app::get_routes(registrations);
+    lahak_core::i18n::validate_language_prefixes(settings, &app_state.language_urls, registrations)
+        .unwrap_or_else(|error| panic!("invalid language URL configuration: {error}"));
+
+    let app_routes = lahak_core::app::get_routes(registrations);
+    let language_prefix = LanguagePrefix::from_routes(
+        app_routes.clone(),
+        app_state.clone(),
+        (*app_state.language_urls).clone(),
+    );
+    let mut routes = lahak_core::i18n::localize_routes(app_routes, &app_state);
     if settings.i18n.enabled {
         routes = routes.merge(lahak_core::i18n::routes());
     }
@@ -143,6 +159,10 @@ pub async fn build_application_with_mailers(
         .layer(middleware::from_fn_with_state(
             slash_middleware,
             trailing_slash::redirect,
+        ))
+        .layer(middleware::from_fn_with_state(
+            language_prefix,
+            language_prefix::redirect,
         ))
         .layer(
             TraceLayer::new_for_http()

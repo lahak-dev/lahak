@@ -61,6 +61,7 @@ Silencing a check does not change its severity; it only removes it from output.
 | `lahak.config.E001` | always | Invalid app registrations, duplicate IDs, or duplicate CLI commands |
 | `lahak.config.E002` | always | Invalid `admin_url` |
 | `lahak.config.E003` | always | Invalid `[email]` configuration |
+| `lahak.config.E004` | always | Invalid i18n language URL prefixes or a collision with an app/framework route |
 | `lahak.config.W001` | deploy | `production` is false |
 | `lahak.config.W002` | deploy | `debug` is true |
 | `lahak.config.W003` | deploy | `base_url` is not HTTPS |

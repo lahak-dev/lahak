@@ -1,5 +1,7 @@
 /// Host header validation.
 pub mod host_validation;
+/// Language-prefix canonicalization middleware.
+pub mod language_prefix;
 /// Shared HTTP middleware.
 pub mod middleware;
 /// Production security headers.

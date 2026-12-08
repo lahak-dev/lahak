@@ -155,6 +155,72 @@ For query strings, append encoded values as usual:
 A missing route or argument fails template rendering, rather than emitting a
 broken link.
 
+## Localized URLs
+
+When [`i18n.language_prefix`](i18n.md#language-prefixes-in-urls) is `optional`
+or `required`, the `url` template filter and the `TemplateMeta` reverse helpers
+automatically prepend the current request's language prefix to app routes:
+
+```html
+<a href="{{ "blog:post_list" | urls::url }}">All posts</a>
+```
+
+On `/he/`, the link above becomes `/he/blog/posts/`. Framework-owned `admin:`
+and `i18n:` routes are never prefixed, so admin and language-switching links
+keep working from localized pages.
+
+In Rust handlers, prefer the `TemplateMeta` helpers over reversing directly
+from `AppState`:
+
+```rust,ignore
+let url = meta.reverse_with_query(
+    "auth:login",
+    url_args!(),
+    url_args!("next" => meta.path.clone()),
+)?;
+```
+
+`state.urls.reverse(...)` remains available for framework-owned routes and for
+code that does not have a request language. `meta.localized_path("/")` prefixes
+a local path with the request's language when appropriate.
+
+### Linking to another language
+
+Use `urls::url_for` to build a named-route link in an explicit language:
+
+```html
+<a href="{{ "blog:post_list" | urls::url_for("he") }}">עברית</a>
+<a href="{{ "blog:post_detail" | urls::url_for("he", urls::args!("post_id" => post.id)) }}">
+  {{ post.title }}
+</a>
+```
+
+The language value is a configured BCP 47 identifier or alias. In `optional`
+mode the default language resolves to its unprefixed canonical URL; other
+languages get their prefix. In `required` mode every language gets its prefix.
+Framework-owned `admin:` and `i18n:` routes remain unprefixed.
+
+Explicit-language links fail when `i18n.language_prefix = "none"`, because the
+language cannot be represented in the URL. They also fail for unknown
+languages. A failed reverse fails template rendering rather than emitting an
+ambiguous link.
+
+In Rust handlers, use the matching helpers:
+
+```rust,ignore
+let url = meta.reverse_for_language("he", "blog:post_list", url_args!())?;
+let url = meta.reverse_with_query_for_language(
+    "he",
+    "blog:post_list",
+    url_args!(),
+    url_args!("page" => 2),
+)?;
+```
+
+Route manifests describe the unprefixed app path. The language branch is added
+when the router is assembled, so `show-routes` lists the underlying app route
+patterns rather than one entry per language.
+
 ## Listing routes
 
 Use the `show-routes` CLI command to inspect the routes Lahak recorded:

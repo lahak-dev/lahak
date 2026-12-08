@@ -122,7 +122,6 @@ pub async fn login(
     let next = query.next.as_deref().and_then(local_redirect_path);
     if query.next.is_some() && next.is_none() {
         let login_url = meta
-            .urls
             .reverse("auth:login", UrlArgs::new())
             .expect("auth login route must be registered");
         return Redirect::to(login_url.as_str()).into_response();
@@ -250,7 +249,6 @@ pub async fn do_logout(
     match auth_session.logout().await {
         Ok(_) => {
             let login_url = meta
-                .urls
                 .reverse_with_query(
                     "auth:login",
                     UrlArgs::new(),
@@ -338,7 +336,7 @@ async fn send_password_reset_email(state: &AppState, meta: &TemplateMeta, user: 
         }
     };
 
-    let path = match state.urls.reverse_with_query(
+    let path = match meta.reverse_with_query(
         "auth:password_reset_confirm",
         UrlArgs::new(),
         UrlArgs::new().insert("token", token.as_str()),

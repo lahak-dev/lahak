@@ -73,6 +73,7 @@ enabled = true
 language = "en-US"
 supported_languages = ["en-US", "he"]
 direction = "ltr"
+language_prefix = "none" # none | optional | required
 
 [staticfiles]
 output_dir = "public"
@@ -170,6 +171,7 @@ not verify the server certificate.
 | `language` | string | `"en-US"` | Default language used for translation and when a request does not select a supported language. |
 | `supported_languages` | array of strings | `["en-US", "he"]` | Languages the application can serve, using BCP 47 identifiers. |
 | `direction` | string | `"ltr"` | Default text direction. Lahak selects `rtl` automatically for right-to-left languages. |
+| `language_prefix` | string | `"none"` | Whether content URLs include a language segment: `none`, `optional`, or `required`. See [Language prefixes in URLs](i18n.md#language-prefixes-in-urls). |
 
 See [Internationalization](i18n.md#configuration) for language selection and
 catalog behavior.

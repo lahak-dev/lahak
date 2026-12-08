@@ -3,12 +3,15 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::csrf::{verify_fallback, CsrfFallbacks};
+use crate::http::redirect::encode_query_value;
 use crate::messages::{get_messages, Message};
 
 use super::forms::CsrfProtected;
-use super::i18n::{resolve_i18n_context, AppTranslationContext, I18nContext, LOCALES};
+use super::i18n::{
+    resolve_i18n_context, AppTranslationContext, I18nContext, LanguageUrlCatalog, LOCALES,
+};
 use super::state::AppState;
-use super::urls::UrlRegistry;
+use super::urls::{ReverseError, Url, UrlArgs, UrlRegistry};
 
 use axum::extract::{FromRef, FromRequest, FromRequestParts, OriginalUri, Request};
 use axum::http::{request::Parts, Extensions, StatusCode};
@@ -73,6 +76,8 @@ pub struct LanguageOption {
     pub name: String,
     /// Whether this language is selected for the current request.
     pub current: bool,
+    /// Shareable URL for this language's version of the current page.
+    pub url: String,
 }
 
 /// Typed values contributed to [`TemplateMeta`] by providers or route middleware.
@@ -135,6 +140,10 @@ pub struct TemplateMeta {
     pub language: String,
     /// Text direction for the language (e.g., "ltr", "rtl")
     pub direction: String,
+    /// URL prefix used for this language, if the request is localized.
+    pub url_prefix: Option<String>,
+    /// Whether this request was routed through a language-prefixed branch.
+    pub url_localized: bool,
     /// The original request path and query string.
     ///
     /// This keeps the full path for routes inside a nested app router.
@@ -154,6 +163,7 @@ pub struct TemplateMeta {
     pub user: Option<TemplateUser>,
     /// Named routes registered for this host.
     pub urls: Arc<UrlRegistry>,
+    pub(crate) language_urls: Arc<LanguageUrlCatalog>,
     /// The session
     pub session: Session,
     /// messages from the session for the current request, added here to be available in templates
@@ -185,6 +195,8 @@ pub(crate) fn test_meta() -> TemplateMeta {
     TemplateMeta {
         language: "en-US".to_owned(),
         direction: "ltr".to_owned(),
+        url_prefix: None,
+        url_localized: false,
         path: "/".to_owned(),
         site_name: "Test".to_owned(),
         debug: false,
@@ -193,6 +205,7 @@ pub(crate) fn test_meta() -> TemplateMeta {
         translation_context: None,
         user: None,
         urls: Arc::new(UrlRegistry::default()),
+        language_urls: Arc::new(LanguageUrlCatalog::default()),
         session: Session::new(None, Arc::new(MemoryStore::default()), None),
         messages: None,
         extensions: TemplateMetaExtensions::default(),
@@ -285,6 +298,74 @@ impl TemplateMeta {
             None => LOCALES.try_lookup_with_args(lang, text_id, args),
         };
         translation.unwrap_or_else(|| text_id.to_owned())
+    }
+
+    /// Reverse a named route for this request's language.
+    pub fn reverse(&self, name: &str, args: UrlArgs) -> Result<Url, ReverseError> {
+        self.urls
+            .reverse_with_prefix(name, args, self.url_prefix.as_deref())
+    }
+
+    /// Reverse a named route for this request's language and append query
+    /// parameters.
+    pub fn reverse_with_query(
+        &self,
+        name: &str,
+        args: UrlArgs,
+        query: UrlArgs,
+    ) -> Result<Url, ReverseError> {
+        self.urls
+            .reverse_with_query_and_prefix(name, args, query, self.url_prefix.as_deref())
+    }
+
+    /// Reverse a named route explicitly in another configured language.
+    ///
+    /// This fails when language URL prefixes are disabled. In `optional` mode
+    /// the default language resolves to its unprefixed canonical URL.
+    pub fn reverse_for_language(
+        &self,
+        language: &str,
+        name: &str,
+        args: UrlArgs,
+    ) -> Result<Url, ReverseError> {
+        let prefix = self.language_prefix(language)?;
+        self.urls.reverse_with_prefix(name, args, prefix)
+    }
+
+    /// Reverse a named route explicitly in another configured language and
+    /// append query parameters.
+    pub fn reverse_with_query_for_language(
+        &self,
+        language: &str,
+        name: &str,
+        args: UrlArgs,
+        query: UrlArgs,
+    ) -> Result<Url, ReverseError> {
+        let prefix = self.language_prefix(language)?;
+        self.urls
+            .reverse_with_query_and_prefix(name, args, query, prefix)
+    }
+
+    fn language_prefix(&self, language: &str) -> Result<Option<&str>, ReverseError> {
+        if !self.language_urls.uses_url_prefixes() {
+            return Err(ReverseError::LanguageUrlsDisabled);
+        }
+        let language = self
+            .language_urls
+            .resolve(language)
+            .ok_or_else(|| ReverseError::UnsupportedLanguage(language.to_owned()))?;
+        Ok(self.language_urls.prefix_for_url(language.code()))
+    }
+
+    /// Prefix a local path with this request's language prefix.
+    ///
+    /// Framework paths and calls made outside a localized route are returned
+    /// unchanged. Named routes should prefer [`TemplateMeta::reverse`].
+    pub fn localized_path(&self, path: &str) -> String {
+        if !path.starts_with('/') {
+            return path.to_owned();
+        }
+        crate::urls::apply_language_prefix(path, self.url_prefix.as_deref())
     }
 
     /// Returns whether a user is currently authenticated.
@@ -387,6 +468,9 @@ where
             .get::<TemplateMetaExtensions>()
             .cloned()
             .unwrap_or_default();
+        if let Some(context) = parts.extensions.get::<I18nContext>() {
+            extensions.insert(context.clone());
+        }
         for provider in app_state.template_meta_providers.iter() {
             provider
                 .contribute(&app_state, parts, &mut extensions)
@@ -400,6 +484,8 @@ where
             )
         });
         let language = i18n.language;
+        let url_prefix = i18n.url_prefix.clone();
+        let url_localized = i18n.url_localized;
         let parsed_lang = language.parse::<LanguageIdentifier>();
         let user = parts
             .extensions
@@ -415,10 +501,34 @@ where
         let supported_languages = i18n
             .supported_languages
             .iter()
-            .map(|code| LanguageOption {
-                code: code.clone(),
-                name: language_display_name(translation_context.as_ref(), code),
-                current: code == &language,
+            .map(|code| {
+                let url = if url_localized {
+                    app_state.language_urls.path_for_language(&path, code)
+                } else {
+                    app_state
+                        .urls
+                        .reverse_with_query(
+                            "i18n:set_language",
+                            UrlArgs::new(),
+                            UrlArgs::new()
+                                .insert("language", code)
+                                .insert("next", &path),
+                        )
+                        .map(Url::into_string)
+                        .unwrap_or_else(|_| {
+                            format!(
+                                "/i18n/language?language={}&next={}",
+                                encode_query_value(code),
+                                encode_query_value(&path)
+                            )
+                        })
+                };
+                LanguageOption {
+                    code: code.clone(),
+                    name: language_display_name(translation_context.as_ref(), code),
+                    current: code == &language,
+                    url,
+                }
             })
             .collect();
 
@@ -427,6 +537,8 @@ where
         Ok(Self {
             language,
             direction: i18n.direction,
+            url_prefix,
+            url_localized,
             path,
             site_name: app_state.settings.application.site_name,
             debug: app_state.settings.application.debug,
@@ -435,6 +547,7 @@ where
             translation_context,
             user,
             urls: Arc::clone(&app_state.urls),
+            language_urls: Arc::clone(&app_state.language_urls),
             session,
             messages,
             extensions,

@@ -11,11 +11,13 @@ use lahak_core::app::{validate_registrations, AppRegistration, HostCliCommandHan
 use lahak_core::checks::{
     fails_at, Check, CheckContext, CheckLevel, CheckMessage, CheckOptions, CheckRegistry,
 };
-use lahak_core::configuration::settings::{EmailBackendKind, EmailTls};
+use lahak_core::configuration::settings::{EmailBackendKind, EmailTls, LanguagePrefixMode};
 use lahak_core::configuration::Settings;
 use lahak_core::db::{try_get_db_conn, ConnOpts};
 use lahak_core::http::owasp_headers;
+use lahak_core::i18n::{validate_language_prefixes, LanguageUrlCatalog};
 use lahak_core::migrations::{migration_status, validate_migrations};
+use lahak_core::state::AppState;
 
 const CONFIG_CHECKS: ConfigChecks = ConfigChecks;
 const SECURITY_CHECKS: SecurityChecks = SecurityChecks;
@@ -126,6 +128,38 @@ impl Check for ConfigChecks {
                         format!("duplicate supported language `{language}`"),
                     ));
                 }
+            }
+        }
+
+        if settings.i18n.language_prefix != LanguagePrefixMode::None && !settings.i18n.enabled {
+            messages.push(
+                CheckMessage::new(
+                    CheckLevel::Error,
+                    "lahak.config.E004",
+                    "i18n.language_prefix requires i18n.enabled",
+                )
+                .hint("Enable i18n or set i18n.language_prefix = \"none\"."),
+            );
+        } else {
+            let supported = AppState::supported_languages(settings);
+            match LanguageUrlCatalog::new(&settings.i18n, &supported) {
+                Ok(catalog) => {
+                    if let Err(error) =
+                        validate_language_prefixes(settings, &catalog, context.registrations)
+                    {
+                        messages.push(
+                            CheckMessage::new(CheckLevel::Error, "lahak.config.E004", error)
+                                .hint(
+                                    "Change i18n.supported_languages or rename the conflicting app route.",
+                                ),
+                        );
+                    }
+                }
+                Err(error) => messages.push(
+                    CheckMessage::new(CheckLevel::Error, "lahak.config.E004", error).hint(
+                        "Use unique BCP 47 language identifiers and make the default language supported.",
+                    ),
+                ),
             }
         }
 

@@ -213,6 +213,12 @@ impl Settings {
             return Err("application.max_request_body_bytes must be greater than zero".to_owned());
         }
 
+        if self.i18n.language_prefix != LanguagePrefixMode::None && !self.i18n.enabled {
+            return Err(
+                "i18n.language_prefix requires i18n.enabled when it is not `none`".to_owned(),
+            );
+        }
+
         for (index, host) in self.application.allowed_hosts.iter().enumerate() {
             if host.trim().is_empty() {
                 return Err(format!(
@@ -308,6 +314,27 @@ impl Default for ApplicationSettings {
     }
 }
 
+/// How the selected language appears in content URLs.
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LanguagePrefixMode {
+    /// Language-neutral URLs. The language is negotiated per request.
+    #[default]
+    #[serde(alias = "off", alias = "disabled")]
+    None,
+    /// The default language is unprefixed; other languages use a prefix.
+    ///
+    /// For example, `en-US` may be served at `/posts/` and Hebrew at
+    /// `/he/posts/`. The prefixed form of the default language redirects to
+    /// the unprefixed URL.
+    Optional,
+    /// Every content URL includes a language prefix.
+    ///
+    /// For example, `/posts/` redirects to `/en/posts/` when `en-US` is the
+    /// default language.
+    Required,
+}
+
 /// Language and text-direction settings.
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(default)]
@@ -328,6 +355,8 @@ pub struct I18nSettings {
     /// Lahak selects `rtl` automatically for right-to-left languages such as
     /// Hebrew and Arabic.
     pub direction: String,
+    /// Whether content URLs include a language prefix.
+    pub language_prefix: LanguagePrefixMode,
 }
 
 impl Default for I18nSettings {
@@ -340,6 +369,7 @@ impl Default for I18nSettings {
                 .map(|language| (*language).to_string())
                 .collect(),
             direction: defaults::DEFAULT_DIRECTION.to_string(),
+            language_prefix: LanguagePrefixMode::None,
         }
     }
 }
@@ -396,6 +426,23 @@ mod tests {
     #[test]
     fn append_slash_is_enabled_by_default() {
         assert!(ApplicationSettings::default().append_slash);
+    }
+
+    #[test]
+    fn language_prefix_defaults_to_none() {
+        assert_eq!(
+            super::LanguagePrefixMode::default(),
+            super::LanguagePrefixMode::None
+        );
+    }
+
+    #[test]
+    fn language_prefixes_require_enabled_i18n() {
+        let mut settings = Settings::default();
+        settings.i18n.enabled = false;
+        settings.i18n.language_prefix = super::LanguagePrefixMode::Required;
+
+        assert!(settings.validate().is_err());
     }
 
     #[test]

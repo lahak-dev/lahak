@@ -300,6 +300,12 @@ pub enum ReverseError {
         /// Reason the path is invalid.
         reason: String,
     },
+    /// A language-specific URL was requested while URL prefixes are disabled.
+    #[error("language-specific URLs are disabled; set i18n.language_prefix")]
+    LanguageUrlsDisabled,
+    /// A language-specific URL was requested for an unconfigured language.
+    #[error("unsupported language `{0}`")]
+    UnsupportedLanguage(String),
 }
 
 /// Validate a local route name (the part after the app namespace).
@@ -609,11 +615,28 @@ impl UrlRegistry {
 
     /// Reverse a named route.
     pub fn reverse(&self, name: &str, args: UrlArgs) -> Result<Url, ReverseError> {
+        self.reverse_with_prefix(name, args, None)
+    }
+
+    /// Reverse a named route inside a language prefix.
+    ///
+    /// Framework-owned `admin:` and `i18n:` routes are not prefixed.
+    pub fn reverse_with_prefix(
+        &self,
+        name: &str,
+        args: UrlArgs,
+        prefix: Option<&str>,
+    ) -> Result<Url, ReverseError> {
         let pattern = self
             .routes
             .get(name)
             .ok_or_else(|| ReverseError::UnknownRoute(name.to_owned()))?;
-        pattern.reverse(&args)
+        let url = pattern.reverse(&args)?;
+        if prefix.is_some() && is_localized_route(name) {
+            Ok(Url(apply_language_prefix(&url.0, prefix)))
+        } else {
+            Ok(url)
+        }
     }
 
     /// Reverse a named route and append query parameters.
@@ -623,7 +646,19 @@ impl UrlRegistry {
         args: UrlArgs,
         query: UrlArgs,
     ) -> Result<Url, ReverseError> {
-        let mut url = self.reverse(name, args)?.into_string();
+        self.reverse_with_query_and_prefix(name, args, query, None)
+    }
+
+    /// Reverse a named route inside a language prefix and append query
+    /// parameters.
+    pub fn reverse_with_query_and_prefix(
+        &self,
+        name: &str,
+        args: UrlArgs,
+        query: UrlArgs,
+        prefix: Option<&str>,
+    ) -> Result<Url, ReverseError> {
+        let mut url = self.reverse_with_prefix(name, args, prefix)?.into_string();
         if !query.is_empty() {
             url.push('?');
             let encoded = query
@@ -703,6 +738,30 @@ pub fn join_root(root: &str, path: &str) -> String {
     } else {
         format!("{root}/{path}")
     }
+}
+
+/// Prefix a root-relative path with a language segment.
+pub(crate) fn apply_language_prefix(path: &str, prefix: Option<&str>) -> String {
+    let Some(prefix) = prefix.filter(|prefix| !prefix.is_empty()) else {
+        return path.to_owned();
+    };
+    if !path.starts_with('/') {
+        return path.to_owned();
+    }
+    if path == "/" {
+        format!("/{prefix}")
+    } else if let Some(query) = path.strip_prefix("/?") {
+        format!("/{prefix}?{query}")
+    } else {
+        format!("/{prefix}{path}")
+    }
+}
+
+/// Return whether a named route belongs to a localized app surface.
+///
+/// Framework-owned `admin:` and `i18n:` routes are never prefixed.
+pub fn is_localized_route(name: &str) -> bool {
+    !name.starts_with("admin:") && !name.starts_with("i18n:")
 }
 
 /// An Axum router that also records named routes.
@@ -857,14 +916,26 @@ mod filter {
         #[optional(UrlArgs::new())] args: UrlArgs,
     ) -> askama::Result<String> {
         let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
-        meta.urls
-            .reverse(&name.to_string(), args)
+        meta.reverse(&name.to_string(), args)
+            .map(Url::into_string)
+            .map_err(askama::Error::custom)
+    }
+
+    #[askama::filter_fn]
+    pub fn url_for(
+        name: impl fmt::Display,
+        values: &dyn askama::Values,
+        language: &str,
+        #[optional(UrlArgs::new())] args: UrlArgs,
+    ) -> askama::Result<String> {
+        let meta = askama::get_value::<TemplateMeta>(values, "meta")?;
+        meta.reverse_for_language(language, &name.to_string(), args)
             .map(Url::into_string)
             .map_err(askama::Error::custom)
     }
 }
 
-pub use filter::url;
+pub use filter::{url, url_for};
 
 #[cfg(test)]
 mod tests {
@@ -876,9 +947,12 @@ mod tests {
         join_root, validate_route_name, validate_route_path, AppRouter, ReverseError,
         RouteManifest, UrlArgs, UrlRegistry,
     };
+    use crate::configuration::settings::{I18nSettings, LanguagePrefixMode};
     use crate::extractors::test_meta;
+    use crate::i18n::LanguageUrlCatalog;
     use crate::urls;
     use axum::routing::get;
+    use fluent_templates::LanguageIdentifier;
 
     #[derive(Template)]
     #[template(
@@ -886,6 +960,33 @@ mod tests {
         ext = "html"
     )]
     struct LinkTemplate {
+        meta: crate::extractors::TemplateMeta,
+    }
+
+    #[derive(Template)]
+    #[template(
+        source = r#"<a href="{{ "blog:post_list" | urls::url_for("he") }}">posts</a>"#,
+        ext = "html"
+    )]
+    struct LanguageLinkTemplate {
+        meta: crate::extractors::TemplateMeta,
+    }
+
+    #[derive(Template)]
+    #[template(
+        source = r#"<a href="{{ "blog:post_detail" | urls::url_for("he", urls::args!("post_id" => 7)) }}">post</a>"#,
+        ext = "html"
+    )]
+    struct LanguageLinkWithArgsTemplate {
+        meta: crate::extractors::TemplateMeta,
+    }
+
+    #[derive(Template)]
+    #[template(
+        source = r#"<a href="{{ "blog:post_list" | urls::url_for("en-US") }}">posts</a>"#,
+        ext = "html"
+    )]
+    struct DefaultLanguageLinkTemplate {
         meta: crate::extractors::TemplateMeta,
     }
 
@@ -910,6 +1011,23 @@ mod tests {
             .insert("blog:files", "/blog/files/{*path}")
             .expect("valid route");
         registry
+    }
+
+    fn language_catalog(mode: LanguagePrefixMode) -> Arc<LanguageUrlCatalog> {
+        let languages = ["en-US", "he"]
+            .into_iter()
+            .map(|language| {
+                (
+                    language.to_owned(),
+                    language.parse::<LanguageIdentifier>().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let settings = I18nSettings {
+            language_prefix: mode,
+            ..I18nSettings::default()
+        };
+        Arc::new(LanguageUrlCatalog::new(&settings, &languages).unwrap())
     }
 
     #[test]
@@ -1037,6 +1155,65 @@ mod tests {
     }
 
     #[test]
+    fn language_prefixes_apply_to_app_routes_only() {
+        let mut registry = registry();
+        registry
+            .insert("i18n:set_language", "/i18n/language")
+            .unwrap();
+        registry.insert("admin:index", "/admin").unwrap();
+
+        assert_eq!(
+            registry
+                .reverse_with_prefix("blog:post_list", UrlArgs::new(), Some("he"))
+                .unwrap()
+                .as_str(),
+            "/he/blog/posts"
+        );
+        assert_eq!(
+            registry
+                .reverse_with_prefix(
+                    "blog:post_detail",
+                    UrlArgs::new().insert("post_id", 7),
+                    Some("he")
+                )
+                .unwrap()
+                .as_str(),
+            "/he/blog/posts/7"
+        );
+        assert_eq!(
+            registry
+                .reverse_with_prefix("i18n:set_language", UrlArgs::new(), Some("he"))
+                .unwrap()
+                .as_str(),
+            "/i18n/language"
+        );
+        assert_eq!(
+            registry
+                .reverse_with_prefix("admin:index", UrlArgs::new(), Some("he"))
+                .unwrap()
+                .as_str(),
+            "/admin"
+        );
+    }
+
+    #[test]
+    fn language_prefixes_preserve_query_strings() {
+        let registry = registry();
+        assert_eq!(
+            registry
+                .reverse_with_query_and_prefix(
+                    "blog:post_list",
+                    UrlArgs::new(),
+                    UrlArgs::new().insert("page", 2),
+                    Some("he"),
+                )
+                .unwrap()
+                .as_str(),
+            "/he/blog/posts?page=2"
+        );
+    }
+
+    #[test]
     fn escaped_braces_are_static_segments() {
         let mut registry = UrlRegistry::new();
         registry
@@ -1070,6 +1247,14 @@ mod tests {
         meta
     }
 
+    fn template_meta_with_language_urls(
+        mode: LanguagePrefixMode,
+    ) -> crate::extractors::TemplateMeta {
+        let mut meta = template_meta_with_registry();
+        meta.language_urls = language_catalog(mode);
+        meta
+    }
+
     #[test]
     fn template_filter_reverses_with_args_macro() {
         let template = LinkTemplate {
@@ -1087,6 +1272,51 @@ mod tests {
         };
         let values = [("meta", &template.meta as &dyn std::any::Any)];
         assert!(template.render_with_values(&values).is_err());
+    }
+
+    #[test]
+    fn template_filter_reverses_explicit_language_urls() {
+        let template = LanguageLinkTemplate {
+            meta: template_meta_with_language_urls(LanguagePrefixMode::Required),
+        };
+        let values = [("meta", &template.meta as &dyn std::any::Any)];
+        let html = template.render_with_values(&values).unwrap();
+        assert_eq!(html, r#"<a href="/he/blog/posts">posts</a>"#);
+
+        let template = LanguageLinkWithArgsTemplate {
+            meta: template_meta_with_language_urls(LanguagePrefixMode::Required),
+        };
+        let values = [("meta", &template.meta as &dyn std::any::Any)];
+        let html = template.render_with_values(&values).unwrap();
+        assert_eq!(html, r#"<a href="/he/blog/posts/7">post</a>"#);
+    }
+
+    #[test]
+    fn explicit_language_urls_use_the_default_canonical_form_in_optional_mode() {
+        let template = DefaultLanguageLinkTemplate {
+            meta: template_meta_with_language_urls(LanguagePrefixMode::Optional),
+        };
+        let values = [("meta", &template.meta as &dyn std::any::Any)];
+        let html = template.render_with_values(&values).unwrap();
+        assert_eq!(html, r#"<a href="/blog/posts">posts</a>"#);
+    }
+
+    #[test]
+    fn explicit_language_urls_fail_when_prefixes_are_disabled() {
+        let template = LanguageLinkTemplate {
+            meta: template_meta_with_language_urls(LanguagePrefixMode::None),
+        };
+        let values = [("meta", &template.meta as &dyn std::any::Any)];
+        assert!(template.render_with_values(&values).is_err());
+    }
+
+    #[test]
+    fn explicit_language_urls_reject_unknown_languages() {
+        let meta = template_meta_with_language_urls(LanguagePrefixMode::Required);
+        assert_eq!(
+            meta.reverse_for_language("de", "blog:post_list", UrlArgs::new()),
+            Err(ReverseError::UnsupportedLanguage("de".to_owned()))
+        );
     }
 
     #[test]

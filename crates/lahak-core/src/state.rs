@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::configuration::Settings;
 use super::extractors::TemplateMetaProvider;
+use super::i18n::LanguageUrlCatalog;
 use super::mail::{Mailer, Mailers};
 use super::urls::UrlRegistry;
 use axum::extract::{FromRef, FromRequestParts};
@@ -19,6 +20,8 @@ pub struct AppState {
     pub db_pool: PgPool,
     /// Parsed languages supported by the site.
     pub supported_languages: Arc<Vec<(String, LanguageIdentifier)>>,
+    /// Canonical language URL segments and aliases.
+    pub language_urls: Arc<LanguageUrlCatalog>,
     /// Global template metadata providers.
     pub template_meta_providers: Arc<Vec<Arc<dyn TemplateMetaProvider>>>,
     /// Configured email backends.

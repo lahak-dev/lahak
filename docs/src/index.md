@@ -66,8 +66,9 @@ the parts that make it slow or opaque.
   app-owned dependency-aware migrations. See
   [App registration](app_registration.md).
 - **Internationalization** — Fluent catalogs, BCP 47 language negotiation,
-  RTL/LTR direction, a language-switching route, and app-contributed
-  translations. See [Internationalization](i18n.md).
+  optional or required language prefixes in URLs, RTL/LTR direction, a
+  language-switching route, and app-contributed translations. See
+  [Internationalization](i18n.md).
 - **Email** — provider-neutral messages with SMTP, file, console, memory, and
   disabled backends. See [Email](email.md).
 - **Named and unnamed routes** — Django-style route names, URL reversing, and
