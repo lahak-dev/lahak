@@ -7,7 +7,8 @@ This is the checklist for a Lahak release. The first public release is
 
 1. Confirm the version is consistent in `Cargo.toml` (`[workspace.package]`),
    `scaffolds/site/cargo-generate.toml`, `website/index.html`, and
-   `website/assets/img/og.svg`.
+   `website/assets/img/og.svg`. Update the `cargo generate --tag ...` commands
+   in `README.md`, the docs, and the website as well.
 2. Update `CHANGELOG.md`: move the entries out of `Unreleased` into the release
    section and set the date.
 3. Make sure the working tree is clean and `main` is pushed.
@@ -60,7 +61,7 @@ crates (not local paths):
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --path scaffolds/site --name smoke-test
+  --tag v0.1.0 --name smoke-test scaffolds/site
 cd smoke-test
 cargo run -- migrate
 cargo run -- run-server

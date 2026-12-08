@@ -148,7 +148,7 @@ To create a new site:
 ```shell
 cargo install cargo-generate
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --path scaffolds/site --name my-site
+  --tag v0.1.0 --name my-site scaffolds/site
 cd my-site
 cargo run -- migrate
 cargo run -- run-server

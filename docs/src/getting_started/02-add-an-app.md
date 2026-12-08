@@ -10,7 +10,7 @@ From the site root, generate a new module with the app template:
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --path scaffolds/app --name notes --init --no-workspace
+  --tag v0.1.0 --name notes --init scaffolds/app
 ```
 
 This creates `src/apps/notes/` with a registration, a handler, and a template.

@@ -2,7 +2,7 @@
 
 ## Install the prerequisites
 
-Install Cargo Generate once:
+Install Cargo Generate 0.26 or newer once:
 
 ```shell
 cargo install cargo-generate
@@ -33,7 +33,7 @@ Create a new site from the bundled template:
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --path scaffolds/site --name my-site
+  --tag v0.1.0 --name my-site scaffolds/site
 cd my-site
 ```
 

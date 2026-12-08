@@ -3,7 +3,7 @@
 Lahak provides two templates under `scaffolds/`, using
 [Cargo Generate](https://cargo-generate.github.io/cargo-generate/): one for a
 website and one for an app module.
-Install Cargo Generate if needed:
+Install Cargo Generate 0.26 or newer if needed:
 
 ```shell
 cargo install cargo-generate
@@ -44,8 +44,7 @@ From the generated website's root, run:
 cargo generate \
   --path /path/to/lahak/scaffolds/app \
   --name blog \
-  --init \
-  --no-workspace
+  --init
 ```
 
 This creates `src/apps/blog/`, including its own `templates/` directory. The
