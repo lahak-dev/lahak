@@ -13,13 +13,18 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 - Add a light/dark theme toggle to the generated site, demo site, auth pages,
   and admin site. Pages follow the operating system color scheme by default and
   remember an explicit choice in `localStorage`.
+- Add bundled htmx to the admin site. Admin navigation and forms are boosted,
+  and list sorting, filtering, search, and pagination update the list in place
+  while keeping working no-JavaScript links.
 
 ### Changed
 
 - Isolate the admin site's assets: admin pages now load their own Pico CSS,
-  base stylesheet, and admin stylesheet from `/static/admin/` instead of
-  sharing site assets from `/css/`, `/js/`, or `/static/auth/`. The admin no
-  longer loads htmx, which it did not use.
+  base stylesheet, admin stylesheet, and htmx from `/static/admin/` instead of
+  sharing site assets from `/css/`, `/js/`, or `/static/auth/`.
+- Admin list and history URLs are now root-relative rather than query-only,
+  so htmx requests and browser history updates resolve against the admin page
+  path.
 
 ## [0.1.1] - 2026-12-08
 

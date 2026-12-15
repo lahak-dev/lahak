@@ -44,20 +44,28 @@
     syncToggles();
   }
 
-  function wireToggles() {
-    document.querySelectorAll("[data-theme-toggle]").forEach((toggle) => {
-      if (toggle.dataset.themeToggleBound === "true") return;
-      toggle.dataset.themeToggleBound = "true";
-      toggle.addEventListener("click", () => {
-        const next = effectiveTheme() === "light" ? "dark" : "light";
-        root.dataset.theme = next;
-        try {
-          localStorage.setItem(storageKey, next);
-        } catch (_) {}
-        syncToggles();
-      });
-    });
+  function toggleTheme() {
+    const next = effectiveTheme() === "light" ? "dark" : "light";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem(storageKey, next);
+    } catch (_) {}
     syncToggles();
+  }
+
+  function onDocumentClick(event) {
+    const target = event.target;
+    const toggle = target instanceof Element
+      ? target.closest("[data-theme-toggle]")
+      : null;
+    if (toggle) toggleTheme();
+  }
+
+  function wireToggles() {
+    syncToggles();
+    document.addEventListener("click", onDocumentClick);
+    document.addEventListener("htmx:afterSwap", syncToggles);
+    document.addEventListener("htmx:afterSettle", syncToggles);
   }
 
   applyStoredTheme();

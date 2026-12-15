@@ -37,8 +37,8 @@ SOFTWARE.
 
 htmx v2.0.2 — <https://htmx.org>
 
-Bundled as `crates/lahak-core/assets-src/js/htmx.min.js` and served as
-`htmx.min.js`.
+Bundled as `crates/lahak-core/assets-src/js/htmx.min.js` and
+`crates/lahak-admin/assets-src/js/htmx.min.js`, and served as `htmx.min.js`.
 
 Zero-Clause BSD
 

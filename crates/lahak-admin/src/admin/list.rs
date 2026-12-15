@@ -809,6 +809,8 @@ pub struct ListView {
     pub showing_text: String,
     /// Localized pagination label.
     pub pagination_label: String,
+    /// Canonical URL of the list page.
+    pub list_url: String,
     /// Localized previous-page label.
     pub previous_label: String,
     /// Localized next-page label.
@@ -927,6 +929,7 @@ impl ListView {
         let date = query.date;
         let search = query.search.clone();
         let page_links = page_links(
+            path,
             total_pages,
             page,
             explicit_sort.as_ref(),
@@ -947,17 +950,19 @@ impl ListView {
                 let descending = active && active_order.is_some_and(|order| order.descending);
                 let sort_url = sortable.then(|| {
                     let next_descending = active && !descending;
-                    ListUrlState {
-                        sort: Some(ListOrder {
-                            column: (*column).to_owned(),
-                            descending: next_descending,
-                        }),
-                        filters: active_filters.clone(),
-                        date,
-                        search: search.clone(),
-                        page: None,
-                    }
-                    .to_query()
+                    list_url(
+                        path,
+                        ListUrlState {
+                            sort: Some(ListOrder {
+                                column: (*column).to_owned(),
+                                descending: next_descending,
+                            }),
+                            filters: active_filters.clone(),
+                            date,
+                            search: search.clone(),
+                            page: None,
+                        },
+                    )
                 });
                 let aria_sort = if active {
                     Some(if descending {
@@ -1000,28 +1005,27 @@ impl ListView {
             filter_hidden_inputs.push(("q".to_owned(), search.clone()));
         }
 
-        let clear_filters_url = ListUrlState {
-            sort: explicit_sort.clone(),
-            filters: Vec::new(),
-            date,
-            search: search.clone(),
-            page: None,
-        }
-        .to_query();
+        let clear_filters_url = list_url(
+            path,
+            ListUrlState {
+                sort: explicit_sort.clone(),
+                filters: Vec::new(),
+                date,
+                search: search.clone(),
+                page: None,
+            },
+        );
 
-        let current_query = ListUrlState {
-            sort: explicit_sort.clone(),
-            filters: active_filters.clone(),
-            date,
-            search: search.clone(),
-            page: Some(page),
-        }
-        .to_query();
-        let current_url = if current_query == "?" {
-            path.to_owned()
-        } else {
-            format!("{path}{current_query}")
-        };
+        let current_url = list_url(
+            path,
+            ListUrlState {
+                sort: explicit_sort.clone(),
+                filters: active_filters.clone(),
+                date,
+                search: search.clone(),
+                page: Some(page),
+            },
+        );
         let next_query = {
             let mut serializer = form_urlencoded::Serializer::new(String::new());
             serializer.append_pair("next", &current_url);
@@ -1045,14 +1049,16 @@ impl ListView {
                         };
                         DateBucketView {
                             label,
-                            url: ListUrlState {
-                                sort: explicit_sort.clone(),
-                                filters: active_filters.clone(),
-                                date: Some(bucket.selection),
-                                search: search.clone(),
-                                page: None,
-                            }
-                            .to_query(),
+                            url: list_url(
+                                path,
+                                ListUrlState {
+                                    sort: explicit_sort.clone(),
+                                    filters: active_filters.clone(),
+                                    date: Some(bucket.selection),
+                                    search: search.clone(),
+                                    page: None,
+                                },
+                            ),
                             current,
                         }
                     })
@@ -1069,14 +1075,16 @@ impl ListView {
 
             Some(DateHierarchyView {
                 label: meta.fluent("date-hierarchy"),
-                clear_url: ListUrlState {
-                    sort: explicit_sort.clone(),
-                    filters: active_filters.clone(),
-                    date: None,
-                    search: search.clone(),
-                    page: None,
-                }
-                .to_query(),
+                clear_url: list_url(
+                    path,
+                    ListUrlState {
+                        sort: explicit_sort.clone(),
+                        filters: active_filters.clone(),
+                        date: None,
+                        search: search.clone(),
+                        page: None,
+                    },
+                ),
                 has_selection: date.is_some(),
                 levels,
             })
@@ -1101,18 +1109,21 @@ impl ListView {
             total_pages,
             showing_text,
             pagination_label: meta.fluent("pagination"),
+            list_url: path.to_owned(),
             previous_label: meta.fluent("previous"),
             next_label: meta.fluent("next"),
             has_previous,
             has_next,
-            previous_url: page_url(
+            previous_url: page_url_for(
+                path,
                 page.saturating_sub(1),
                 explicit_sort.as_ref(),
                 &active_filters,
                 date,
                 search.as_deref(),
             ),
-            next_url: page_url(
+            next_url: page_url_for(
+                path,
                 page.saturating_add(1),
                 explicit_sort.as_ref(),
                 &active_filters,
@@ -1139,6 +1150,35 @@ impl ListView {
             next_query,
         }
     }
+}
+
+fn list_url(path: &str, state: ListUrlState) -> String {
+    let query = state.to_query();
+    if query == "?" {
+        path.to_owned()
+    } else {
+        format!("{path}{query}")
+    }
+}
+
+fn page_url_for(
+    path: &str,
+    page: usize,
+    sort: Option<&ListOrder>,
+    filters: &[ListFilterValue],
+    date: Option<DateSelection>,
+    search: Option<&str>,
+) -> String {
+    list_url(
+        path,
+        ListUrlState {
+            sort: sort.cloned(),
+            filters: filters.to_vec(),
+            date,
+            search: search.map(str::to_owned),
+            page: Some(page),
+        },
+    )
 }
 
 fn page_url(
@@ -1171,6 +1211,7 @@ pub fn list_page_url(
 }
 
 fn page_links(
+    path: &str,
     total_pages: usize,
     current: usize,
     sort: Option<&ListOrder>,
@@ -1213,7 +1254,7 @@ fn page_links(
             } else {
                 PageLink {
                     number: Some(number),
-                    url: page_url(number, sort, filters, date, search),
+                    url: page_url_for(path, number, sort, filters, date, search),
                     current: number == current,
                 }
             }
@@ -1329,6 +1370,22 @@ mod tests {
             "?sort=username&dir=desc"
         );
         assert_eq!(page_url(1, None, &[], None, None), "?");
+    }
+
+    #[test]
+    fn rendered_list_urls_are_root_relative() {
+        let descending = ListOrder {
+            column: "username".to_owned(),
+            descending: true,
+        };
+        assert_eq!(
+            page_url_for("/admin/user/", 2, Some(&descending), &[], None, None),
+            "/admin/user/?sort=username&dir=desc&page=2"
+        );
+        assert_eq!(
+            page_url_for("/admin/user/", 1, None, &[], None, None),
+            "/admin/user/"
+        );
     }
 
     #[test]
@@ -1533,14 +1590,14 @@ mod tests {
 
     #[test]
     fn small_page_counts_render_every_page() {
-        let links = page_links(5, 3, None, &[], None, None);
+        let links = page_links("/admin/item/", 5, 3, None, &[], None, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(numbers, [Some(1), Some(2), Some(3), Some(4), Some(5)]);
     }
 
     #[test]
     fn large_page_counts_add_ellipses() {
-        let links = page_links(20, 10, None, &[], None, None);
+        let links = page_links("/admin/item/", 20, 10, None, &[], None, None);
         let numbers: Vec<_> = links.into_iter().map(|link| link.number).collect();
         assert_eq!(
             numbers,
@@ -1560,13 +1617,13 @@ mod tests {
 
     #[test]
     fn page_links_cover_the_boundaries() {
-        let first: Vec<_> = page_links(20, 1, None, &[], None, None)
+        let first: Vec<_> = page_links("/admin/item/", 20, 1, None, &[], None, None)
             .into_iter()
             .map(|link| link.number)
             .collect();
         assert_eq!(first, [Some(1), Some(2), Some(3), None, Some(20)]);
 
-        let last: Vec<_> = page_links(20, 20, None, &[], None, None)
+        let last: Vec<_> = page_links("/admin/item/", 20, 20, None, &[], None, None)
             .into_iter()
             .map(|link| link.number)
             .collect();

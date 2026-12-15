@@ -58,7 +58,7 @@ fn listing_header_aria_sort(body: &str, title: &str) -> Option<String> {
         .and_then(|element| element.value().attr("aria-sort").map(str::to_owned))
 }
 
-fn listing_header_link(body: &str, title: &str) -> Option<String> {
+fn listing_header_attr(body: &str, title: &str, attr: &str) -> Option<String> {
     let document = Html::parse_document(body);
     let header_selector = Selector::parse("table.admin-listing thead th").unwrap();
     let link_selector = Selector::parse("a").unwrap();
@@ -69,9 +69,13 @@ fn listing_header_link(body: &str, title: &str) -> Option<String> {
         return header
             .select(&link_selector)
             .next()
-            .and_then(|link| link.value().attr("href").map(str::to_owned));
+            .and_then(|link| link.value().attr(attr).map(str::to_owned));
     }
     None
+}
+
+fn listing_header_link(body: &str, title: &str) -> Option<String> {
+    listing_header_attr(body, title, "href")
 }
 
 fn next_page_href(body: &str) -> Option<String> {
@@ -265,6 +269,8 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     assert!(body.contains("/static/admin/css/pico.min.css"));
     assert!(body.contains("/static/admin/css/base.min.css"));
     assert!(body.contains("/static/admin/js/theme.js"));
+    assert!(body.contains("/static/admin/js/htmx.min.js"));
+    assert!(body.contains("hx-boost=\"true\""));
     assert!(body.contains("data-theme-toggle"));
     assert!(!body.contains("href=\"/css/pico.min.css\""));
     assert!(!body.contains("href=\"/css/main.min.css\""));
@@ -456,7 +462,7 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         .unwrap();
     assert_eq!(
         next_page_href(&body).as_deref(),
-        Some("?sort=username&dir=desc&page=2")
+        Some(format!("{user_list_url}?sort=username&dir=desc&page=2").as_str())
     );
 
     // Filters are preserved by sort and pagination links, and sorting is
@@ -473,11 +479,13 @@ async fn test_admin_listing_is_paginated_and_cannot_show_all_rows(ctx: &mut Test
         .unwrap();
     assert_eq!(
         next_page_href(&body).as_deref(),
-        Some("?sort=username&dir=desc&filter.is_active=true&page=2")
+        Some(
+            format!("{user_list_url}?sort=username&dir=desc&filter.is_active=true&page=2").as_str()
+        )
     );
     assert_eq!(
         listing_header_link(&body, "Username").as_deref(),
-        Some("?sort=username&filter.is_active=true")
+        Some(format!("{user_list_url}?sort=username&filter.is_active=true").as_str())
     );
     assert_eq!(
         hidden_input_value(&body, "sort").as_deref(),
@@ -536,6 +544,16 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
         .text()
         .await
         .unwrap();
+    assert!(body.contains("/static/admin/js/htmx.min.js"));
+    assert!(body.contains("hx-boost=\"true\""));
+    assert!(body.contains(&format!("action=\"{user_list_url}\"")));
+    assert!(body.contains("id=\"admin-search-input\""));
+    assert!(body.contains("hx-target=\"#admin-list-page\""));
+    let expected_sort = format!("{user_list_url}?sort=username&dir=desc");
+    assert_eq!(
+        listing_header_attr(&body, "Username", "hx-get").as_deref(),
+        Some(expected_sort.as_str())
+    );
     let names = listing_usernames(&body);
     assert!(position(&names, "aaa-sort") < position(&names, "zzz-sort"));
     assert_eq!(
@@ -544,11 +562,11 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     );
     assert_eq!(
         listing_header_link(&body, "Username").as_deref(),
-        Some("?sort=username&dir=desc")
+        Some(expected_sort.as_str())
     );
     assert_eq!(
         listing_header_link(&body, "Email").as_deref(),
-        Some("?sort=email")
+        Some(format!("{user_list_url}?sort=email").as_str())
     );
     assert_eq!(listing_header_aria_sort(&body, "Staff").as_deref(), None);
     assert_eq!(listing_header_link(&body, "Staff"), None);
@@ -577,7 +595,7 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
     );
     assert_eq!(
         listing_header_link(&body, "Username").as_deref(),
-        Some("?sort=username")
+        Some(format!("{user_list_url}?sort=username").as_str())
     );
 
     // Non-sortable columns fall back to the configured default ordering.
@@ -1386,6 +1404,8 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     let body = resp.text().await.unwrap();
     let authentication_token = authentication_token_from_body(&body);
     assert!(body.contains("/static/admin/css/admin.min.css"));
+    assert!(body.contains("/static/admin/js/htmx.min.js"));
+    assert!(body.contains("hx-boost=\"true\""));
     assert!(body.contains("class=\"admin-fieldset\""));
     assert_eq!(
         body.matches("name=\"authentication_token\"").count(),

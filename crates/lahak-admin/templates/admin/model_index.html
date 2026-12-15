@@ -2,6 +2,7 @@
 
 {% block content %}
     {{ super() }}
+    <div id="admin-list-page" class="admin-list-page">
     <div class="admin-page-heading">
       <h1>{{ admin_meta.verbose_name_plural | i18n::t }}</h1>
       {% if can_add %}
@@ -17,7 +18,10 @@
         <header class="admin-filters-header">
           <h2>{{ "filters" | i18n::t }}</h2>
         </header>
-        <form method="get" class="admin-filter-form">
+        <form method="get" action="{{ list.list_url }}" class="admin-filter-form"
+              hx-get="{{ list.list_url }}" hx-trigger="submit, change"
+              hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+              hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">
           {% for (name, value) in list.filter_hidden_inputs %}
           <input type="hidden" name="{{ name }}" value="{{ value }}">
           {% endfor %}
@@ -25,7 +29,7 @@
           <fieldset>
             <legend>{{ filter.title }}</legend>
             {% if filter.dropdown %}
-            <select name="filter.{{ filter.key }}">
+            <select id="filter-{{ filter.key }}" name="filter.{{ filter.key }}">
               {% for option in filter.options %}
               <option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>
               {% endfor %}
@@ -33,7 +37,7 @@
             {% else %}
             {% for option in filter.options %}
             <label class="admin-filter-option{% if option.selected %} is-selected{% endif %}">
-              <input type="radio" name="filter.{{ filter.key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
+              <input id="filter-{{ filter.key }}-{{ loop.index }}" type="radio" name="filter.{{ filter.key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
               <span>{{ option.label }}</span>
             </label>
             {% endfor %}
@@ -43,7 +47,10 @@
           <div class="admin-filter-actions">
             <button type="submit">{{ "apply-filters" | i18n::t }}</button>
             {% if list.has_active_filters %}
-            <a href="{{ list.clear_filters_url }}" role="button" class="outline secondary">{{ "clear-filters" | i18n::t }}</a>
+            <a href="{{ list.clear_filters_url }}" role="button" class="outline secondary"
+               hx-get="{{ list.clear_filters_url }}"
+               hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+               hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ "clear-filters" | i18n::t }}</a>
             {% endif %}
           </div>
         </form>
@@ -51,23 +58,32 @@
       {% endif %}
       <div class="admin-list-main">
         {% if list.search_enabled %}
-        <form method="get" class="admin-search-form">
+        <form method="get" action="{{ list.list_url }}" class="admin-search-form"
+              hx-get="{{ list.list_url }}"
+              hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+              hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">
           {% for (name, value) in list.search_hidden_inputs %}
           <input type="hidden" name="{{ name }}" value="{{ value }}">
           {% endfor %}
           <div role="search" class="admin-search" aria-label="{{ list.search_label }}">
-            <input type="search" name="q" value="{{ list.search_value }}" placeholder="{{ list.search_placeholder }}" aria-label="{{ list.search_label }}">
+            <input id="admin-search-input" type="search" name="q" value="{{ list.search_value }}" placeholder="{{ list.search_placeholder }}" aria-label="{{ list.search_label }}">
             <button type="submit">{{ list.search_label }}</button>
           </div>
           {% if list.show_result_count %}
-          <span class="admin-search-count">{{ list.result_count_text }} (<a href="{{ list.clear_all_url }}">{{ list.total_count_text }}</a>)</span>
+          <span class="admin-search-count">{{ list.result_count_text }} (<a href="{{ list.clear_all_url }}"
+              hx-get="{{ list.clear_all_url }}"
+              hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+              hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ list.total_count_text }}</a>)</span>
           {% endif %}
         </form>
         {% endif %}
         {% if let Some(date_hierarchy) = list.date_hierarchy %}
         <nav class="admin-date-hierarchy" aria-label="{{ date_hierarchy.label }}">
           {% if date_hierarchy.has_selection %}
-          <a href="{{ date_hierarchy.clear_url }}" class="admin-date-clear">{{ "all-dates" | i18n::t }}</a>
+          <a href="{{ date_hierarchy.clear_url }}" class="admin-date-clear"
+             hx-get="{{ date_hierarchy.clear_url }}"
+             hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+             hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ "all-dates" | i18n::t }}</a>
           {% endif %}
           {% for level in date_hierarchy.levels %}
           <ul class="admin-date-level">
@@ -76,7 +92,10 @@
               {% if bucket.current %}
               <span aria-current="page">{{ bucket.label }}</span>
               {% else %}
-              <a href="{{ bucket.url }}">{{ bucket.label }}</a>
+              <a href="{{ bucket.url }}"
+                 hx-get="{{ bucket.url }}"
+                 hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+                 hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ bucket.label }}</a>
               {% endif %}
             </li>
             {% endfor %}
@@ -91,7 +110,10 @@
               {% for column in list.columns -%}
                 <th{% if let Some(aria_sort) = column.aria_sort %} aria-sort="{{ aria_sort }}"{% endif %}>
                 {%- if let Some(sort_url) = column.sort_url -%}
-                <a href="{{ sort_url }}">{{ column.title }}</a>
+                <a href="{{ sort_url }}"
+                   hx-get="{{ sort_url }}"
+                   hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+                   hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ column.title }}</a>
                 {%- else -%}
                 {{ column.title }}
                 {%- endif -%}
@@ -142,7 +164,10 @@
           <nav class="admin-pagination" aria-label="{{ list.pagination_label }}">
             <ul>
               {% if list.has_previous %}
-              <li><a href="{{ list.previous_url }}" rel="prev">{{ list.previous_label }}</a></li>
+              <li><a href="{{ list.previous_url }}" rel="prev"
+                     hx-get="{{ list.previous_url }}"
+                     hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+                     hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ list.previous_label }}</a></li>
               {% else %}
               <li><span aria-disabled="true">{{ list.previous_label }}</span></li>
               {% endif %}
@@ -151,14 +176,20 @@
                   {% if link.current %}
                   <li><span aria-current="page">{{ number }}</span></li>
                   {% else %}
-                  <li><a href="{{ link.url }}">{{ number }}</a></li>
+                  <li><a href="{{ link.url }}"
+                         hx-get="{{ link.url }}"
+                         hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+                         hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ number }}</a></li>
                   {% endif %}
                 {% else %}
                   <li><span aria-hidden="true">…</span></li>
                 {% endif %}
               {% endfor %}
               {% if list.has_next %}
-              <li><a href="{{ list.next_url }}" rel="next">{{ list.next_label }}</a></li>
+              <li><a href="{{ list.next_url }}" rel="next"
+                     hx-get="{{ list.next_url }}"
+                     hx-target="#admin-list-page" hx-select="#admin-list-page" hx-swap="outerHTML"
+                     hx-push-url="true" hx-indicator="#admin-list-page" hx-sync="#admin-list-page:replace">{{ list.next_label }}</a></li>
               {% else %}
               <li><span aria-disabled="true">{{ list.next_label }}</span></li>
               {% endif %}
@@ -168,5 +199,6 @@
         </footer>
         {% endif %}
       </div>
+    </div>
     </div>
 {% endblock %}

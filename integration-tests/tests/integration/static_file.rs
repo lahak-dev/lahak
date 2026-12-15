@@ -26,6 +26,8 @@ fn collect_static_keeps_registered_app_assets_under_the_app_id() {
     assert!(destination.join("static/admin/css/base.min.css").is_file());
     assert!(destination.join("js/theme.js").is_file());
     assert!(destination.join("static/admin/js/theme.js").is_file());
+    assert!(destination.join("static/admin/js/htmx.min.js").is_file());
+    assert!(destination.join("static/admin/js/htmx.min.js.gz").is_file());
     assert!(!destination.join("static/auth/css/admin.min.css").exists());
     std::fs::remove_dir_all(destination).unwrap();
 }
@@ -95,8 +97,16 @@ async fn admin_static_assets_are_served_from_their_namespace(ctx: &mut TestConte
         .unwrap();
     assert!(resp.text().await.unwrap().contains("admin-listing"));
 
-    let resp = reqwest::get(ctx.url("/static/admin/js/theme.js")).await.unwrap();
+    let resp = reqwest::get(ctx.url("/static/admin/js/theme.js"))
+        .await
+        .unwrap();
     assert!(resp.status().is_success());
+
+    let resp = reqwest::get(ctx.url("/static/admin/js/htmx.min.js"))
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert!(resp.text().await.unwrap().contains("htmx"));
 
     let resp = reqwest::Client::new()
         .get(ctx.url("/static/admin/css/admin.min.css"))

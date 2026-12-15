@@ -6,6 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/static/admin/js/theme.js"></script>
+  <script src="/static/admin/js/htmx.min.js" defer></script>
   <link rel="stylesheet" href="/static/admin/css/pico.min.css">
   <link rel="stylesheet" href="/static/admin/css/base.min.css">
   {% block styles %}{% endblock %}
@@ -65,7 +66,7 @@
       {% endfor %}
     </div>
     {% endif %}
-    <main class="container">
+    <main class="container" hx-boost="true">
       {% block content %}Content goes here{% endblock %}
     </main>
   </div>

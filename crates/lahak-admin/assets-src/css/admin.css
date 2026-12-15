@@ -1,5 +1,22 @@
 /* Admin changelist: heading, toolbar, filters, results table, and footer. */
 
+.admin-list-page,
+.admin-history {
+    transition: opacity 150ms ease;
+}
+
+.admin-list-page.htmx-request,
+.admin-history.htmx-request {
+    opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-list-page,
+    .admin-history {
+        transition: none;
+    }
+}
+
 .admin-page-heading {
     display: flex;
     flex-wrap: wrap;
