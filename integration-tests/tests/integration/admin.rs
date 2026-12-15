@@ -1305,6 +1305,27 @@ async fn test_admin_listing_search(ctx: &mut TestContext) {
     assert_eq!(total_href, user_list_url);
 
     let body = client
+        .get(ctx.url(&format!("{user_list_url}?q=no-such-user")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(!listing_usernames(&body)
+        .iter()
+        .any(|name| name.contains("alice") || name.contains("bob")));
+    assert!(body.contains("No items found"), "{body}");
+    let (summary, total_href) =
+        search_result_summary(&body).expect("empty search result still shows a result summary");
+    assert_eq!(without_bidi_isolates(&summary), "0 results (5 total)");
+    assert_eq!(total_href, user_list_url);
+    assert!(
+        body.contains(&format!("hx-get=\"{user_list_url}\"")),
+        "{body}"
+    );
+
+    let body = client
         .get(ctx.url(&format!("{user_list_url}?q=alice")))
         .header(ACCEPT_LANGUAGE, "he")
         .send()

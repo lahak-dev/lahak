@@ -1091,8 +1091,7 @@ impl ListView {
         });
 
         let full_total = full_total.unwrap_or(total);
-        let show_result_count =
-            !config.search_columns.is_empty() && total > 0 && full_total != total;
+        let show_result_count = !config.search_columns.is_empty() && full_total != total;
         let (result_count_text, total_count_text) = if show_result_count {
             (
                 meta.fluent_with_args("result-count", i18n_args!("count" => total as i64)),
