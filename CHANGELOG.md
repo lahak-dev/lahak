@@ -30,6 +30,11 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
   so htmx requests and browser history updates resolve against the admin page
   path.
 
+### Fixed
+
+- Update `lettre` to 0.11.26 to pick up fixes for RUSTSEC-2026-0665 through
+  RUSTSEC-2026-0669.
+
 ## [0.1.1] - 2026-12-08
 
 ### Fixed
