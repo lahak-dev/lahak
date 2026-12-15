@@ -15,7 +15,9 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
   remember an explicit choice in `localStorage`.
 - Add bundled htmx to the admin site. Admin navigation and forms are boosted,
   and list sorting, filtering, search, and pagination update the list in place
-  while keeping working no-JavaScript links.
+  while keeping working no-JavaScript links. Targeted htmx requests receive
+  partial list, history, and form responses; ordinary requests continue to
+  receive full pages, redirects, and validation errors without JavaScript.
 
 ### Changed
 

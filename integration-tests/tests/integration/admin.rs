@@ -142,6 +142,16 @@ fn date_hierarchy_links(body: &str) -> Vec<String> {
         .collect()
 }
 
+fn vary_contains(resp: &reqwest::Response, header: &str) -> bool {
+    resp.headers().get_all("vary").iter().any(|value| {
+        value
+            .to_str()
+            .unwrap_or_default()
+            .split(',')
+            .any(|part| part.trim().eq_ignore_ascii_case(header))
+    })
+}
+
 fn add_link_href(body: &str) -> Option<String> {
     let document = Html::parse_document(body);
     let selector = Selector::parse(r#"a[role="button"]"#).unwrap();
@@ -613,6 +623,174 @@ async fn test_admin_listing_sorting(ctx: &mut TestContext) {
         listing_header_aria_sort(&body, "Username").as_deref(),
         Some("ascending")
     );
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_list_partial_and_no_js_fallback(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+
+    let resp = client.get(ctx.url(&user_list_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    assert!(vary_contains(&resp, "HX-Request"));
+    assert!(vary_contains(&resp, "HX-Boosted"));
+    assert!(vary_contains(&resp, "HX-Target"));
+    let full_body = resp.text().await.unwrap();
+    assert!(full_body.contains("<!doctype html>"), "{full_body}");
+    assert!(full_body.contains("id=\"admin-list-page\""), "{full_body}");
+    assert!(full_body.contains("admin-listing"), "{full_body}");
+
+    let resp = client
+        .get(ctx.url(&user_list_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-list-page")
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert!(vary_contains(&resp, "HX-Request"));
+    let partial = resp.text().await.unwrap();
+    assert!(
+        partial
+            .trim_start()
+            .starts_with("<div id=\"admin-list-page\""),
+        "{partial}"
+    );
+    assert!(!partial.contains("<!doctype html>"), "{partial}");
+    assert!(!partial.contains("<body"), "{partial}");
+    assert!(!partial.contains("<main"), "{partial}");
+    assert!(partial.contains("admin-listing"), "{partial}");
+    assert!(partial.contains("id=\"admin-search-input\""), "{partial}");
+
+    // Boosted navigation and unmatched targets keep the full document.
+    for headers in [
+        vec![("HX-Request", "true")],
+        vec![
+            ("HX-Request", "true"),
+            ("HX-Boosted", "true"),
+            ("HX-Target", "admin-list-page"),
+        ],
+        vec![("HX-Request", "true"), ("HX-Target", "some-other-target")],
+    ] {
+        let mut request = client.get(ctx.url(&user_list_url));
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        let resp = request.send().await.unwrap();
+        assert!(resp.status().is_success());
+        let body = resp.text().await.unwrap();
+        assert!(body.contains("<!doctype html>"), "{body}");
+        assert!(body.contains("id=\"admin-list-page\""), "{body}");
+    }
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_model_form_htmx_partial_and_redirect(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let new_url = format!("{}/group/new", ctx.settings.application.admin_url);
+    let resp = client.get(ctx.url(&new_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("id=\"admin-model-form\""), "{body}");
+    assert!(body.contains(&format!("action=\"{new_url}\"")), "{body}");
+    let token = authentication_token_from_body(&body);
+
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("<!doctype html>"), "{body}");
+    assert!(body.contains("id=\"admin-model-form\""), "{body}");
+
+    let resp = client
+        .post(ctx.url(&new_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-model-form")
+        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert!(vary_contains(&resp, "HX-Request"));
+    let body = resp.text().await.unwrap();
+    assert!(
+        body.trim_start()
+            .starts_with("<form id=\"admin-model-form\""),
+        "{body}"
+    );
+    assert!(!body.contains("<!doctype html>"), "{body}");
+    assert!(body.contains("name=\"name\""), "{body}");
+
+    let resp = client
+        .post(ctx.url(&new_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-model-form")
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Htmx Group"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let redirect = format!("{}/group/", ctx.settings.application.admin_url);
+    assert_eq!(
+        resp.headers().get("HX-Redirect").unwrap(),
+        redirect.as_str()
+    );
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM lahak_groups WHERE name = $1")
+        .bind("Htmx Group")
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+
+    let delete_url = format!(
+        "{}/group/{group_id}/delete",
+        ctx.settings.application.admin_url
+    );
+    let confirmation = client
+        .get(ctx.url(&delete_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let token = authentication_token_from_body(&confirmation);
+    let resp = client
+        .post(ctx.url(&delete_url))
+        .header("HX-Request", "true")
+        .header("HX-Boosted", "true")
+        .form(&[("authentication_token", token.as_str())])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert_eq!(
+        resp.headers().get("HX-Redirect").unwrap(),
+        redirect.as_str()
+    );
+    let exists: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT id FROM lahak_groups WHERE id = $1")
+            .bind(group_id)
+            .fetch_optional(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert!(exists.is_none());
 }
 
 #[test_context(TestContext)]
@@ -1342,6 +1520,101 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
     // should not be able to access the group model
     let resp = get_admin_page(&client, ctx, Some("group")).await;
     assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_change_password_htmx_partial_and_redirect(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let target = create_fake_user(ctx, false, false, None).await;
+    let operator =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("user_change")])).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let target_id: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM lahak_users WHERE username = $1")
+        .bind(&target.username)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let edit_url = format!(
+        "{}/user/{}",
+        ctx.settings.application.admin_url, target_id.0
+    );
+    let password_url = format!("{edit_url}/change-password");
+    let resp = client.get(ctx.url(&password_url)).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("id=\"admin-change-password-form\""), "{body}");
+    assert!(
+        body.contains(&format!("action=\"{password_url}\"")),
+        "{body}"
+    );
+    let authentication_token = authentication_token_from_body(&body);
+
+    let resp = client
+        .post(ctx.url(&password_url))
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("password", "new-password"),
+            ("password_again", "different-password"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("<!doctype html>"), "{body}");
+
+    let resp = client
+        .post(ctx.url(&password_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-change-password-form")
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("password", "new-password"),
+            ("password_again", "different-password"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert!(vary_contains(&resp, "HX-Request"));
+    let body = resp.text().await.unwrap();
+    assert!(
+        body.trim_start()
+            .starts_with("<form id=\"admin-change-password-form\""),
+        "{body}"
+    );
+    assert!(!body.contains("<!doctype html>"), "{body}");
+
+    let resp = client
+        .post(ctx.url(&password_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-change-password-form")
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("password", "new-password"),
+            ("password_again", "new-password"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert_eq!(
+        resp.headers().get("HX-Redirect").unwrap(),
+        edit_url.as_str()
+    );
+    let password_hash: String =
+        sqlx::query_scalar("SELECT password_hash FROM lahak_users WHERE id = $1")
+            .bind(target_id.0)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    assert!(djangohashers::check_password_tolerant(
+        "new-password",
+        &password_hash
+    ));
 }
 
 #[test_context(TestContext)]
@@ -2168,6 +2441,27 @@ async fn test_admin_recent_actions_and_object_history(ctx: &mut TestContext) {
     assert!(body.contains("Date/time"), "{body}");
     assert!(body.contains("Added"), "{body}");
     assert!(body.contains(&operator.username), "{body}");
+
+    let resp = client
+        .get(ctx.url(&history_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-history-page")
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let fragment = resp.text().await.unwrap();
+    assert!(
+        fragment
+            .trim_start()
+            .starts_with("<div id=\"admin-history-page\""),
+        "{fragment}"
+    );
+    assert!(!fragment.contains("<!doctype html>"), "{fragment}");
+    assert!(
+        without_bidi_isolates(&fragment).contains("Change history: History Group"),
+        "{fragment}"
+    );
 
     let token = get_authentication_token(&client, ctx, &group_url).await;
     let resp = client

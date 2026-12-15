@@ -2137,6 +2137,7 @@ dependencies = [
  "askama",
  "async-trait",
  "axum",
+ "axum-htmx",
  "axum_csrf",
  "fluent",
  "fluent-templates",

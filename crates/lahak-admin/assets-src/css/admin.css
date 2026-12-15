@@ -1,18 +1,24 @@
 /* Admin changelist: heading, toolbar, filters, results table, and footer. */
 
 .admin-list-page,
-.admin-history {
+.admin-history,
+.admin-model-form,
+.admin-change-password-form {
     transition: opacity 150ms ease;
 }
 
 .admin-list-page.htmx-request,
-.admin-history.htmx-request {
+.admin-history.htmx-request,
+.admin-model-form.htmx-request,
+.admin-change-password-form.htmx-request {
     opacity: 0.65;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .admin-list-page,
-    .admin-history {
+    .admin-history,
+    .admin-model-form,
+    .admin-change-password-form {
         transition: none;
     }
 }

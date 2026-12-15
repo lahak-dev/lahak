@@ -3,14 +3,16 @@ use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::Request;
+use axum::http::header::VARY;
 use axum::http::request::Parts;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     routing::get,
     Extension,
 };
+use axum_htmx::{HxBoosted, HxRedirect, HxRequest, HxTarget};
 use lahak_derive::TemplateResponse;
 use serde_json::Value;
 
@@ -463,6 +465,34 @@ struct ChangePasswordTemplate {
     user: UserPasswordHeader,
     breadcrumbs: Vec<(String, String)>,
     authentication_token: String,
+    form_action_url: String,
+}
+
+#[derive(Template, TemplateResponse)]
+#[template(path = "admin/_change_password_form.html")]
+struct ChangePasswordFormTemplate {
+    meta: TemplateMeta,
+    form: AdminUserPasswordForm,
+    authentication_token: String,
+    form_action_url: String,
+}
+
+const CHANGE_PASSWORD_FORM_ID: &str = "admin-change-password-form";
+const HTMX_VARY_HEADERS: &str = "HX-Request, HX-Boosted, HX-Target";
+
+fn with_htmx_vary(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .append(VARY, HeaderValue::from_static(HTMX_VARY_HEADERS));
+    response
+}
+
+fn change_password_form_url(state: &AppState, item_id: &str) -> String {
+    reverse_url(
+        state,
+        &admin_route_name("user", "change_password"),
+        UrlArgs::new().insert("item_id", item_id),
+    )
 }
 
 fn password_breadcrumbs(
@@ -556,6 +586,7 @@ async fn change_password(
         user,
         breadcrumbs,
         authentication_token: token.authenticity_token().unwrap(),
+        form_action_url: change_password_form_url(&state, &item_id),
     };
     (token, template).into_response()
 }
@@ -569,8 +600,13 @@ async fn do_change_password(
     actor: AdminActor,
     Path(item_id): Path<String>,
     history: Option<Extension<Arc<dyn AdminHistory>>>,
+    HxRequest(hx_request): HxRequest,
+    HxBoosted(hx_boosted): HxBoosted,
+    HxTarget(hx_target): HxTarget,
     CsrfProtectedForm(mut form): CsrfProtectedForm<AdminUserPasswordForm>,
 ) -> Response {
+    let is_fragment_request =
+        hx_request && !hx_boosted && hx_target.as_deref() == Some(CHANGE_PASSWORD_FORM_ID);
     let user = match get_user_for_password(&state, &item_id).await {
         Ok(user) => user,
         Err(status) => return status.into_response(),
@@ -581,14 +617,25 @@ async fn do_change_password(
     }
     if !form.is_valid() {
         let authentication_token = form.authentication_token().to_owned();
+        let form_action_url = change_password_form_url(&state, &item_id);
+        if is_fragment_request {
+            let template = ChangePasswordFormTemplate {
+                meta,
+                form,
+                authentication_token,
+                form_action_url,
+            };
+            return with_htmx_vary(template.into_response());
+        }
         let template = ChangePasswordTemplate {
             breadcrumbs: password_breadcrumbs(&meta, &state, &item_id, &user.username),
             meta,
             form,
             user,
             authentication_token,
+            form_action_url,
         };
-        return template.into_response();
+        return with_htmx_vary(template.into_response());
     }
 
     let user_id = match uuid::Uuid::from_str(&item_id) {
@@ -626,12 +673,17 @@ async fn do_change_password(
         MessageLevel::Success,
     )
     .await;
-    Redirect::to(&reverse_url(
+    let redirect_url = reverse_url(
         &state,
         &route_names::change("user"),
         UrlArgs::new().insert("item_id", item_id),
-    ))
-    .into_response()
+    );
+    let response = if hx_request {
+        (HxRedirect(redirect_url), "").into_response()
+    } else {
+        Redirect::to(&redirect_url).into_response()
+    };
+    with_htmx_vary(response)
 }
 
 pub(crate) struct GroupAdmin {}

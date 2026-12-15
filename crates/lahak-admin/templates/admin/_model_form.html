@@ -1,0 +1,46 @@
+{% import "csrf.html" as csrf %}
+{% if let Some(form) = form %}
+<form id="admin-model-form" class="admin-model-form" method="post" action="{{ form_action_url }}"{% if form.is_multipart() %} enctype="multipart/form-data"{% endif %}
+      hx-post="{{ form_action_url }}" hx-target="this" hx-swap="outerHTML">
+    {{ csrf::render(authentication_token) }}
+    {{ form.render_non_field_errors(&meta)|safe }}
+    {% if sections.is_empty() %}
+    {% for field in form.fields() %} {{ field.render(&meta)|safe }}
+    {% endfor %}
+    {% else %}
+    {% for section in sections %}
+    {% if let Some(title) = section.title %}
+    <details class="admin-fieldset" open>
+        <summary>{{ title }}</summary>
+        {% if let Some(description) = section.description %}<p class="help-text">{{ description }}</p>{% endif %}
+        {% for field in section.fields %}{{ field|safe }}{% endfor %}
+    </details>
+    {% else %}
+    <section class="admin-fieldset">
+        {% if let Some(description) = section.description %}<p class="help-text">{{ description }}</p>{% endif %}
+        {% for field in section.fields %}{{ field|safe }}{% endfor %}
+    </section>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    <div class="admin-form-actions">
+        <button type="submit">
+            {% if is_edit %}{{ "save" | i18n::t }}{% else %}{{ action_desc }}{% endif %}
+        </button>
+        {% for action in actions %}
+        <a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a>
+        {% endfor %}
+        {% if let Some(history_url) = history_url %}
+        <a role="button" class="secondary" href="{{ history_url }}">{{ "history" | i18n::t }}</a>
+        {% endif %}
+        {% if can_delete %}
+        {% if let Some(delete_url) = delete_url %}
+        <a role="button" class="admin-delete" href="{{ delete_url }}{{ next_query }}">{{ "delete" | i18n::t }}</a>
+        {% endif %}
+        {% endif %}
+    </div>
+</form>
+{% else %}
+<p>{{ "no-form-available" | i18n::t }}</p>
+{% endif %}

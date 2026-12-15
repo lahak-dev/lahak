@@ -3,10 +3,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::extract::{Extension, OriginalUri, Path, RawQuery, Request, State};
+use axum::http::header::VARY;
 use axum::http::request::Parts;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_csrf::CsrfToken;
+use axum_htmx::{HxBoosted, HxRedirect, HxRequest, HxTarget};
 use tower_sessions::Session;
 use url::form_urlencoded;
 
@@ -22,9 +24,10 @@ use crate::admin::list::{
 use crate::admin::module::{AdminCrudModule, AdminForm};
 use crate::admin::route_names;
 use crate::admin::templates::{
-    AdminDeleteConfirmationTemplate, AdminFormSection, AdminHistoryEntryView, AdminHistoryTemplate,
-    AdminIndexTemplate, AdminModelFormTemplate, AdminModelIndexTemplate, AdminModelLink,
-    RecentActionView,
+    AdminDeleteConfirmationTemplate, AdminFormSection, AdminHistoryEntryView,
+    AdminHistoryPartialTemplate, AdminHistoryTemplate, AdminIndexTemplate,
+    AdminModelFormPartialTemplate, AdminModelFormTemplate, AdminModelIndexTemplate, AdminModelLink,
+    AdminModelListTemplate, RecentActionView,
 };
 use lahak_core::admin::{
     audit_admin_denied, audit_admin_failure, audit_admin_success, AdminActor, AdminAuthorizer,
@@ -42,6 +45,51 @@ use super::extractors::{
     AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminHistoryAccess, AdminListAccess,
 };
 use super::reverse_url;
+
+const ADMIN_LIST_PAGE_ID: &str = "admin-list-page";
+const ADMIN_HISTORY_PAGE_ID: &str = "admin-history-page";
+const ADMIN_MODEL_FORM_ID: &str = "admin-model-form";
+const HTMX_VARY_HEADERS: &str = "HX-Request, HX-Boosted, HX-Target";
+
+#[derive(Clone, Debug)]
+struct HtmxRequestInfo {
+    request: bool,
+    boosted: bool,
+    target: Option<String>,
+}
+
+impl HtmxRequestInfo {
+    fn from_extractors(
+        HxRequest(request): HxRequest,
+        HxBoosted(boosted): HxBoosted,
+        HxTarget(target): HxTarget,
+    ) -> Self {
+        Self {
+            request,
+            boosted,
+            target,
+        }
+    }
+
+    /// Return whether this is a targeted fragment request for `target_id`.
+    ///
+    /// Full-page navigation, including boosted navigation and requests without
+    /// a matching target, always falls back to the complete document.
+    fn is_fragment(&self, target_id: &str) -> bool {
+        self.request && !self.boosted && self.target.as_deref() == Some(target_id)
+    }
+
+    fn is_request(&self) -> bool {
+        self.request
+    }
+}
+
+fn with_htmx_vary(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .append(VARY, HeaderValue::from_static(HTMX_VARY_HEADERS));
+    response
+}
 
 /// Render the admin dashboard.
 pub async fn admin_index(
@@ -144,8 +192,12 @@ pub async fn admin_list<M: AdminCrudModule>(
     meta: TemplateMeta,
     RawQuery(raw_query): RawQuery,
     OriginalUri(original_uri): OriginalUri,
+    hx_request: HxRequest,
+    hx_boosted: HxBoosted,
+    hx_target: HxTarget,
     request: Request,
 ) -> Response {
+    let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let list_config = M::LIST;
     let params = ListParams::parse(raw_query.as_deref());
     let mut query = params.resolve(&list_config);
@@ -210,21 +262,37 @@ pub async fn admin_list<M: AdminCrudModule>(
         date_hierarchy,
         path: original_uri.path(),
     });
-    AdminModelIndexTemplate {
-        meta,
-        admin_meta: M::META,
-        rows: page.rows,
-        breadcrumbs,
-        can_add,
-        add_url: reverse_url(
-            &state,
-            &route_names::add(M::META.model_name),
-            UrlArgs::new(),
-        ),
-        change_route: route_names::change(M::META.model_name),
-        list,
-    }
-    .into_response()
+    let add_url = reverse_url(
+        &state,
+        &route_names::add(M::META.model_name),
+        UrlArgs::new(),
+    );
+    let change_route = route_names::change(M::META.model_name);
+    let response = if htmx.is_fragment(ADMIN_LIST_PAGE_ID) {
+        AdminModelListTemplate {
+            meta,
+            admin_meta: M::META,
+            rows: page.rows,
+            can_add,
+            add_url,
+            change_route,
+            list,
+        }
+        .into_response()
+    } else {
+        AdminModelIndexTemplate {
+            meta,
+            admin_meta: M::META,
+            rows: page.rows,
+            breadcrumbs,
+            can_add,
+            add_url,
+            change_route,
+            list,
+        }
+        .into_response()
+    };
+    with_htmx_vary(response)
 }
 
 fn history_page(raw_query: Option<&str>) -> usize {
@@ -248,8 +316,12 @@ pub async fn admin_item_history<M: AdminCrudModule>(
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     OriginalUri(original_uri): OriginalUri,
+    hx_request: HxRequest,
+    hx_boosted: HxBoosted,
+    hx_target: HxTarget,
     history: Option<Extension<Arc<dyn AdminHistory>>>,
 ) -> Response {
+    let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let Some(Extension(history)) = history else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -329,14 +401,25 @@ pub async fn admin_item_history<M: AdminCrudModule>(
     ];
 
     let title = meta.fluent_with_args("history-for", i18n_args!("item" => object_repr.clone()));
-    AdminHistoryTemplate {
-        meta,
-        breadcrumbs,
-        title,
-        entries,
-        pagination,
-    }
-    .into_response()
+    let response = if htmx.is_fragment(ADMIN_HISTORY_PAGE_ID) {
+        AdminHistoryPartialTemplate {
+            meta,
+            title,
+            entries,
+            pagination,
+        }
+        .into_response()
+    } else {
+        AdminHistoryTemplate {
+            meta,
+            breadcrumbs,
+            title,
+            entries,
+            pagination,
+        }
+        .into_response()
+    };
+    with_htmx_vary(response)
 }
 
 struct ResolvedFilters {
@@ -714,6 +797,10 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     } else {
         None
     };
+    let form_action_url = item_url
+        .as_deref()
+        .map(|url| format!("{url}{next_query}"))
+        .unwrap_or_default();
     let breadcrumbs = vec![
         (
             reverse_url(state, route_names::index(), UrlArgs::new()),
@@ -747,6 +834,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         next_query,
         history_url,
         delete_url,
+        form_action_url,
     }
 }
 
@@ -825,6 +913,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     mut form: F,
     next: Option<&str>,
     history: Option<Arc<dyn AdminHistory>>,
+    htmx: &HtmxRequestInfo,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     let action = if is_edit {
@@ -859,7 +948,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
         } else {
             None
         };
-        return render_form::<M, F>(
+        let template = render_form::<M, F>(
             state,
             meta,
             Some(form),
@@ -869,8 +958,13 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             authentication_token,
             next.map(str::to_owned),
             history_url,
-        )
-        .into_response();
+        );
+        let response = if htmx.is_fragment(ADMIN_MODEL_FORM_ID) {
+            AdminModelFormPartialTemplate::from_full(template).into_response()
+        } else {
+            template.into_response()
+        };
+        return with_htmx_vary(response);
     }
     match form.submit(state, item_id).await {
         Ok(result) => {
@@ -906,7 +1000,12 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
                     UrlArgs::new(),
                 )
             });
-            axum::response::Redirect::to(&redirect_url).into_response()
+            let response = if htmx.is_request() {
+                (HxRedirect(redirect_url), "").into_response()
+            } else {
+                axum::response::Redirect::to(&redirect_url).into_response()
+            };
+            with_htmx_vary(response)
         }
         Err(e) => {
             audit_admin_failure(action, M::META.model_name, item_id, actor);
@@ -941,6 +1040,7 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     history: Option<Extension<Arc<dyn AdminHistory>>>,
+    hx_request: HxRequest,
     CsrfProtectedForm(_form): CsrfProtectedForm<CsrfForm>,
 ) -> Response {
     if !M::supports_delete() {
@@ -985,7 +1085,12 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
                     UrlArgs::new(),
                 )
             });
-            axum::response::Redirect::to(&redirect_url).into_response()
+            let response = if hx_request.0 {
+                (HxRedirect(redirect_url), "").into_response()
+            } else {
+                axum::response::Redirect::to(&redirect_url).into_response()
+            };
+            with_htmx_vary(response)
         }
         Err(e) => {
             audit_admin_failure("admin.delete", M::META.model_name, Some(&item_id), actor);
@@ -1004,8 +1109,12 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
     actor: AdminActor,
     RawQuery(raw_query): RawQuery,
     history: Option<Extension<Arc<dyn AdminHistory>>>,
+    hx_request: HxRequest,
+    hx_boosted: HxBoosted,
+    hx_target: HxTarget,
     CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
 ) -> Response {
+    let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
     submit_admin_form::<M, M::AddForm>(
@@ -1018,6 +1127,7 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
         form,
         next.as_deref(),
         history.map(|Extension(history)| history),
+        &htmx,
     )
     .await
 }
@@ -1033,8 +1143,12 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
     Path(item_id): Path<String>,
     RawQuery(raw_query): RawQuery,
     history: Option<Extension<Arc<dyn AdminHistory>>>,
+    hx_request: HxRequest,
+    hx_boosted: HxBoosted,
+    hx_target: HxTarget,
     CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
 ) -> Response {
+    let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
     submit_admin_form::<M, M::EditForm>(
@@ -1047,6 +1161,7 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
         form,
         next.as_deref(),
         history.map(|Extension(history)| history),
+        &htmx,
     )
     .await
 }
