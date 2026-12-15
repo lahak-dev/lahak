@@ -1,9 +1,11 @@
-//! Storage-neutral list state and pagination.
+//! List state, pagination, and date filtering helpers.
 //!
-//! The admin framework knows only how to describe a requested page and how to
-//! render the resulting list controls. Modules translate
-//! [`ListQuery`](crate::admin::list::ListQuery) into their own data-source
-//! calls and return a [`ListPage`](crate::admin::list::ListPage).
+//! The admin framework describes a requested page and renders the resulting
+//! list controls. Modules translate [`ListQuery`](crate::admin::list::ListQuery)
+//! into their own data-source calls and return a
+//! [`ListPage`](crate::admin::list::ListPage). For PostgreSQL modules using
+//! `sqlx::QueryBuilder`, [`apply_date_filter`] applies date hierarchy
+//! selections directly.
 
 use std::collections::BTreeMap;
 
@@ -12,6 +14,8 @@ use lahak_core::extractors::TemplateMeta;
 use lahak_core::i18n_args;
 use serde_json::Value;
 use url::form_urlencoded;
+
+use crate::admin::errors::AdminError;
 
 /// Page size used by admin list pages unless a module overrides it.
 pub const DEFAULT_PAGE_SIZE: usize = 100;
@@ -215,6 +219,59 @@ impl DateSelection {
             && self.month.is_none_or(|month| Some(month) == other.month)
             && self.day.is_none_or(|day| Some(day) == other.day)
     }
+
+    /// Return the half-open `[start, end)` date range matching this selection.
+    ///
+    /// Year selections cover January 1 through the end of the year, month
+    /// selections cover the whole month, and day selections cover one day.
+    pub fn bounds(&self) -> Result<(time::Date, time::Date), AdminError> {
+        let invalid = || AdminError::bad_request("invalid date hierarchy value");
+        let month = time::Month::try_from(self.month.unwrap_or(1)).map_err(|_| invalid())?;
+        let start = time::Date::from_calendar_date(self.year, month, self.day.unwrap_or(1))
+            .map_err(|_| invalid())?;
+        let end = if self.day.is_some() {
+            start.next_day().ok_or_else(invalid)?
+        } else if let Some(month) = self.month {
+            let (year, month) = if month == 12 {
+                (self.year.checked_add(1).ok_or_else(invalid)?, 1)
+            } else {
+                (self.year, month + 1)
+            };
+            let month = time::Month::try_from(month).map_err(|_| invalid())?;
+            time::Date::from_calendar_date(year, month, 1).map_err(|_| invalid())?
+        } else {
+            let year = self.year.checked_add(1).ok_or_else(invalid)?;
+            time::Date::from_calendar_date(year, time::Month::January, 1).map_err(|_| invalid())?
+        };
+        Ok((start, end))
+    }
+}
+
+/// Apply a date hierarchy selection to a PostgreSQL query builder.
+///
+/// Adds a half-open `[start, end)` predicate for `column` when `date` is
+/// present. `column` must be a trusted SQL identifier chosen by the module,
+/// never request input. The predicate works with both `date` and timestamp
+/// columns.
+pub fn apply_date_filter(
+    builder: &mut sqlx::QueryBuilder<sqlx::Postgres>,
+    column: &'static str,
+    date: Option<&DateSelection>,
+) -> Result<(), AdminError> {
+    let Some(date) = date else {
+        return Ok(());
+    };
+    let (start, end) = date.bounds()?;
+    builder
+        .push(" AND ")
+        .push(column)
+        .push(" >= ")
+        .push_bind(start)
+        .push(" AND ")
+        .push(column)
+        .push(" < ")
+        .push_bind(end);
+    Ok(())
 }
 
 /// One year, month, or day bucket supplied by a module.
@@ -1348,6 +1405,59 @@ mod tests {
         assert!(month.is_prefix_of(&DateSelection::day(2024, 2, 20)));
         assert!(!year.is_prefix_of(&DateSelection::year(2023)));
         assert!(!DateSelection::day(2024, 2, 19).is_prefix_of(&DateSelection::day(2024, 2, 20)));
+    }
+
+    #[test]
+    fn date_selections_resolve_to_half_open_ranges() {
+        let date = |year, month, day| {
+            time::Date::from_calendar_date(year, time::Month::try_from(month).unwrap(), day)
+                .unwrap()
+        };
+        assert_eq!(
+            DateSelection::year(2024).bounds().unwrap(),
+            (date(2024, 1, 1), date(2025, 1, 1))
+        );
+        assert_eq!(
+            DateSelection::month(2024, 12).bounds().unwrap(),
+            (date(2024, 12, 1), date(2025, 1, 1))
+        );
+        assert_eq!(
+            DateSelection::month(2024, 2).bounds().unwrap(),
+            (date(2024, 2, 1), date(2024, 3, 1))
+        );
+        assert_eq!(
+            DateSelection::day(2024, 2, 29).bounds().unwrap(),
+            (date(2024, 2, 29), date(2024, 3, 1))
+        );
+        assert!(DateSelection {
+            year: 2024,
+            month: Some(13),
+            day: None,
+        }
+        .bounds()
+        .is_err());
+        assert!(DateSelection::day(2023, 2, 29).bounds().is_err());
+    }
+
+    #[test]
+    fn date_filter_appends_half_open_range_predicate() {
+        let mut builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT * FROM items WHERE TRUE");
+        apply_date_filter(
+            &mut builder,
+            "created_at",
+            Some(&DateSelection::month(2024, 2)),
+        )
+        .unwrap();
+        assert_eq!(
+            builder.sql().as_ref(),
+            "SELECT * FROM items WHERE TRUE AND created_at >= $1 AND created_at < $2"
+        );
+
+        let mut builder =
+            sqlx::QueryBuilder::<sqlx::Postgres>::new("SELECT * FROM items WHERE TRUE");
+        apply_date_filter(&mut builder, "created_at", None).unwrap();
+        assert_eq!(builder.sql().as_ref(), "SELECT * FROM items WHERE TRUE");
     }
 
     #[test]

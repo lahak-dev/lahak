@@ -3,9 +3,8 @@ use axum::response::IntoResponse;
 
 /// Errors returned by admin module implementations.
 ///
-/// The admin framework intentionally does not depend on a particular storage
-/// backend. Modules map their own database, network, or parsing errors to these
-/// variants.
+/// The error type is independent of a particular storage backend. Modules map
+/// their own database, network, or parsing errors to these variants.
 #[derive(Debug, thiserror::Error)]
 pub enum AdminError {
     /// The requested object does not exist.

@@ -7,8 +7,8 @@ use axum::http::request::Parts;
 use axum::Router;
 use lahak::admin::admin::errors::AdminError;
 use lahak::admin::admin::list::{
-    AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions, DateSelection, ListPage,
-    ListQuery,
+    apply_date_filter, AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions,
+    DateSelection, ListPage, ListQuery,
 };
 use lahak::admin::admin::module::{AdminCrudModule, NoAdminForm};
 use lahak::core::admin::AdminMeta;
@@ -751,18 +751,17 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
 
 struct DateTestAdmin;
 
-const DATE_TEST_ROWS: &[(&str, &str, i32, u8, u8)] = &[
-    ("date-2024-jan", "date-2024-jan", 2024, 1, 15),
-    ("date-2024-feb", "date-2024-feb", 2024, 2, 20),
-    ("date-2023", "date-2023", 2023, 5, 1),
-];
-
-const DATE_TEST_META: AdminMeta =
-    AdminMeta::new("dateitem", "Date Item", "Date Items", "Tests", &["name"]);
+const DATE_TEST_META: AdminMeta = AdminMeta::new(
+    "dateitem",
+    "Date Item",
+    "Date Items",
+    "Tests",
+    &["username"],
+);
 
 const DATE_TEST_LIST: AdminListConfig = AdminListConfig::new()
-    .sortable(&["name"])
-    .default_ordering(&["name"])
+    .sortable(&["username"])
+    .default_ordering(&["username"])
     .filters(&[AdminListFilter::boolean("is_active")])
     .date_hierarchy("created_at");
 
@@ -774,38 +773,51 @@ impl AdminCrudModule for DateTestAdmin {
     type EditForm = NoAdminForm;
 
     async fn get_list(
-        _state: &AppState,
+        state: &AppState,
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let mut rows: Vec<_> = DATE_TEST_ROWS
-            .iter()
-            .filter(|(_, _, year, month, day)| {
-                query.date.as_ref().is_none_or(|date| {
-                    date.year == *year
-                        && date.month.is_none_or(|selected| selected == *month)
-                        && date.day.is_none_or(|selected| selected == *day)
-                })
-            })
-            .collect();
-        rows.sort_by_key(|row| row.1);
-        if query
+        let mut count_builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT COUNT(*) FROM lahak_users WHERE TRUE",
+        );
+        apply_date_filter(&mut count_builder, "created_at", query.date.as_ref())?;
+        let total: i64 = count_builder
+            .build_query_scalar()
+            .fetch_one(&state.db_pool)
+            .await
+            .map_err(AdminError::internal)?;
+        let total = usize::try_from(total).unwrap_or(usize::MAX);
+        let offset = query.offset().min(total);
+        if offset >= total {
+            return Ok(ListPage::new(Vec::new(), total));
+        }
+
+        let mut builder = sqlx::QueryBuilder::<sqlx::Postgres>::new(
+            "SELECT id, username FROM lahak_users WHERE TRUE",
+        );
+        apply_date_filter(&mut builder, "created_at", query.date.as_ref())?;
+        let descending = query
             .ordering
             .first()
-            .is_some_and(|order| order.column == "name" && order.descending)
-        {
-            rows.reverse();
-        }
-        let total = rows.len();
-        let offset = query.offset().min(total);
+            .is_some_and(|order| order.column == "username" && order.descending);
+        builder
+            .push(" ORDER BY username ")
+            .push(if descending { "DESC" } else { "ASC" })
+            .push(" LIMIT ")
+            .push_bind(query.per_page as i64)
+            .push(" OFFSET ")
+            .push_bind(i64::try_from(offset).unwrap_or(i64::MAX));
+        let rows: Vec<(uuid::Uuid, String)> = builder
+            .build_query_as()
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(AdminError::internal)?;
         let rows = rows
             .into_iter()
-            .skip(offset)
-            .take(query.per_page)
-            .map(|(id, name, _, _, _)| {
+            .map(|(id, username)| {
                 serde_json::json!({
-                    "id": id,
-                    "name": name,
+                    "id": id.to_string(),
+                    "username": username,
                     "is_active": true,
                 })
             })
@@ -814,43 +826,69 @@ impl AdminCrudModule for DateTestAdmin {
     }
 
     async fn get_date_hierarchy(
-        _state: &AppState,
+        state: &AppState,
         _field: &'static str,
         selection: Option<&DateSelection>,
         _request: &Parts,
     ) -> Result<DateHierarchyOptions, AdminError> {
+        let years: Vec<i32> = sqlx::query_scalar(
+            "SELECT DISTINCT EXTRACT(YEAR FROM created_at)::int AS year
+             FROM lahak_users
+             ORDER BY year DESC",
+        )
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(AdminError::internal)?;
         let mut options = DateHierarchyOptions {
-            years: vec![
-                DateBucket::new(DateSelection::year(2024), "2024"),
-                DateBucket::new(DateSelection::year(2023), "2023"),
-            ],
+            years: years
+                .into_iter()
+                .map(|year| DateBucket::new(DateSelection::year(year), year.to_string()))
+                .collect(),
             ..DateHierarchyOptions::default()
         };
         let Some(selection) = selection else {
             return Ok(options);
         };
 
-        options.months = match selection.year {
-            2024 => vec![
-                DateBucket::new(DateSelection::month(2024, 1), "2024-01"),
-                DateBucket::new(DateSelection::month(2024, 2), "2024-02"),
-            ],
-            2023 => vec![DateBucket::new(DateSelection::month(2023, 5), "2023-05")],
-            _ => Vec::new(),
-        };
+        let year = selection.year;
+        let months: Vec<i32> = sqlx::query_scalar(
+            "SELECT DISTINCT EXTRACT(MONTH FROM created_at)::int
+             FROM lahak_users
+             WHERE EXTRACT(YEAR FROM created_at) = $1
+             ORDER BY 1",
+        )
+        .bind(year)
+        .fetch_all(&state.db_pool)
+        .await
+        .map_err(AdminError::internal)?;
+        options.months = months
+            .into_iter()
+            .map(|month| {
+                DateBucket::new(
+                    DateSelection::month(year, month as u8),
+                    format!("{year}-{month:02}"),
+                )
+            })
+            .collect();
         if let Some(month) = selection.month {
-            let days: &[u8] = match (selection.year, month) {
-                (2024, 1) => &[15],
-                (2024, 2) => &[20],
-                (2023, 5) => &[1],
-                _ => &[],
-            };
+            let days: Vec<i32> = sqlx::query_scalar(
+                "SELECT DISTINCT EXTRACT(DAY FROM created_at)::int
+                 FROM lahak_users
+                 WHERE EXTRACT(YEAR FROM created_at) = $1
+                   AND EXTRACT(MONTH FROM created_at) = $2
+                 ORDER BY 1",
+            )
+            .bind(year)
+            .bind(month as i32)
+            .fetch_all(&state.db_pool)
+            .await
+            .map_err(AdminError::internal)?;
             options.days = days
-                .iter()
+                .into_iter()
                 .map(|day| {
                     DateBucket::new(
-                        DateSelection::day(selection.year, month, *day),
-                        format!("{}-{month:02}-{day:02}", selection.year),
+                        DateSelection::day(year, month, day as u8),
+                        format!("{year}-{month:02}-{day:02}"),
                     )
                 })
                 .collect();
@@ -883,6 +921,16 @@ async fn test_admin_listing_date_hierarchy() {
     let operator = create_fake_user(&mut ctx, false, true, None).await;
     let resp = get_login_response(&client, &mut ctx, &operator).await;
     assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO lahak_users (email, username, password_hash, is_active, created_at)
+         VALUES ('date-2024-jan@example.com', 'date-2024-jan', 'x', TRUE, '2024-01-15 12:00:00+00'),
+                ('date-2024-feb@example.com', 'date-2024-feb', 'x', TRUE, '2024-02-20 12:00:00+00'),
+                ('date-2023@example.com', 'date-2023', 'x', TRUE, '2023-05-01 12:00:00+00')",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
 
     let list_url = format!("{}/dateitem/", ctx.settings.application.admin_url);
     let body = client
@@ -969,7 +1017,7 @@ async fn test_admin_listing_date_hierarchy() {
     // Date selection is preserved by sorting and filters.
     let body = client
         .get(ctx.url(&format!(
-            "{list_url}?date=2024&filter.is_active=true&sort=name&dir=desc"
+            "{list_url}?date=2024&filter.is_active=true&sort=username&dir=desc"
         )))
         .send()
         .await
@@ -977,14 +1025,14 @@ async fn test_admin_listing_date_hierarchy() {
         .text()
         .await
         .unwrap();
-    let header = listing_header_link(&body, "Name").unwrap();
+    let header = listing_header_link(&body, "Username").unwrap();
     assert!(header.contains("date=2024"), "{header}");
     assert!(header.contains("filter.is_active=true"), "{header}");
     assert_eq!(hidden_input_value(&body, "date").as_deref(), Some("2024"));
     assert!(date_hierarchy_links(&body).iter().any(|link| {
         link.contains("date=2024-01")
             && link.contains("filter.is_active=true")
-            && link.contains("sort=name")
+            && link.contains("sort=username")
     }));
 
     ctx.teardown().await;

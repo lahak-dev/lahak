@@ -345,18 +345,18 @@ async fn get_date_hierarchy(
 
 `DateBucket::with_count` is optional. `selection` is provided so the module can
 load only the next level. The module also applies the selected range in
-`get_list`; for example:
+`get_list` with `apply_date_filter`:
 
 ```rust,ignore
-if let Some(date) = query.date {
-    // Convert the selection to [start, end) and add:
-    builder
-        .push(" AND created_at >= ")
-        .push_bind(start)
-        .push(" AND created_at < ")
-        .push_bind(end);
-}
+use lahak_admin::admin::list::apply_date_filter;
+
+apply_date_filter(&mut builder, "created_at", query.date.as_ref())?;
 ```
+
+`apply_date_filter` adds an `AND` clause for the half-open `[start, end)` range,
+so call it after the query's initial `WHERE` condition. The column must be a
+trusted SQL identifier chosen by the module. For non-SQL data sources,
+`DateSelection::bounds` returns the same `[start, end)` date range.
 
 The framework renders the year/month/day rows, marks the selected path with
 `aria-current`, and provides an “All dates” link. Date options are entirely
