@@ -7,8 +7,6 @@ use lahak::core::i18n::CurrentLanguage;
 use lahak::core::i18n_args;
 use lahak::core::urls;
 
-use super::DemoTemplateMeta;
-
 #[derive(Template, TemplateResponse)]
 #[template(path = "index.html")]
 pub struct IndexTemplate {

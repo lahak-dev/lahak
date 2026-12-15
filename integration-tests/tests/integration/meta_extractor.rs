@@ -1,9 +1,48 @@
 use crate::common::{
-    configure_database, drop_test_database, get_tests_configuration, spawn_test_app, TestContext,
+    configure_database, drop_test_database, get_tests_configuration, spawn_test_app,
+    spawn_test_app_with_registrations, TestContext,
 };
+use axum::{http::request::Parts, routing::get, Router};
+use lahak::core::app::AppRegistration;
+use lahak::core::extractors::{TemplateMeta, TemplateMetaExtensions, TemplateMetaProvider};
+use lahak::core::state::AppState;
+use lahak::TemplateResponse;
+use lahak_demo::register_apps;
 use test_context::test_context;
 
+use askama::Template;
 use scraper::{ElementRef, Html, Selector};
+
+#[derive(Clone, Debug)]
+struct TestTemplateMeta {
+    greeting: String,
+}
+
+struct TestTemplateMetaProvider;
+
+#[async_trait::async_trait]
+impl TemplateMetaProvider for TestTemplateMetaProvider {
+    async fn contribute(
+        &self,
+        _state: &AppState,
+        _parts: &Parts,
+        extensions: &mut TemplateMetaExtensions,
+    ) {
+        extensions.insert(TestTemplateMeta {
+            greeting: "Hello from a test template metadata provider".to_owned(),
+        });
+    }
+}
+
+#[derive(Template, TemplateResponse)]
+#[template(path = "provider_meta.html")]
+struct ProviderMetaTemplate {
+    meta: TemplateMeta,
+}
+
+async fn provider_meta(meta: TemplateMeta) -> ProviderMetaTemplate {
+    ProviderMetaTemplate { meta }
+}
 
 fn get_tag<'a>(document: &'a Html, tag: &'a str) -> ElementRef<'a> {
     let selector = Selector::parse(tag).unwrap();
@@ -38,17 +77,34 @@ async fn template_meta_extractor_default_settings_works(ctx: &mut TestContext) {
     assert!(title.contains(&app_settings.site_name));
 }
 
-#[test_context(TestContext)]
 #[tokio::test]
-async fn template_meta_providers_contribute_to_rendered_pages(ctx: &mut TestContext) {
-    let response = reqwest::get(ctx.url("/")).await.unwrap();
+async fn template_meta_providers_contribute_to_rendered_pages() {
+    let settings = get_tests_configuration();
+    let db_pool = configure_database(&settings).await;
+    let mut registrations = register_apps(&settings);
+    registrations.push(
+        AppRegistration::new(
+            "provider-test",
+            "/provider-test",
+            Router::new().route("/provider-meta", get(provider_meta)),
+        )
+        .with_template_meta_provider(TestTemplateMetaProvider),
+    );
+    let (url, server_handle) = spawn_test_app_with_registrations(&settings, &registrations).await;
+
+    let response = reqwest::get(format!("{url}/provider-test/provider-meta"))
+        .await
+        .unwrap();
+    assert!(response.status().is_success());
     let body = response.text().await.unwrap();
 
     assert!(
-        body.contains("Hello from a template metadata provider"),
+        body.contains("Hello from a test template metadata provider"),
         "provider metadata was not rendered: {body}"
     );
     assert!(body.contains("data-provider-meta"));
+
+    drop_test_database(&settings.database, db_pool, server_handle).await;
 }
 
 #[tokio::test]

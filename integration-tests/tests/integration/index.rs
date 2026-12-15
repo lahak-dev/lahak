@@ -10,8 +10,10 @@ async fn index_works(ctx: &mut TestContext) {
     let body = resp.text().await.unwrap();
 
     assert!(status.is_success());
-    assert!(body.contains("Hello world!"));
-    assert!(body.contains("Hello") && body.contains("Lahak"));
+    assert!(body.contains("Lahak demo"));
+    assert!(body.contains("This is the Lahak demo site."));
+    assert!(body.contains(r#"href="https://lahak.dev""#));
+    assert!(body.contains(r#"href="https://docs.lahak.dev""#));
     assert!(body.contains("src=\"/js/theme.js\""));
     assert!(body.contains("data-theme-toggle"));
 }

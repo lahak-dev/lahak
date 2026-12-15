@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 
-{% block title%}Hello world!{% endblock %}
+{% block title %}Lahak demo{% endblock %}
 
 {% block content %}
-  {{ "main-content" | i18n::t}}
-  {{ "hello-user" | i18n::t(i18n_args!("user" => "Lahak")) }}
-  {% if let Some(demo) = meta.extension::<DemoTemplateMeta>() %}
-  <p data-provider-meta>{{ demo.greeting }}</p>
-  {% endif %}
+  <h1>{{ meta.site_name }}</h1>
+  <p>This is the Lahak demo site.</p>
+  <p>
+    Learn more at <a href="https://lahak.dev">lahak.dev</a> and read the
+    documentation at <a href="https://docs.lahak.dev">docs.lahak.dev</a>.
+  </p>
 {% endblock %}

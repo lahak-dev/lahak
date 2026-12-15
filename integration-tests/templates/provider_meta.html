@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="{{ meta.language }}" dir="{{ meta.direction }}">
+  <body>
+    {% if let Some(provider) = meta.extension::<TestTemplateMeta>() %}
+    <p data-provider-meta>{{ provider.greeting }}</p>
+    {% endif %}
+  </body>
+</html>

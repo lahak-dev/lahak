@@ -21,6 +21,8 @@ path = "tests/integration/main.rs"
 lahak-demo = { path = "../apps/demo-site", version = "0.1.1", default-features = false }
 
 [dev-dependencies]
+askama = { version = "0.16.0" }
+async-trait = "0.1.92"
 axum = { version = "0.8.9", features = ["macros"] }
 djangohashers = "1.8.4"
 fake = "5.1.0"

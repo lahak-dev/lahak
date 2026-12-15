@@ -107,10 +107,27 @@ pub async fn spawn_test_app_with_mailers(
     configuration: &Settings,
 ) -> (String, JoinHandle<()>, Mailers, Inbox) {
     let registrations = register_apps(configuration);
+    spawn_test_app_with_registrations_and_mailers(configuration, &registrations).await
+}
+
+/// Spawn the axum app with explicit app registrations.
+pub async fn spawn_test_app_with_registrations(
+    configuration: &Settings,
+    registrations: &[lahak_demo::core::app::AppRegistration],
+) -> (String, JoinHandle<()>) {
+    let (url, server_handle, _mailers, _inbox) =
+        spawn_test_app_with_registrations_and_mailers(configuration, registrations).await;
+    (url, server_handle)
+}
+
+async fn spawn_test_app_with_registrations_and_mailers(
+    configuration: &Settings,
+    registrations: &[lahak_demo::core::app::AppRegistration],
+) -> (String, JoinHandle<()>, Mailers, Inbox) {
     let (mailers, inbox) = Mailers::memory("Lahak Tests <tests@example.com>")
         .expect("test mailer configuration must be valid");
     let (listener, app, _) =
-        lahak::build_application_with_mailers(configuration, &registrations, mailers.clone()).await;
+        lahak::build_application_with_mailers(configuration, registrations, mailers.clone()).await;
     let port = listener.local_addr().unwrap().port();
 
     let server_handle = tokio::spawn(async move {

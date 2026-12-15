@@ -2246,7 +2246,6 @@ name = "lahak-demo"
 version = "0.1.1"
 dependencies = [
  "askama",
- "async-trait",
  "axum",
  "lahak",
 ]
@@ -2255,6 +2254,8 @@ dependencies = [
 name = "lahak-integration-tests"
 version = "0.1.1"
 dependencies = [
+ "askama",
+ "async-trait",
  "axum",
  "djangohashers",
  "fake",
