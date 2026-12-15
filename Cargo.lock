@@ -2263,6 +2263,7 @@ dependencies = [
  "lahak-demo",
  "reqwest",
  "scraper",
+ "serde_json",
  "sqlx",
  "test-context",
  "tokio",

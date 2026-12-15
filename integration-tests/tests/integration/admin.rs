@@ -1,13 +1,25 @@
 use crate::common::{
     authentication_token_from_body, create_fake_user, get_authentication_token, get_client,
-    get_login_response, TestContext,
+    get_login_response, test_context_with_registrations, TestContext,
 };
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::Router;
+use lahak::admin::admin::errors::AdminError;
+use lahak::admin::admin::list::{
+    AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions, DateSelection, ListPage,
+    ListQuery,
+};
+use lahak::admin::admin::module::{AdminCrudModule, NoAdminForm};
+use lahak::core::admin::AdminMeta;
+use lahak::core::app::AppRegistration;
+use lahak::core::state::AppState;
 use lahak_demo::auth::models::Permission;
 use reqwest::header::{ACCEPT_LANGUAGE, LOCATION};
 use reqwest::{redirect::Policy, StatusCode};
 use scraper::{Html, Selector};
 use std::collections::HashMap;
-use test_context::test_context;
+use test_context::{test_context, AsyncTestContext};
 
 fn listing_headers(body: &str) -> Vec<String> {
     let document = Html::parse_document(body);
@@ -737,27 +749,144 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
     );
 }
 
-#[test_context(TestContext)]
+struct DateTestAdmin;
+
+const DATE_TEST_ROWS: &[(&str, &str, i32, u8, u8)] = &[
+    ("date-2024-jan", "date-2024-jan", 2024, 1, 15),
+    ("date-2024-feb", "date-2024-feb", 2024, 2, 20),
+    ("date-2023", "date-2023", 2023, 5, 1),
+];
+
+const DATE_TEST_META: AdminMeta =
+    AdminMeta::new("dateitem", "Date Item", "Date Items", "Tests", &["name"]);
+
+const DATE_TEST_LIST: AdminListConfig = AdminListConfig::new()
+    .sortable(&["name"])
+    .default_ordering(&["name"])
+    .filters(&[AdminListFilter::boolean("is_active")])
+    .date_hierarchy("created_at");
+
+#[async_trait::async_trait]
+impl AdminCrudModule for DateTestAdmin {
+    const META: &'static AdminMeta = &DATE_TEST_META;
+    const LIST: AdminListConfig = DATE_TEST_LIST;
+    type AddForm = NoAdminForm;
+    type EditForm = NoAdminForm;
+
+    async fn get_list(
+        _state: &AppState,
+        query: &ListQuery,
+        _request: &Request,
+    ) -> Result<ListPage, AdminError> {
+        let mut rows: Vec<_> = DATE_TEST_ROWS
+            .iter()
+            .filter(|(_, _, year, month, day)| {
+                query.date.as_ref().is_none_or(|date| {
+                    date.year == *year
+                        && date.month.is_none_or(|selected| selected == *month)
+                        && date.day.is_none_or(|selected| selected == *day)
+                })
+            })
+            .collect();
+        rows.sort_by_key(|row| row.1);
+        if query
+            .ordering
+            .first()
+            .is_some_and(|order| order.column == "name" && order.descending)
+        {
+            rows.reverse();
+        }
+        let total = rows.len();
+        let offset = query.offset().min(total);
+        let rows = rows
+            .into_iter()
+            .skip(offset)
+            .take(query.per_page)
+            .map(|(id, name, _, _, _)| {
+                serde_json::json!({
+                    "id": id,
+                    "name": name,
+                    "is_active": true,
+                })
+            })
+            .collect();
+        Ok(ListPage::new(rows, total))
+    }
+
+    async fn get_date_hierarchy(
+        _state: &AppState,
+        _field: &'static str,
+        selection: Option<&DateSelection>,
+        _request: &Parts,
+    ) -> Result<DateHierarchyOptions, AdminError> {
+        let mut options = DateHierarchyOptions {
+            years: vec![
+                DateBucket::new(DateSelection::year(2024), "2024"),
+                DateBucket::new(DateSelection::year(2023), "2023"),
+            ],
+            ..DateHierarchyOptions::default()
+        };
+        let Some(selection) = selection else {
+            return Ok(options);
+        };
+
+        options.months = match selection.year {
+            2024 => vec![
+                DateBucket::new(DateSelection::month(2024, 1), "2024-01"),
+                DateBucket::new(DateSelection::month(2024, 2), "2024-02"),
+            ],
+            2023 => vec![DateBucket::new(DateSelection::month(2023, 5), "2023-05")],
+            _ => Vec::new(),
+        };
+        if let Some(month) = selection.month {
+            let days: &[u8] = match (selection.year, month) {
+                (2024, 1) => &[15],
+                (2024, 2) => &[20],
+                (2023, 5) => &[1],
+                _ => &[],
+            };
+            options.days = days
+                .iter()
+                .map(|day| {
+                    DateBucket::new(
+                        DateSelection::day(selection.year, month, *day),
+                        format!("{}-{month:02}-{day:02}", selection.year),
+                    )
+                })
+                .collect();
+        }
+        Ok(options)
+    }
+
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(None)
+    }
+
+    async fn get_edit_form(
+        _state: &AppState,
+        _id: &str,
+    ) -> Result<Option<Self::EditForm>, AdminError> {
+        Ok(None)
+    }
+}
+
 #[tokio::test]
-async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
+async fn test_admin_listing_date_hierarchy() {
+    let mut ctx = test_context_with_registrations(|registrations| {
+        registrations.push(
+            AppRegistration::new("date-test", "", Router::new())
+                .with_admin_module(lahak::admin::crud::<DateTestAdmin>()),
+        );
+    })
+    .await;
     let client = get_client(true, Some(Policy::none()));
-    let operator = create_fake_user(ctx, false, true, None).await;
-    let resp = get_login_response(&client, ctx, &operator).await;
+    let operator = create_fake_user(&mut ctx, false, true, None).await;
+    let resp = get_login_response(&client, &mut ctx, &operator).await;
     assert!(resp.status().is_redirection());
 
-    sqlx::query(
-        "INSERT INTO lahak_users (email, username, password_hash, is_active, created_at)
-         VALUES ('date-2024-jan@example.com', 'date-2024-jan', 'x', TRUE, '2024-01-15 12:00:00+00'),
-                ('date-2024-feb@example.com', 'date-2024-feb', 'x', TRUE, '2024-02-20 12:00:00+00'),
-                ('date-2023@example.com', 'date-2023', 'x', TRUE, '2023-05-01 12:00:00+00')",
-    )
-    .execute(&ctx.db_pool)
-    .await
-    .unwrap();
-
-    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let list_url = format!("{}/dateitem/", ctx.settings.application.admin_url);
     let body = client
-        .get(ctx.url(&user_list_url))
+        .get(ctx.url(&list_url))
         .send()
         .await
         .unwrap()
@@ -770,7 +899,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     assert!(body.contains("Date hierarchy"), "{body}");
 
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?date=2024")))
+        .get(ctx.url(&format!("{list_url}?date=2024")))
         .send()
         .await
         .unwrap()
@@ -787,7 +916,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     assert!(body.contains("All dates"), "{body}");
 
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?date=2024-02")))
+        .get(ctx.url(&format!("{list_url}?date=2024-02")))
         .send()
         .await
         .unwrap()
@@ -803,7 +932,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
         .any(|link| link.contains("date=2024-02-20")));
 
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?date=2024-02-20")))
+        .get(ctx.url(&format!("{list_url}?date=2024-02-20")))
         .send()
         .await
         .unwrap()
@@ -815,7 +944,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     assert!(!names.iter().any(|name| name == "date-2023"));
 
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?date=2023")))
+        .get(ctx.url(&format!("{list_url}?date=2023")))
         .send()
         .await
         .unwrap()
@@ -826,7 +955,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     assert!(names.iter().any(|name| name == "date-2023"));
 
     let body = client
-        .get(ctx.url(&format!("{user_list_url}?date=2024-13")))
+        .get(ctx.url(&format!("{list_url}?date=2024-13")))
         .send()
         .await
         .unwrap()
@@ -840,7 +969,7 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
     // Date selection is preserved by sorting and filters.
     let body = client
         .get(ctx.url(&format!(
-            "{user_list_url}?date=2024&filter.is_active=true&sort=username&dir=desc"
+            "{list_url}?date=2024&filter.is_active=true&sort=name&dir=desc"
         )))
         .send()
         .await
@@ -848,15 +977,48 @@ async fn test_admin_listing_date_hierarchy(ctx: &mut TestContext) {
         .text()
         .await
         .unwrap();
-    let header = listing_header_link(&body, "Username").unwrap();
+    let header = listing_header_link(&body, "Name").unwrap();
     assert!(header.contains("date=2024"), "{header}");
     assert!(header.contains("filter.is_active=true"), "{header}");
     assert_eq!(hidden_input_value(&body, "date").as_deref(), Some("2024"));
     assert!(date_hierarchy_links(&body).iter().any(|link| {
         link.contains("date=2024-01")
             && link.contains("filter.is_active=true")
-            && link.contains("sort=username")
+            && link.contains("sort=name")
     }));
+
+    ctx.teardown().await;
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_user_admin_listing_has_no_date_hierarchy(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    sqlx::query(
+        "INSERT INTO lahak_users (email, username, password_hash, is_active, created_at)
+         VALUES ('no-date-filter@example.com', 'no-date-filter', 'x', TRUE, '2023-05-01 12:00:00+00')",
+    )
+    .execute(&ctx.db_pool)
+    .await
+    .unwrap();
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&format!("{user_list_url}?date=2024")))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(date_hierarchy_links(&body).is_empty());
+    assert!(!body.contains("admin-date-hierarchy"), "{body}");
+    let names = listing_usernames(&body);
+    assert!(names.iter().any(|name| name == "no-date-filter"));
 }
 
 #[test_context(TestContext)]

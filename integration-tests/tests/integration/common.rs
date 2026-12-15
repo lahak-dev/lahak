@@ -68,6 +68,26 @@ impl AsyncTestContext for TestContext {
     }
 }
 
+/// Build a test context whose application includes extra registrations.
+pub async fn test_context_with_registrations(
+    configure: impl FnOnce(&mut Vec<lahak_demo::core::app::AppRegistration>),
+) -> TestContext {
+    let settings = get_tests_configuration();
+    let db_pool = configure_database(&settings).await;
+    let mut registrations = register_apps(&settings);
+    configure(&mut registrations);
+    let (url, server_handle, mailers, inbox) =
+        spawn_test_app_with_registrations_and_mailers(&settings, &registrations).await;
+    TestContext {
+        url,
+        settings,
+        db_pool,
+        mailers,
+        inbox,
+        server_handle,
+    }
+}
+
 /// Get the configuartion for the application, ovveriding some settings for the tests
 pub fn get_tests_configuration() -> Settings {
     TRACING.call_once(init_tracing);

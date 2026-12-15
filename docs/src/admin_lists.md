@@ -309,7 +309,7 @@ columns.
 A date hierarchy adds a calendar drill-down above the list:
 
 ```rust,ignore
-const USER_LIST: AdminListConfig = AdminListConfig::new()
+const POST_LIST: AdminListConfig = AdminListConfig::new()
     .date_hierarchy("created_at");
 ```
 
