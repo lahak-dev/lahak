@@ -12,4 +12,6 @@ async fn index_works(ctx: &mut TestContext) {
     assert!(status.is_success());
     assert!(body.contains("Hello world!"));
     assert!(body.contains("Hello") && body.contains("Lahak"));
+    assert!(body.contains("src=\"/js/theme.js\""));
+    assert!(body.contains("data-theme-toggle"));
 }

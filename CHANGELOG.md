@@ -8,6 +8,12 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Add a light/dark theme toggle to the generated site, demo site, auth pages,
+  and admin site. Pages follow the operating system color scheme by default and
+  remember an explicit choice in `localStorage`.
+
 ### Changed
 
 - Isolate the admin site's assets: admin pages now load their own Pico CSS,

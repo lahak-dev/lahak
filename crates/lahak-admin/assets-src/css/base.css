@@ -10,6 +10,66 @@
   --pico-color-amber-50: #fcefd9;
 }
 
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--pico-muted-color);
+  line-height: 1;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus {
+  border-color: var(--pico-primary);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--pico-primary);
+}
+
+.theme-toggle:focus-visible {
+  outline: var(--pico-outline-width) solid var(--pico-primary-focus);
+  outline-offset: 2px;
+}
+
+.theme-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.theme-toggle .icon-moon {
+  display: none;
+}
+
+:root[data-theme="light"] .theme-toggle .icon-sun {
+  display: none;
+}
+
+:root[data-theme="light"] .theme-toggle .icon-moon {
+  display: block;
+}
+
+@media only screen and (prefers-color-scheme: light) {
+  :root:not([data-theme]) .theme-toggle .icon-sun {
+    display: none;
+  }
+
+  :root:not([data-theme]) .theme-toggle .icon-moon {
+    display: block;
+  }
+}
+
+html:not(.js) .theme-toggle {
+  display: none;
+}
+
 .alert {
   margin-bottom: var(--pico-spacing);
   padding: var(--pico-form-element-spacing-vertical)
@@ -20,31 +80,48 @@
 .alert-error {
   background-color: var(--pico-color-red-50);
   color: var(--pico-color-red-550);
-
-  @media only screen and (prefers-color-scheme: dark) {
-    background-color: var(--pico-color-red-900);
-    color: var(--pico-color-red-50);
-  }
 }
 
 .alert-success {
   background-color: var(--pico-color-green-50);
   color: var(--pico-color-green-550);
-
-  @media only screen and (prefers-color-scheme: dark) {
-    background-color: var(--pico-color-green-900);
-    color: var(--pico-color-green-50);
-  }
 }
 
 .alert-warning {
   background-color: var(--pico-color-amber-50);
   color: var(--pico-color-amber-550);
+}
 
-  @media only screen and (prefers-color-scheme: dark) {
+@media only screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .alert-error {
+    background-color: var(--pico-color-red-900);
+    color: var(--pico-color-red-50);
+  }
+
+  :root:not([data-theme]) .alert-success {
+    background-color: var(--pico-color-green-900);
+    color: var(--pico-color-green-50);
+  }
+
+  :root:not([data-theme]) .alert-warning {
     background-color: var(--pico-color-amber-900);
     color: var(--pico-color-amber-50);
   }
+}
+
+:root[data-theme="dark"] .alert-error {
+  background-color: var(--pico-color-red-900);
+  color: var(--pico-color-red-50);
+}
+
+:root[data-theme="dark"] .alert-success {
+  background-color: var(--pico-color-green-900);
+  color: var(--pico-color-green-50);
+}
+
+:root[data-theme="dark"] .alert-warning {
+  background-color: var(--pico-color-amber-900);
+  color: var(--pico-color-amber-50);
 }
 
 [dir="rtl"] nav[aria-label="breadcrumb"] ul li:not(:last-child) ::after {

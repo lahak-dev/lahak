@@ -252,6 +252,8 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     );
     assert!(body.contains("/static/admin/css/pico.min.css"));
     assert!(body.contains("/static/admin/css/base.min.css"));
+    assert!(body.contains("/static/admin/js/theme.js"));
+    assert!(body.contains("data-theme-toggle"));
     assert!(!body.contains("href=\"/css/pico.min.css\""));
     assert!(!body.contains("href=\"/css/main.min.css\""));
     assert!(!body.contains("src=\"/js/htmx.min.js\""));

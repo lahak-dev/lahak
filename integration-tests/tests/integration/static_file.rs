@@ -24,6 +24,8 @@ fn collect_static_keeps_registered_app_assets_under_the_app_id() {
         .is_file());
     assert!(destination.join("static/admin/css/pico.min.css").is_file());
     assert!(destination.join("static/admin/css/base.min.css").is_file());
+    assert!(destination.join("js/theme.js").is_file());
+    assert!(destination.join("static/admin/js/theme.js").is_file());
     assert!(!destination.join("static/auth/css/admin.min.css").exists());
     std::fs::remove_dir_all(destination).unwrap();
 }
@@ -40,6 +42,12 @@ async fn static_file_handler_works(ctx: &mut TestContext) {
         resp.headers().get(CONTENT_TYPE.as_str()).unwrap(),
         "text/css"
     );
+
+    let resp = reqwest::get(ctx.url("/js/theme.js")).await.unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("prefers-color-scheme: dark"));
+    assert!(body.contains("data-theme-toggle"));
 }
 
 #[test_context(TestContext)]
@@ -86,6 +94,9 @@ async fn admin_static_assets_are_served_from_their_namespace(ctx: &mut TestConte
         .await
         .unwrap();
     assert!(resp.text().await.unwrap().contains("admin-listing"));
+
+    let resp = reqwest::get(ctx.url("/static/admin/js/theme.js")).await.unwrap();
+    assert!(resp.status().is_success());
 
     let resp = reqwest::Client::new()
         .get(ctx.url("/static/admin/css/admin.min.css"))

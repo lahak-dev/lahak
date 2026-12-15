@@ -124,11 +124,11 @@ table.admin-listing td.admin-empty {
 }
 
 @media only screen and (prefers-color-scheme: dark) {
-    .admin-bool-yes {
+    :root:not([data-theme]) .admin-bool-yes {
         color: #6fcf7f;
     }
 
-    .admin-bool-no {
+    :root:not([data-theme]) .admin-bool-no {
         color: #ff8f87;
     }
 }
@@ -874,11 +874,11 @@ html[dir="rtl"] .admin-form details.admin-fieldset:not([open]) > summary::after 
 }
 
 @media only screen and (prefers-color-scheme: dark) {
-    .admin-action-add::before {
+    :root:not([data-theme]) .admin-action-add::before {
         color: #6fcf7f;
     }
 
-    .admin-action-delete::before {
+    :root:not([data-theme]) .admin-action-delete::before {
         color: #ff8f87;
     }
 }

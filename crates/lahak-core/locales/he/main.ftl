@@ -15,3 +15,6 @@ save = שמירה
 cancel = ביטול
 change-password = שינוי סיסמה
 password-changed = הסיסמה שונתה בהצלחה.
+theme-toggle = החלפת ערכת נושא
+theme-switch-to-light = מעבר לתצוגה בהירה
+theme-switch-to-dark = מעבר לתצוגה כהה
