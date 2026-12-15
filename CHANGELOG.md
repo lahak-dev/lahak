@@ -8,6 +8,8 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 
 - Add a light/dark theme toggle to the generated site, demo site, auth pages,
@@ -77,6 +79,7 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/lahak-dev/lahak/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/lahak-dev/lahak/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/lahak-dev/lahak/releases/tag/v0.1.0

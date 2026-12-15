@@ -186,6 +186,7 @@ fn build_recent_actions(
 }
 
 /// Render a paginated CRUD list page.
+#[allow(clippy::too_many_arguments)]
 pub async fn admin_list<M: AdminCrudModule>(
     AdminListAccess::<M> { can_add, .. }: AdminListAccess<M>,
     State(state): State<AppState>,
