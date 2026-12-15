@@ -21,3 +21,11 @@ pub use lahak_core::admin::AdminMeta;
 #[derive(rust_embed::RustEmbed, Clone)]
 #[folder = "$OUT_DIR/assets/"]
 pub struct StaticAssets;
+
+/// Build the route that serves the admin-owned assets under `/static/admin/`.
+pub fn static_routes() -> axum::Router<lahak_core::state::AppState> {
+    lahak_core::static_assets::named_static_routes(
+        "admin",
+        lahak_core::static_assets::AppStaticAssets::from_embed::<StaticAssets>(),
+    )
+}

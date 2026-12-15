@@ -59,10 +59,12 @@ fn embedded_paths<T: RustEmbed>() -> Vec<String> {
 pub fn get_static_routes(registrations: &[crate::app::AppRegistration]) -> Router<AppState> {
     let assets = registrations
         .iter()
-        .filter_map(|app| {
+        .flat_map(|app| {
             app.static_assets
                 .as_ref()
                 .map(|assets| (app.id.clone(), assets.clone()))
+                .into_iter()
+                .chain(app.named_static_assets.iter().cloned())
         })
         .collect::<HashMap<_, _>>();
 
@@ -73,6 +75,17 @@ pub fn get_static_routes(registrations: &[crate::app::AppRegistration]) -> Route
     Router::new()
         .route("/static/{app_id}/{*path}", get(serve_app_asset))
         .layer(Extension(Arc::new(assets)))
+}
+
+/// Build a static route that serves one asset provider under an explicit
+/// `/static/<namespace>/` prefix.
+pub fn named_static_routes(namespace: &str, provider: AppStaticAssets) -> Router<AppState> {
+    Router::new()
+        .route(
+            &format!("/static/{namespace}/{{*path}}"),
+            get(serve_named_asset),
+        )
+        .layer(Extension(provider))
 }
 
 /// Serve a core framework asset as the router fallback.
@@ -99,14 +112,26 @@ async fn serve_app_asset(
     let Some(provider) = assets.get(&app_id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Some(original) = provider.get(&path) else {
+    serve_provider_asset(provider, &path, &headers)
+}
+
+async fn serve_named_asset(
+    Path(path): Path<String>,
+    Extension(provider): Extension<AppStaticAssets>,
+    headers: HeaderMap,
+) -> Response {
+    serve_provider_asset(&provider, &path, &headers)
+}
+
+fn serve_provider_asset(provider: &AppStaticAssets, path: &str, headers: &HeaderMap) -> Response {
+    let Some(original) = provider.get(path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
 
-    let compressed = accepts_gzip(&headers)
+    let compressed = accepts_gzip(headers)
         .then(|| provider.get(&format!("{path}.gz")))
         .flatten();
-    embedded_asset_response(original, compressed, &headers)
+    embedded_asset_response(original, compressed, headers)
 }
 
 fn embedded_asset_response(

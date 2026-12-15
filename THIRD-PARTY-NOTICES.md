@@ -7,7 +7,8 @@ below.
 
 Pico CSS v2.1.1 — <https://picocss.com>
 
-Bundled as `crates/lahak-core/assets-src/css/pico.css` and served minified as
+Bundled as `crates/lahak-core/assets-src/css/pico.css` and
+`crates/lahak-admin/assets-src/css/pico.css`, and served minified as
 `pico.min.css`.
 
 MIT License

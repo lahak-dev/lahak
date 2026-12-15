@@ -70,15 +70,22 @@ fn collect_asset_entries(
     }
 
     for app in registrations {
-        let Some(provider) = app.static_assets() else {
-            continue;
-        };
-
-        for asset_path in provider.paths() {
-            let relative_path = safe_relative_path(&asset_path)?;
-            let destination_path = PathBuf::from("static").join(app.id()).join(relative_path);
-            if let Some(asset) = provider.get(&asset_path) {
-                insert_asset(&mut assets, &destination_path, asset.data)?;
+        for (namespace, provider) in app
+            .static_assets()
+            .map(|provider| (app.id(), provider))
+            .into_iter()
+            .chain(
+                app.named_static_assets()
+                    .iter()
+                    .map(|(namespace, provider)| (namespace.as_str(), provider)),
+            )
+        {
+            for asset_path in provider.paths() {
+                let relative_path = safe_relative_path(&asset_path)?;
+                let destination_path = PathBuf::from("static").join(namespace).join(relative_path);
+                if let Some(asset) = provider.get(&asset_path) {
+                    insert_asset(&mut assets, &destination_path, asset.data)?;
+                }
             }
         }
     }

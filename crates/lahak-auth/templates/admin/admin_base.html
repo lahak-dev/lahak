@@ -1,14 +1,62 @@
-{% extends "base.html" %}
-{% block title %}
+<!doctype html>
+<html lang="{{ meta.language }}" dir="{{ meta.direction }}">
+
+<head>
+  <title>{% block title %}
       {%- for crumb in breadcrumbs.iter().rev() -%}
       {{crumb.1}}{% if !loop.last %} :: {% endif %}
       {%- endfor -%}
-{% endblock %}
+{% endblock %} :: {{ meta.site_name }}</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/static/admin/css/pico.min.css">
+  <link rel="stylesheet" href="/static/admin/css/base.min.css">
+  <link rel="stylesheet" href="/static/admin/css/admin.min.css">
+  {% block styles %}{% endblock %}
+</head>
 
-{% block styles %}
-  <link rel="stylesheet" href="/static/auth/css/admin.min.css">
-{% endblock %}
-
+<body>
+  <div class="container">
+    <header>
+      <nav>
+        <ul>
+          <li><strong><a href="{{ meta.localized_path("/") }}">{{ meta.site_name }}</a></strong></li>
+        </ul>
+{% block language_selector %}
+        {% if meta.supported_languages.len() > 1 %}
+        <ul class="language-selector">
+          {% for option in meta.supported_languages %}
+          {% if !option.current %}
+          <li><a href="{{ option.url }}" hreflang="{{ option.code }}">{{ option.name }}</a></li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+        {% endif %}
+{%- endblock language_selector %}
+{% block user_panel %}
+        <ul>
+        {% match meta.user %}
+        {%- when Some with (user) -%}
+        {%- let username = user.username.as_str() %}
+          <li>{{ "hello-user" | i18n::t(i18n_args!("user" => username)) }}</li>
+          <li><a href="{{ "auth:logout" | urls::url }}">{{ "logout" | i18n::t}}</a></li>
+        {%- when None %}
+          <li><a href="{{ "auth:login" | urls::url }}?next={{ meta.path|urlencode_strict }}">{{ "login" | i18n::t}}</a></li>
+        {%- endmatch %}
+        </ul>
+{%- endblock user_panel %}
+      </nav>
+    </header>
+    {% if let Some(messages) = meta.messages %}
+    <div class="container messages">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.level }}">
+        {{message.text}}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <main class="container">
 {% block content %}
     <nav>
       <nav aria-label="breadcrumb">
@@ -21,3 +69,8 @@
       {% block toolbox %}{% endblock %}
     </nav>
 {% endblock %}
+    </main>
+  </div>
+</body>
+
+</html>

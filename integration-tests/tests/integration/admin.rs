@@ -247,9 +247,14 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     assert!(body.contains("Hello"));
     assert!(body.contains("Logout"));
     assert!(
-        body.contains("/static/auth/css/admin.min.css"),
+        body.contains("/static/admin/css/admin.min.css"),
         "the admin index should load the admin stylesheet: {body}"
     );
+    assert!(body.contains("/static/admin/css/pico.min.css"));
+    assert!(body.contains("/static/admin/css/base.min.css"));
+    assert!(!body.contains("href=\"/css/pico.min.css\""));
+    assert!(!body.contains("href=\"/css/main.min.css\""));
+    assert!(!body.contains("src=\"/js/htmx.min.js\""));
     assert!(body.contains("class=\"admin-dashboard\""));
     assert!(body.contains("Recent actions"));
 
@@ -1102,7 +1107,7 @@ async fn test_admin_user_perms(ctx: &mut TestContext) {
     let resp = get_admin_page(&client, ctx, Some("user")).await;
     assert!(&resp.status().is_success());
     let body = resp.text().await.unwrap();
-    assert!(body.contains("/static/auth/css/admin.min.css"));
+    assert!(body.contains("/static/admin/css/admin.min.css"));
 
     // should not be able to access the group model
     let resp = get_admin_page(&client, ctx, Some("group")).await;
@@ -1168,7 +1173,7 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     assert!(resp.status().is_success());
     let body = resp.text().await.unwrap();
     let authentication_token = authentication_token_from_body(&body);
-    assert!(body.contains("/static/auth/css/admin.min.css"));
+    assert!(body.contains("/static/admin/css/admin.min.css"));
     assert!(body.contains("class=\"admin-fieldset\""));
     assert_eq!(
         body.matches("name=\"authentication_token\"").count(),

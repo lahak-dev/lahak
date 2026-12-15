@@ -283,7 +283,7 @@ fn build_route_catalog(
 
     if registrations
         .iter()
-        .any(|app| app.static_assets().is_some())
+        .any(|app| app.static_assets().is_some() || !app.named_static_assets().is_empty())
     {
         routes.push(RouteListing {
             name: None,

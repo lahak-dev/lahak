@@ -18,10 +18,13 @@ fn collect_static_keeps_registered_app_assets_under_the_app_id() {
     lahak_demo::core::cli::collect_static::collect_static(&registrations, &destination, false)
         .unwrap();
 
-    assert!(destination.join("static/auth/css/admin.min.css").is_file());
+    assert!(destination.join("static/admin/css/admin.min.css").is_file());
     assert!(destination
-        .join("static/auth/css/admin.min.css.gz")
+        .join("static/admin/css/admin.min.css.gz")
         .is_file());
+    assert!(destination.join("static/admin/css/pico.min.css").is_file());
+    assert!(destination.join("static/admin/css/base.min.css").is_file());
+    assert!(!destination.join("static/auth/css/admin.min.css").exists());
     std::fs::remove_dir_all(destination).unwrap();
 }
 
@@ -64,32 +67,45 @@ async fn unknown_static_path_returns_404(ctx: &mut TestContext) {
 #[cfg(feature = "admin")]
 #[test_context(TestContext)]
 #[tokio::test]
-async fn app_static_assets_are_served_from_their_namespace(ctx: &mut TestContext) {
-    let resp = reqwest::get(ctx.url("/static/auth/css/admin.min.css"))
+async fn admin_static_assets_are_served_from_their_namespace(ctx: &mut TestContext) {
+    for path in [
+        "/static/admin/css/admin.min.css",
+        "/static/admin/css/pico.min.css",
+        "/static/admin/css/base.min.css",
+    ] {
+        let resp = reqwest::get(ctx.url(path)).await.unwrap();
+
+        assert!(resp.status().is_success(), "{path}");
+        assert_eq!(
+            resp.headers().get(CONTENT_TYPE.as_str()).unwrap(),
+            "text/css"
+        );
+    }
+
+    let resp = reqwest::get(ctx.url("/static/admin/css/admin.min.css"))
         .await
         .unwrap();
-
-    assert!(resp.status().is_success());
-    assert_eq!(
-        resp.headers().get(CONTENT_TYPE.as_str()).unwrap(),
-        "text/css"
-    );
     assert!(resp.text().await.unwrap().contains("admin-listing"));
 
     let resp = reqwest::Client::new()
-        .get(ctx.url("/static/auth/css/admin.min.css"))
+        .get(ctx.url("/static/admin/css/admin.min.css"))
         .header(ACCEPT_ENCODING, "gzip")
         .send()
         .await
         .unwrap();
     assert_eq!(resp.headers().get(CONTENT_ENCODING).unwrap(), "gzip");
+
+    let resp = reqwest::get(ctx.url("/static/auth/css/admin.min.css"))
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
 }
 
 #[cfg(not(feature = "admin"))]
 #[test_context(TestContext)]
 #[tokio::test]
 async fn unregistered_app_assets_are_not_served(ctx: &mut TestContext) {
-    let resp = reqwest::get(ctx.url("/static/auth/css/admin.min.css"))
+    let resp = reqwest::get(ctx.url("/static/admin/css/admin.min.css"))
         .await
         .unwrap();
 

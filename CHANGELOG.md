@@ -8,6 +8,13 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Changed
+
+- Isolate the admin site's assets: admin pages now load their own Pico CSS,
+  base stylesheet, and admin stylesheet from `/static/admin/` instead of
+  sharing site assets from `/css/`, `/js/`, or `/static/auth/`. The admin no
+  longer loads htmx, which it did not use.
+
 ## [0.1.1] - 2026-12-08
 
 ### Fixed

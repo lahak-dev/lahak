@@ -47,6 +47,7 @@ pub struct AppRegistration {
     pub(crate) cli_commands: Vec<Command>,
     pub(crate) cli_handler: Option<Arc<dyn CliCommandHandler>>,
     pub(crate) static_assets: Option<AppStaticAssets>,
+    pub(crate) named_static_assets: Vec<(String, AppStaticAssets)>,
     pub(crate) translations: Option<&'static (dyn Loader + Send + Sync)>,
     pub(crate) migrations: Option<&'static [AppMigration]>,
     pub(crate) admin_modules: Vec<Box<dyn AdminModule>>,
@@ -74,6 +75,7 @@ impl AppRegistration {
             cli_commands: vec![],
             cli_handler: None,
             static_assets: None,
+            named_static_assets: Vec::new(),
             translations: None,
             migrations: None,
             admin_modules: vec![],
@@ -113,6 +115,11 @@ impl AppRegistration {
     /// Return this app's embedded static asset provider, if it has one.
     pub fn static_assets(&self) -> Option<&AppStaticAssets> {
         self.static_assets.as_ref()
+    }
+
+    /// Return static asset providers attached under explicit namespaces.
+    pub fn named_static_assets(&self) -> &[(String, AppStaticAssets)] {
+        &self.named_static_assets
     }
 
     /// Return the admin modules contributed by this app.
@@ -241,6 +248,20 @@ impl AppRegistration {
         self
     }
 
+    /// Attach optional `RustEmbed` assets under an explicit URL namespace.
+    ///
+    /// Files are served below `/static/<namespace>/`. This is intended for
+    /// framework-owned assets that must not live under an app's own ID; regular
+    /// apps should use [`with_static_assets`](Self::with_static_assets).
+    pub fn with_static_assets_at<T>(mut self, namespace: impl Into<String>) -> Self
+    where
+        T: rust_embed::RustEmbed + Clone + Send + Sync + 'static,
+    {
+        self.named_static_assets
+            .push((namespace.into(), AppStaticAssets::from_embed::<T>()));
+        self
+    }
+
     /// Attach this app's Fluent catalog.
     ///
     /// Message IDs are resolved in this app's catalog first, then in Lahak's
@@ -268,6 +289,12 @@ pub enum AppRegistrationError {
     /// An app ID contains unsupported characters.
     #[error("app ID `{0}` may contain only ASCII letters, digits, hyphens, and underscores")]
     InvalidAppId(String),
+    /// A static asset namespace is invalid.
+    #[error("static asset namespace `{0}` may contain only ASCII letters, digits, hyphens, and underscores")]
+    InvalidStaticAssetNamespace(String),
+    /// Two registrations claim the same static asset namespace.
+    #[error("duplicate static asset namespace `{0}`")]
+    DuplicateStaticAssetNamespace(String),
     /// Two apps use the same ID.
     #[error("duplicate app ID `{0}`")]
     DuplicateAppId(String),
@@ -334,6 +361,7 @@ pub fn validate_registrations(
     registrations: &[AppRegistration],
 ) -> Result<(), AppRegistrationError> {
     let mut app_ids = std::collections::HashSet::new();
+    let mut static_namespaces = std::collections::HashSet::new();
     let mut cli_commands = std::collections::HashMap::<&str, &str>::new();
 
     for app in registrations {
@@ -352,6 +380,28 @@ pub fn validate_registrations(
         }
         if !app_ids.insert(app.id.as_str()) {
             return Err(AppRegistrationError::DuplicateAppId(app.id.clone()));
+        }
+        if !static_namespaces.insert(app.id.clone()) {
+            return Err(AppRegistrationError::DuplicateStaticAssetNamespace(
+                app.id.clone(),
+            ));
+        }
+
+        for (namespace, _) in &app.named_static_assets {
+            if namespace.trim().is_empty()
+                || !namespace
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || "-_".contains(character))
+            {
+                return Err(AppRegistrationError::InvalidStaticAssetNamespace(
+                    namespace.clone(),
+                ));
+            }
+            if !static_namespaces.insert(namespace.clone()) {
+                return Err(AppRegistrationError::DuplicateStaticAssetNamespace(
+                    namespace.clone(),
+                ));
+            }
         }
 
         let mut route_names = std::collections::HashSet::new();
@@ -735,6 +785,38 @@ mod tests {
         assert_eq!(
             validate_registrations(&[registration("i18n")]),
             Err(AppRegistrationError::ReservedAppId("i18n".to_owned()))
+        );
+    }
+
+    #[test]
+    fn registration_validation_checks_named_static_asset_namespaces() {
+        use crate::static_assets::CoreAssets;
+
+        let invalid = registration("blog").with_static_assets_at::<CoreAssets>("bad/namespace");
+        assert_eq!(
+            validate_registrations(&[invalid]),
+            Err(AppRegistrationError::InvalidStaticAssetNamespace(
+                "bad/namespace".to_owned()
+            ))
+        );
+
+        let duplicate = registration("blog")
+            .with_static_assets_at::<CoreAssets>("shared")
+            .with_static_assets_at::<CoreAssets>("shared");
+        assert_eq!(
+            validate_registrations(&[duplicate]),
+            Err(AppRegistrationError::DuplicateStaticAssetNamespace(
+                "shared".to_owned()
+            ))
+        );
+
+        let shadows_app = registration("blog").with_static_assets_at::<CoreAssets>("other");
+        let other = registration("other");
+        assert_eq!(
+            validate_registrations(&[shadows_app, other]),
+            Err(AppRegistrationError::DuplicateStaticAssetNamespace(
+                "other".to_owned()
+            ))
         );
     }
 

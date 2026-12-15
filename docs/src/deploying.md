@@ -135,9 +135,9 @@ the deploy. See [Project checks](checks.md).
 ## 4. Collect static assets (optional)
 
 By default the application serves its embedded assets itself: `/css/...`,
-`/js/...`, and `/static/<app-id>/...`. They are gzip-aware and use ETags. For a
-larger site, or to let nginx serve them without hitting the application, export
-them:
+`/js/...`, `/static/<app-id>/...`, and the isolated admin assets under
+`/static/admin/...`. They are gzip-aware and use ETags. For a larger site, or to
+let nginx serve them without hitting the application, export them:
 
 ```shell
 my-site collect-static --destination /srv/my-site/staticfiles

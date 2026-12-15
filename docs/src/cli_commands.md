@@ -220,7 +220,7 @@ cargo run -p lahak-demo -- collect-static --destination /srv/www
 ```
 
 The output includes paths such as `css/main.min.css` and
-`static/auth/css/admin.min.css`, which mirror the paths requested by the
+`static/admin/css/admin.min.css`, which mirror the paths requested by the
 browser. Compressed `.gz` sidecars are exported too, so a front-end HTTP server
 such as nginx can serve them when the client accepts gzip. Existing destination
 files that are not part of the current asset set are left untouched.

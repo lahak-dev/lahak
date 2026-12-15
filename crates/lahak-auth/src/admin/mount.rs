@@ -76,5 +76,7 @@ where
         )))
         .layer(middleware::from_fn_with_state(urls, admin_guard));
 
-    Router::<AppState>::new().nest(&settings.application.admin_url, routes)
+    Router::<AppState>::new()
+        .nest(&settings.application.admin_url, routes)
+        .merge(lahak_admin::static_routes())
 }

@@ -31,6 +31,12 @@ The host mounts all contributed modules at the configured admin URL and applies
 the site-wide access gate. With the built-in auth integration, anonymous users
 are redirected to login and only admin users or superusers can enter. The admin
 assets and translations are provided by the host's `lahak-admin` integration.
+
+The admin site owns its layout, stylesheets, and any scripts it needs. It
+serves them under `/static/admin/` from `lahak-admin`, independently of the
+site's `/css`, `/js`, and `/static/<app-id>/` assets. Customizing site templates
+or site assets therefore does not affect the admin site.
+
 The host also layers an `Arc<dyn AdminAuthorizer>` on the site routes; the
 built-in auth integration supplies `AuthAdminAuthorizer`.
 

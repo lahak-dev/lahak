@@ -75,7 +75,7 @@ pub fn register() -> AppRegistration {
     let registration = registration
         .with_admin_module(lahak_admin::crud::<admin::modules::UserAdmin>())
         .with_admin_module(lahak_admin::crud::<admin::modules::GroupAdmin>())
-        .with_static_assets::<lahak_admin::StaticAssets>();
+        .with_static_assets_at::<lahak_admin::StaticAssets>("admin");
 
     registration
 }
