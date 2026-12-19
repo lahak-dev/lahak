@@ -33,7 +33,7 @@ Create a new site from the bundled template:
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.3.0 --name my-site scaffolds/site
+  --tag v0.3.1 --name my-site scaffolds/site
 cd my-site
 ```
 

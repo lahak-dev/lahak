@@ -8,6 +8,14 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+
+- Accept `--config` / `-c` after a subcommand, and stop scanning for the config
+  option after `--` so `dbshell -- -c ...` forwards `-c` to `psql` instead of
+  treating it as the configuration path.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
@@ -97,7 +105,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/lahak-dev/lahak/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lahak-dev/lahak/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lahak-dev/lahak/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/lahak-dev/lahak/compare/v0.1.0...v0.1.1
