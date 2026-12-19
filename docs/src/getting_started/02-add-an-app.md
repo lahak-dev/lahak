@@ -10,11 +10,12 @@ From the site root, generate a new module with the app template:
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.3.1 --name notes --init scaffolds/app
+  --tag v0.4.0 --name notes --init scaffolds/app
 ```
 
-This creates `src/apps/notes/` with a registration, a handler, and a template.
-The generated `src/apps/notes/mod.rs` looks like this:
+This creates `src/apps/notes/` with a registration, a handler, a template, and
+a starter stylesheet in `assets-src/css/app.css`. The generated
+`src/apps/notes/mod.rs` looks like this:
 
 ```rust,ignore
 //! The notes application module.
@@ -24,6 +25,11 @@ mod routes;
 use crate::core::app::AppRegistration;
 use axum::{routing::get, Router};
 
+/// Embedded styles and scripts served under `/static/notes/`.
+#[derive(rust_embed::RustEmbed, Clone)]
+#[folder = "$OUT_DIR/app-assets/notes/"]
+pub struct AppAssets;
+
 /// Register the notes app and its routes.
 pub fn register() -> AppRegistration {
     AppRegistration::new(
@@ -31,8 +37,13 @@ pub fn register() -> AppRegistration {
         "/notes",
         Router::new().route("/", get(routes::index)),
     )
+    .with_static_assets::<AppAssets>()
 }
 ```
+
+The site's `build.rs` detects the new `assets-src/` directory and processes it
+into `$OUT_DIR/app-assets/notes/`. CSS is minified and gzipped, and JavaScript
+is gzipped; the template links the generated `.min.css` path.
 
 `AppRegistration::new` takes three values:
 
@@ -59,11 +70,15 @@ use crate::core::urls;
 #[template(path = "notes/templates/index.html")]
 pub struct IndexTemplate {
     meta: TemplateMeta,
+    asset_url: &'static str,
 }
 
 /// Render the notes index page.
 pub async fn index(meta: TemplateMeta) -> IndexTemplate {
-    IndexTemplate { meta }
+    IndexTemplate {
+        meta,
+        asset_url: "/static/notes/css/app.min.css",
+    }
 }
 ```
 
@@ -71,6 +86,10 @@ pub async fn index(meta: TemplateMeta) -> IndexTemplate {
 {% extends "base.html" %}
 
 {% block title %}Notes{% endblock %}
+
+{% block head_styles %}
+  <link rel="stylesheet" href="{{ asset_url }}">
+{% endblock %}
 
 {% block content %}
   <h1>Notes</h1>

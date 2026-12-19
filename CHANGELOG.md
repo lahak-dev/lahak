@@ -8,6 +8,15 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+### Changed
+
+- Include a build script and asset pipeline in the site scaffold. Site assets
+  in `assets-src/` and module app assets in `src/apps/*/assets-src/` are
+  minified and gzipped into `OUT_DIR` and embedded automatically. The app
+  scaffold now includes a starter stylesheet, embedding type, and registration.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed
@@ -105,7 +114,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/lahak-dev/lahak/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/lahak-dev/lahak/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lahak-dev/lahak/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lahak-dev/lahak/compare/v0.1.1...v0.2.0

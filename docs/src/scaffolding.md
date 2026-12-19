@@ -22,12 +22,17 @@ cargo generate --path /path/to/lahak/scaffolds/site --name my-site
 ```
 
 The template uses Lahak dependencies by crates.io version, not local paths. Set
-the Lahak crate version when prompted; it defaults to `0.3.1`.
+the Lahak crate version when prompted; it defaults to `0.4.0`.
 
 The generated site requires Rust 1.94.0 or newer.
 
 The generated site includes a homepage, authentication, and the admin site by
-default. Its `main.rs` delegates to `lahak::run!`, which loads configuration,
+default. Site-specific styles live in `assets-src/`; its `build.rs` minifies and
+gzips them into `$OUT_DIR/site-assets/`, which is embedded at compile time and
+served under `/static/site/`. Add CSS or JavaScript under `assets-src/` and
+link the generated `.min.css` names from templates.
+
+Its `main.rs` delegates to `lahak::run!`, which loads configuration,
 initializes tracing, registers the core, app, and `run-server` commands, and
 dispatches. Start it after configuring PostgreSQL:
 
@@ -47,9 +52,12 @@ cargo generate \
   --init
 ```
 
-This creates `src/apps/blog/`, including its own `templates/` directory. The
-app is a module in the website crate, not a separate Cargo package. Register it
-in `src/apps/mod.rs`:
+This creates `src/apps/blog/`, including its own `templates/` and
+`assets-src/` directories. The site's `build.rs` discovers
+`src/apps/*/assets-src/`, minifies and gzips those files into
+`$OUT_DIR/app-assets/<module>/`, and the generated app embeds and links its
+starter stylesheet. The app is a module in the website crate, not a separate
+Cargo package. Register it in `src/apps/mod.rs`:
 
 ```rust,ignore
 pub mod blog;

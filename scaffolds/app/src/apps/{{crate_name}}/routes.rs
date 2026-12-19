@@ -11,9 +11,13 @@ use crate::core::urls;
 #[template(path = "{{crate_name}}/templates/index.html")]
 pub struct IndexTemplate {
     meta: TemplateMeta,
+    asset_url: &'static str,
 }
 
 /// Render the {{project-name}} index page.
 pub async fn index(meta: TemplateMeta) -> IndexTemplate {
-    IndexTemplate { meta }
+    IndexTemplate {
+        meta,
+        asset_url: "/static/{{project-name}}/css/app.min.css",
+    }
 }

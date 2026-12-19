@@ -327,14 +327,25 @@ Lahak Core provides the shared framework assets (including the base stylesheet
 and HTMX) automatically. A host application does not need to define its own
 top-level `RustEmbed` type for those files.
 
-Apps with static files embed them in their own crate using `RustEmbed` and
-attach
-the asset type to their registration. Apps without static files omit the
-builder call:
+Apps with static files embed them with `RustEmbed` and attach the asset type to
+their registration. The generated website keeps source assets separate from
+the files embedded in the binary:
+
+- Site assets live in `assets-src/` and are processed into
+  `$OUT_DIR/site-assets/`.
+- Module app assets live in `src/apps/<module>/assets-src/` and are processed
+  into `$OUT_DIR/app-assets/<module>/`.
+
+The website scaffold includes a `build.rs` that processes both locations with
+`lahak_assets_build::process_assets`. The site embed type points at
+`$OUT_DIR/site-assets/` and is registered under the `site` namespace with
+`with_static_assets_at::<SiteAssets>("site")`, so its files are served below
+`/static/site/`. An app module points its embed type at its generated directory
+and registers it normally:
 
 ```rust,ignore
 #[derive(rust_embed::RustEmbed, Clone)]
-#[folder = "assets/"]
+#[folder = "$OUT_DIR/app-assets/blog/"]
 struct BlogAssets;
 
 pub fn register() -> AppRegistration {
@@ -343,21 +354,27 @@ pub fn register() -> AppRegistration {
 }
 ```
 
-Files are served below `/static/<app-id>/`; for example, `assets/css/blog.css`
-from the app with ID `blog` is available at `/static/blog/css/blog.min.css` if
-the build helper is used; without preprocessing, it remains
-`/static/blog/css/blog.css`.
-An app can opt into the shared preprocessing helper from its own `build.rs`:
+Files are served below `/static/<app-id>/`. CSS is minified as well as gzipped,
+so `src/apps/blog/assets-src/css/app.css` is available at
+`/static/blog/css/app.min.css`. JavaScript is copied as supplied and gzipped,
+and other files are copied unchanged. The server automatically serves the
+generated `.gz` sidecar when the client accepts gzip and sets ETags for both
+representations. Link the generated `.min.css` names from templates; a
+requested `.css` file is not renamed at runtime.
+
+An app with no static files omits `assets-src/`, the embed type, and the
+`with_static_assets` call. If an app is a separate Cargo package rather than a
+module in the site crate, give that package its own `build.rs` and process its
+sources into `$OUT_DIR`:
 
 ```rust,ignore
 fn main() {
     println!("cargo:rerun-if-changed=assets-src");
-    lahak_assets_build::process_assets("assets-src", "assets");
+    let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR must be set by Cargo");
+    lahak_assets_build::process_assets("assets-src", format!("{out_dir}/assets"));
 }
 ```
 
-The helper minifies and gzips CSS, gzips JavaScript, and copies other files
-unchanged into the directory embedded by `RustEmbed`. An app with no static
-files does not need the build helper, an asset type, or a host-side manifest
-entry. To export all registered assets for a front-end server, see
+Do not process generated files back into the source tree. To export all
+registered assets for a front-end server, see
 [Collecting Static Assets](cli_commands.md#collecting-static-assets).

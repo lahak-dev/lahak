@@ -3,8 +3,14 @@
 
 {% block title %}App{% endblock %}
 
+{% block head_styles %}
+  <link rel="stylesheet" href="{{ asset_url }}">
+{% endblock %}
+
 {% block content %}
-  <h1>New app</h1>
-  <p>New app module created with Lahak.</p>
+  <div class="app-content">
+    <h1>New app</h1>
+    <p>New app module created with Lahak.</p>
+  </div>
 {% endblock %}
 {% endraw %}

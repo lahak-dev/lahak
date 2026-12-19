@@ -33,7 +33,7 @@ Create a new site from the bundled template:
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.3.1 --name my-site scaffolds/site
+  --tag v0.4.0 --name my-site scaffolds/site
 cd my-site
 ```
 
@@ -56,10 +56,13 @@ Application code lives under `src/apps/`. The homepage app is a useful
 reference for routes and templates:
 
 ```text
+assets-src/
+  css/
+    site.css          site stylesheet source
 src/
   apps/
     homepage/
-      mod.rs          app registration and routes
+      mod.rs          app registration, asset type, and routes
       routes.rs       handlers and template structs
       templates/
         index.html    Askama template
@@ -68,8 +71,16 @@ src/
   main.rs
 templates/
   base.html           shared layout
+build.rs              minifies and gzips embedded assets
 askama.toml           template search paths
 ```
+
+The build script processes site assets from `assets-src/` and module app assets
+from `src/apps/*/assets-src/` into Cargo's `OUT_DIR`. The resulting CSS is
+minified and both CSS and JavaScript are gzip-compressed. Templates link the
+generated files under `/static/site/`; for site styles that is
+`/static/site/css/site.min.css`. Edit `assets-src/css/site.css`, not the
+generated output.
 
 ## Apply migrations and run
 
