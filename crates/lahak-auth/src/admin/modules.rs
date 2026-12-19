@@ -183,12 +183,11 @@ async fn unfiltered_total(
 
 pub(crate) struct UserAdmin {}
 
-const USER_META: AdminMeta = AdminMeta::new(
-    "user",
-    "User",
-    "Users",
-    "authentication-and-permissions",
-    &[
+const USER_META: AdminMeta = AdminMeta::builder("user")
+    .verbose_name("User")
+    .verbose_name_plural("Users")
+    .group_title("authentication-and-permissions")
+    .list_columns(&[
         "username",
         "email",
         "first_name",
@@ -196,8 +195,8 @@ const USER_META: AdminMeta = AdminMeta::new(
         "is_admin",
         "is_superuser",
         "is_active",
-    ],
-);
+    ])
+    .build();
 
 const USER_LIST: AdminListConfig = AdminListConfig::new()
     // Boolean columns are better exposed as filters than as sort keys.
@@ -688,13 +687,12 @@ async fn do_change_password(
 
 pub(crate) struct GroupAdmin {}
 
-const GROUP_META: AdminMeta = AdminMeta::new(
-    "group",
-    "Group",
-    "Groups",
-    "authentication-and-permissions",
-    &["name"],
-);
+const GROUP_META: AdminMeta = AdminMeta::builder("group")
+    .verbose_name("Group")
+    .verbose_name_plural("Groups")
+    .group_title("authentication-and-permissions")
+    .list_columns(&["name"])
+    .build();
 
 const GROUP_LIST: AdminListConfig = AdminListConfig::new()
     .sortable(&["name"])

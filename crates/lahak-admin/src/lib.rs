@@ -15,7 +15,7 @@ pub use admin::list::{AdminListConfig, ListPage, ListQuery, ListView};
 pub use admin::module::AdminFieldset;
 pub use admin::AdminSite;
 pub use i18n::LOCALES;
-pub use lahak_core::admin::AdminMeta;
+pub use lahak_core::admin::{AdminMeta, AdminMetaBuilder};
 
 /// Embedded CSS and template assets owned by the admin crate.
 #[derive(rust_embed::RustEmbed, Clone)]

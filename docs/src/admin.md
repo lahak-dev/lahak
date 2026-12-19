@@ -178,13 +178,12 @@ use lahak_admin::admin::list::AdminListConfig;
 use lahak_admin::admin::module::AdminCrudModule;
 use lahak::core::admin::AdminMeta;
 
-const POST_META: AdminMeta = AdminMeta::new(
-    "post",       // URL segment and permission prefix
-    "Post",       // translated singular label
-    "Posts",      // translated plural label
-    "Content",    // group heading on the admin index
-    &["title", "status"], // keys returned by get_list
-);
+const POST_META: AdminMeta = AdminMeta::builder("post") // URL segment and permission prefix
+    .verbose_name("Post") // translated singular label
+    .verbose_name_plural("Posts") // translated plural label
+    .group_title("Content") // group heading on the admin index
+    .list_columns(&["title", "status"]) // keys returned by get_list
+    .build();
 
 const POST_LIST: AdminListConfig = AdminListConfig::new()
     .sortable(&["title"])
@@ -211,9 +210,12 @@ implementation used by the registry, including metadata and routes. Implement
 
 For each row in the `ListPage` returned by `get_list`, include the item's ID (by
 default, a string-valued `id` key) and the keys named by `list_columns`. The
-first list column links to the edit page by default. `AdminMeta::new` defaults
-the ID key to `id` and the linked column to index zero; use `id_column_name` and
-`link_column_indexes` if your row shape needs different settings.
+first list column links to the edit page by default. The `AdminMeta::builder`
+defaults the ID key to `id` and the linked column to index zero; use
+`id_column("slug")` and `link_columns(&[0, 1])` if your row shape needs
+different settings. `AdminMeta::builder` is a `const` builder, so metadata can
+still be declared in a `const` item. `AdminMeta::new` remains available as a
+positional shorthand.
 
 List column headers use the column key with underscores replaced by hyphens as
 their Fluent message ID, matching the convention used for form field labels. For

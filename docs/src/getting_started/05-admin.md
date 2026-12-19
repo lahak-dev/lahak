@@ -31,13 +31,12 @@ use serde::Serialize;
 
 use super::forms::NoteForm;
 
-const NOTE_META: AdminMeta = AdminMeta::new(
-    "note",     // URL segment and permission prefix
-    "Note",     // singular label
-    "Notes",    // plural label
-    "Content",  // group heading on the admin index
-    &["title"], // columns shown in the list
-);
+const NOTE_META: AdminMeta = AdminMeta::builder("note") // URL segment and permission prefix
+    .verbose_name("Note") // singular label
+    .verbose_name_plural("Notes") // plural label
+    .group_title("Content") // group heading on the admin index
+    .list_columns(&["title"]) // columns shown in the list
+    .build();
 
 /// Admin CRUD module for notes.
 pub struct NoteAdmin;

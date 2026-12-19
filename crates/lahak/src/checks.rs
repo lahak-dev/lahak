@@ -889,7 +889,12 @@ mod tests {
     use lahak_core::configuration::Settings;
     use lahak_core::state::AppState;
 
-    const FAKE_ADMIN_META: AdminMeta = AdminMeta::new("post", "Post", "Posts", "Content", &["id"]);
+    const FAKE_ADMIN_META: AdminMeta = AdminMeta::builder("post")
+        .verbose_name("Post")
+        .verbose_name_plural("Posts")
+        .group_title("Content")
+        .list_columns(&["id"])
+        .build();
 
     struct FakeAdmin;
 

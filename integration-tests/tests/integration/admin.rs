@@ -959,13 +959,12 @@ async fn test_admin_listing_dynamic_group_filter(ctx: &mut TestContext) {
 
 struct DateTestAdmin;
 
-const DATE_TEST_META: AdminMeta = AdminMeta::new(
-    "dateitem",
-    "Date Item",
-    "Date Items",
-    "Tests",
-    &["username"],
-);
+const DATE_TEST_META: AdminMeta = AdminMeta::builder("dateitem")
+    .verbose_name("Date Item")
+    .verbose_name_plural("Date Items")
+    .group_title("Tests")
+    .list_columns(&["username"])
+    .build();
 
 const DATE_TEST_LIST: AdminListConfig = AdminListConfig::new()
     .sortable(&["username"])

@@ -118,6 +118,9 @@ pub struct AdminMeta {
 
 impl AdminMeta {
     /// Create metadata for a standard CRUD module.
+    ///
+    /// Prefer [`AdminMeta::builder`] to name the required fields at the call
+    /// site. This constructor remains available as a shorthand.
     pub const fn new(
         model_name: &'static str,
         verbose_name: &'static str,
@@ -125,14 +128,47 @@ impl AdminMeta {
         group_title: &'static str,
         list_columns: &'static [&'static str],
     ) -> Self {
-        Self {
-            model_name,
-            verbose_name,
-            verbose_name_plural,
-            group_title,
-            list_columns,
-            id_column_name: "id",
-            link_column_indexes: &[0],
+        Self::builder(model_name)
+            .verbose_name(verbose_name)
+            .verbose_name_plural(verbose_name_plural)
+            .group_title(group_title)
+            .list_columns(list_columns)
+            .build()
+    }
+
+    /// Start building metadata for a standard CRUD module.
+    ///
+    /// Required fields are set with [`AdminMetaBuilder::verbose_name`],
+    /// [`AdminMetaBuilder::verbose_name_plural`],
+    /// [`AdminMetaBuilder::group_title`], and
+    /// [`AdminMetaBuilder::list_columns`]. The builder can be used in a
+    /// `const` item:
+    ///
+    /// ```
+    /// use lahak_core::admin::AdminMeta;
+    ///
+    /// const POST_META: AdminMeta = AdminMeta::builder("post")
+    ///     .verbose_name("Post")
+    ///     .verbose_name_plural("Posts")
+    ///     .group_title("Content")
+    ///     .list_columns(&["title", "status"])
+    ///     .id_column("slug")
+    ///     .link_columns(&[0, 1])
+    ///     .build();
+    /// # assert_eq!(POST_META.id_column_name, "slug");
+    /// ```
+    pub const fn builder(model_name: &'static str) -> AdminMetaBuilder<false, false, false, false> {
+        AdminMetaBuilder {
+            meta: Self {
+                model_name,
+                verbose_name: "",
+                verbose_name_plural: "",
+                group_title: "",
+                list_columns: &[],
+                id_column_name: "id",
+                link_column_indexes: &[0],
+            },
+            _stage: std::marker::PhantomData,
         }
     }
 
@@ -150,17 +186,106 @@ impl AdminMeta {
     }
 }
 
+/// Const builder for [`AdminMeta`].
+///
+/// The const generic stage parameters track which required fields have been
+/// set. [`AdminMetaBuilder::build`] is only available once all four are `true`.
+#[must_use = "builders do nothing unless built"]
+pub struct AdminMetaBuilder<
+    const VERBOSE: bool,
+    const PLURAL: bool,
+    const GROUP: bool,
+    const COLUMNS: bool,
+> {
+    meta: AdminMeta,
+    _stage: std::marker::PhantomData<()>,
+}
+
+impl<const VERBOSE: bool, const PLURAL: bool, const GROUP: bool, const COLUMNS: bool>
+    AdminMetaBuilder<VERBOSE, PLURAL, GROUP, COLUMNS>
+{
+    /// Set the singular display name.
+    pub const fn verbose_name(
+        mut self,
+        verbose_name: &'static str,
+    ) -> AdminMetaBuilder<true, PLURAL, GROUP, COLUMNS> {
+        self.meta.verbose_name = verbose_name;
+        AdminMetaBuilder {
+            meta: self.meta,
+            _stage: std::marker::PhantomData,
+        }
+    }
+
+    /// Set the plural display name.
+    pub const fn verbose_name_plural(
+        mut self,
+        verbose_name_plural: &'static str,
+    ) -> AdminMetaBuilder<VERBOSE, true, GROUP, COLUMNS> {
+        self.meta.verbose_name_plural = verbose_name_plural;
+        AdminMetaBuilder {
+            meta: self.meta,
+            _stage: std::marker::PhantomData,
+        }
+    }
+
+    /// Set the dashboard group title.
+    pub const fn group_title(
+        mut self,
+        group_title: &'static str,
+    ) -> AdminMetaBuilder<VERBOSE, PLURAL, true, COLUMNS> {
+        self.meta.group_title = group_title;
+        AdminMetaBuilder {
+            meta: self.meta,
+            _stage: std::marker::PhantomData,
+        }
+    }
+
+    /// Set the row columns shown on the list page.
+    pub const fn list_columns(
+        mut self,
+        list_columns: &'static [&'static str],
+    ) -> AdminMetaBuilder<VERBOSE, PLURAL, GROUP, true> {
+        self.meta.list_columns = list_columns;
+        AdminMetaBuilder {
+            meta: self.meta,
+            _stage: std::marker::PhantomData,
+        }
+    }
+
+    /// Set the row field containing the object identifier.
+    ///
+    /// Defaults to `id`.
+    pub const fn id_column(mut self, id_column_name: &'static str) -> Self {
+        self.meta.id_column_name = id_column_name;
+        self
+    }
+
+    /// Set the column indexes that link to the object's edit page.
+    ///
+    /// Defaults to `&[0]`.
+    pub const fn link_columns(mut self, link_column_indexes: &'static [usize]) -> Self {
+        self.meta.link_column_indexes = link_column_indexes;
+        self
+    }
+}
+
+impl AdminMetaBuilder<true, true, true, true> {
+    /// Finish building the metadata.
+    pub const fn build(self) -> AdminMeta {
+        self.meta
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::AdminMeta;
 
-    const META: AdminMeta = AdminMeta::new(
-        "item",
-        "Item",
-        "Items",
-        "Content",
-        &["username", "is_active"],
-    );
+    const META: AdminMeta = AdminMeta::builder("item")
+        .verbose_name("Item")
+        .verbose_name_plural("Items")
+        .group_title("Content")
+        .list_columns(&["username", "is_active"])
+        .build();
 
     #[test]
     fn permission_audit_actions_are_stable() {
@@ -191,6 +316,29 @@ mod tests {
         assert_eq!(META.column_text_id("username"), "username");
         assert_eq!(META.column_text_id("is_active"), "is-active");
         assert_eq!(META.column_text_id("created_at"), "created-at");
+    }
+
+    #[test]
+    fn builder_defaults_and_overrides() {
+        const DEFAULT_META: AdminMeta = AdminMeta::builder("item")
+            .verbose_name("Item")
+            .verbose_name_plural("Items")
+            .group_title("Content")
+            .list_columns(&["username"])
+            .build();
+        assert_eq!(DEFAULT_META.id_column_name, "id");
+        assert_eq!(DEFAULT_META.link_column_indexes, &[0]);
+
+        const CUSTOM_META: AdminMeta = AdminMeta::builder("item")
+            .list_columns(&["username", "name"])
+            .id_column("slug")
+            .group_title("Content")
+            .verbose_name_plural("Items")
+            .verbose_name("Item")
+            .link_columns(&[0, 1])
+            .build();
+        assert_eq!(CUSTOM_META.id_column_name, "slug");
+        assert_eq!(CUSTOM_META.link_column_indexes, &[0, 1]);
     }
 }
 
