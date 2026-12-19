@@ -10,6 +10,9 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ### Added
 
+- Add a `dbshell` command that launches `psql` with the configured database
+  connection settings. Passwords are supplied through `PGPASSWORD`, TLS settings
+  map to `PGSSLMODE`, and arguments after `--` are forwarded to `psql`.
 - Send `X-Robots-Tag: noindex, nofollow` on admin responses by default so
   search engines do not index the admin area. The middleware and header helper
   are exported for hosts that mount the admin router themselves.

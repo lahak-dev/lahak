@@ -3,11 +3,13 @@ use std::path::PathBuf;
 use clap::{Arg, ArgMatches, Command};
 
 use crate::app::{AppRegistration, CliCommandRegistry, HostCliCommandHandler};
+use crate::cli::dbshell;
 use crate::cli::migrate::{migrate, show_migrations};
 use crate::configuration::Settings;
 
 #[derive(Clone, Copy)]
 enum CoreHandler {
+    Dbshell,
     DumpConfig,
     Migrate,
     ShowMigrations,
@@ -16,6 +18,19 @@ enum CoreHandler {
 
 /// Register Lahak's built-in CLI commands.
 pub fn register(registry: &mut CliCommandRegistry) {
+    registry.register(
+        Command::new("dbshell")
+            .about("Open a PostgreSQL shell using the configured connection settings")
+            .arg(
+                Arg::new("args")
+                    .value_name("ARGS")
+                    .num_args(0..)
+                    .last(true)
+                    .allow_hyphen_values(true)
+                    .help("Extra arguments passed to psql (place them after `--`)"),
+            ),
+        CoreHandler::Dbshell,
+    );
     registry.register(
         Command::new("dump-config").about("Dump configuration to stdout"),
         CoreHandler::DumpConfig,
@@ -59,6 +74,23 @@ impl HostCliCommandHandler for CoreHandler {
         registrations: &[AppRegistration],
     ) {
         match self {
+            Self::Dbshell => {
+                let extra_args: Vec<String> = matches
+                    .get_many::<String>("args")
+                    .map(|values| values.cloned().collect())
+                    .unwrap_or_default();
+                match dbshell::run(&settings.database, &extra_args).await {
+                    Ok(status) if status.success() => {}
+                    Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+                    Err(error) => {
+                        eprintln!("Could not open database shell: {error}");
+                        eprintln!(
+                            "Install the PostgreSQL client tools and make sure `psql` is on your PATH."
+                        );
+                        std::process::exit(1);
+                    }
+                }
+            }
             Self::DumpConfig => crate::cli::dump_config::dump_config(settings),
             Self::Migrate => {
                 if let Err(error) = migrate(settings, registrations).await {
@@ -92,5 +124,32 @@ impl HostCliCommandHandler for CoreHandler {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::register;
+    use crate::app::CliCommandRegistry;
+
+    #[test]
+    fn dbshell_accepts_extra_arguments_after_separator() {
+        let mut registry = CliCommandRegistry::default();
+        register(&mut registry);
+        let command = registry
+            .command_definitions()
+            .find(|command| command.get_name() == "dbshell")
+            .expect("dbshell is registered")
+            .clone();
+        let matches = command
+            .try_get_matches_from(["dbshell", "--", "-c", "\\dt"])
+            .unwrap();
+        let args: Vec<_> = matches
+            .get_many::<String>("args")
+            .expect("extra arguments are captured")
+            .map(String::as_str)
+            .collect();
+
+        assert_eq!(args, ["-c", "\\dt"]);
     }
 }

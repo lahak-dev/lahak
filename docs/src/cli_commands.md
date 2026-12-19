@@ -174,6 +174,7 @@ cargo run -p lahak-demo -- create-user --username john --email john@example.com
 ### Core Commands
 
 Core commands (registered in `lahak-core/src/cli/commands.rs`) include:
+- `dbshell`: Open a PostgreSQL shell using the configured connection settings
 - `dump-config`: Display configuration
 - `migrate`: Run database migrations
 - `show-migrations`: Display migration status
@@ -196,6 +197,22 @@ dependencies, and applies pending migrations in topological order.
 `show-migrations` lists each app-scoped migration ID and its state. See
 [App Migrations](app_registration.md#migrations) for defining app migrations and
 cross-app dependencies.
+
+### Opening a database shell
+
+`dbshell` launches `psql` with the host, port, user, and database from the
+`[database]` configuration (or `LAHAK_DATABASE__*` environment overrides). The
+configured password is passed through `PGPASSWORD` rather than the command line,
+and `PGSSLMODE` follows the configured TLS settings. The PostgreSQL client tools
+must be installed and `psql` available on `PATH`.
+
+```bash
+cargo run -p lahak-demo -- dbshell
+cargo run -p lahak-demo -- dbshell -- -c '\dt'
+```
+
+Arguments after `--` are passed through to `psql`, and the command exits with
+`psql`'s status code.
 
 ### Collecting Static Assets
 

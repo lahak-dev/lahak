@@ -4,6 +4,8 @@ pub mod args;
 pub mod collect_static;
 /// Built-in command definitions and registration.
 pub mod commands;
+/// The `dbshell` command.
+pub mod dbshell;
 /// The `dump-config` command.
 pub mod dump_config;
 /// The `migrate` command.

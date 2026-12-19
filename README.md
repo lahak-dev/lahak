@@ -103,6 +103,8 @@ the parts that make it slow or opaque.
 - PostgreSQL via `sqlx`, with explicit SQL instead of an ORM.
 - App-owned, dependency-aware migrations, with `migrate` and
   `show-migrations`.
+- A `dbshell` command that launches `psql` with the configured connection
+  settings and passes extra arguments through to the client.
 - Database connectivity and pending-migration checks.
 
 ### Internationalization
