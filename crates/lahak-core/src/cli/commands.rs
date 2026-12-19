@@ -131,19 +131,17 @@ impl HostCliCommandHandler for CoreHandler {
 mod tests {
     use super::register;
     use crate::app::CliCommandRegistry;
+    use crate::cli::Args;
 
     #[test]
     fn dbshell_accepts_extra_arguments_after_separator() {
         let mut registry = CliCommandRegistry::default();
         register(&mut registry);
-        let command = registry
-            .command_definitions()
-            .find(|command| command.get_name() == "dbshell")
-            .expect("dbshell is registered")
-            .clone();
-        let matches = command
-            .try_get_matches_from(["dbshell", "--", "-c", "\\dt"])
+        let cli = Args::build_cli(&registry);
+        let matches = cli
+            .try_get_matches_from(["lahak", "dbshell", "--", "-c", "\\dt"])
             .unwrap();
+        let (_, matches) = matches.subcommand().unwrap();
         let args: Vec<_> = matches
             .get_many::<String>("args")
             .expect("extra arguments are captured")

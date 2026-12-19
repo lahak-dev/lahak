@@ -73,6 +73,7 @@ impl Args {
                     .long("config")
                     .value_name("FILE")
                     .value_parser(clap::value_parser!(PathBuf))
+                    .global(true)
                     .help("Path to configuration file"),
             );
 
@@ -159,6 +160,21 @@ mod tests {
         let matches = cli
             .try_get_matches_from(["lahak", "-c", "dev.toml", "dump-config"])
             .unwrap();
+        assert_eq!(
+            matches.get_one::<PathBuf>("config"),
+            Some(&PathBuf::from("dev.toml"))
+        );
+    }
+
+    #[test]
+    fn config_option_is_accepted_after_a_subcommand() {
+        let mut registry = CliCommandRegistry::default();
+        registry.register(Command::new("show-routes"), NoopHostHandler);
+        let cli = Args::build_cli(&registry);
+        let matches = cli
+            .try_get_matches_from(["lahak", "show-routes", "--config", "dev.toml"])
+            .unwrap();
+
         assert_eq!(
             matches.get_one::<PathBuf>("config"),
             Some(&PathBuf::from("dev.toml"))

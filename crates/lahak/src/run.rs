@@ -163,6 +163,9 @@ where
     let mut args = args.into_iter();
 
     while let Some(arg) = args.next() {
+        if arg == "--" {
+            return None;
+        }
         if arg == "-c" || arg == "--config" {
             return args.next().map(PathBuf::from);
         }
@@ -204,5 +207,13 @@ mod tests {
     fn config_path_is_absent_without_flags() {
         assert_eq!(config_path_from_iter(args(&["run-server"])), None);
         assert_eq!(config_path_from_iter(args(&["-c"])), None);
+    }
+
+    #[test]
+    fn config_path_ignores_arguments_after_the_separator() {
+        assert_eq!(
+            config_path_from_iter(args(&["dbshell", "--", "-c", "select 1"])),
+            None
+        );
     }
 }
