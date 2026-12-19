@@ -8,11 +8,15 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 
 - Add a `dbshell` command that launches `psql` with the configured database
   connection settings. Passwords are supplied through `PGPASSWORD`, TLS settings
   map to `PGSSLMODE`, and arguments after `--` are forwarded to `psql`.
+- Add a `const` builder for `AdminMeta` so admin module metadata can be declared
+  in constants. `AdminMeta::new` remains available as a positional shorthand.
 - Send `X-Robots-Tag: noindex, nofollow` on admin responses by default so
   search engines do not index the admin area. The middleware and header helper
   are exported for hosts that mount the admin router themselves.
@@ -93,7 +97,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/lahak-dev/lahak/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lahak-dev/lahak/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/lahak-dev/lahak/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/lahak-dev/lahak/releases/tag/v0.1.0
