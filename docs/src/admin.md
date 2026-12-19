@@ -63,6 +63,12 @@ middleware. If you apply `admin_guard` yourself, install it with
 `middleware::from_fn_with_state(urls, admin_guard)` using the host's
 `UrlRegistry`.
 
+Admin responses include `X-Robots-Tag: noindex, nofollow` so search engines do
+not index the admin area. `mount_admin` applies this automatically. Hosts that
+assemble their own admin router can add the
+`lahak::auth::admin::add_admin_noindex` middleware to their admin routes; use
+`apply_admin_noindex_headers` to set the header on an existing response.
+
 ## Access and permissions
 
 Admin access has two levels:

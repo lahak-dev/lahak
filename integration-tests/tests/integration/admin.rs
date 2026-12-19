@@ -213,6 +213,12 @@ async fn test_admin_index_page_anonymous(ctx: &mut TestContext) {
     let client = get_client(true, Some(Policy::none()));
     let resp = get_admin_page(&client, ctx, None).await;
     assert!(resp.status().is_redirection());
+    assert_eq!(
+        resp.headers()
+            .get("x-robots-tag")
+            .and_then(|value| value.to_str().ok()),
+        Some("noindex, nofollow")
+    );
 
     let location = resp.headers()[LOCATION].to_str().unwrap();
     assert!(
@@ -263,6 +269,12 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
 
     let resp = get_admin_page(&client, ctx, None).await;
     assert!(&resp.status().is_success());
+    assert_eq!(
+        resp.headers()
+            .get("x-robots-tag")
+            .and_then(|value| value.to_str().ok()),
+        Some("noindex, nofollow")
+    );
     let body = resp.text().await.unwrap();
     assert!(&body.contains("/user"));
     assert!(&body.contains("/group"));

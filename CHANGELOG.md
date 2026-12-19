@@ -8,6 +8,12 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Send `X-Robots-Tag: noindex, nofollow` on admin responses by default so
+  search engines do not index the admin area. The middleware and header helper
+  are exported for hosts that mount the admin router themselves.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

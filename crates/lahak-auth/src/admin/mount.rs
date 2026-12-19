@@ -13,6 +13,7 @@ use lahak_core::{
 
 use super::access::{admin_guard, AuthAdminAuthorizer};
 use super::history::DbAdminHistory;
+use super::noindex::add_admin_noindex;
 
 /// Build the admin router, gated by the built-in auth integration and mounted
 /// at `settings.application.admin_url`.
@@ -74,7 +75,8 @@ where
             "auth-admin".to_owned(),
             Some(&*lahak_admin::LOCALES),
         )))
-        .layer(middleware::from_fn_with_state(urls, admin_guard));
+        .layer(middleware::from_fn_with_state(urls, admin_guard))
+        .layer(middleware::from_fn(add_admin_noindex));
 
     Router::<AppState>::new()
         .nest(&settings.application.admin_url, routes)
