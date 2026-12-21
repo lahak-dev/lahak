@@ -43,12 +43,7 @@ fn without_bidi_isolates(body: &str) -> String {
 fn document_title(body: &str) -> String {
     let document = Html::parse_document(body);
     let selector = Selector::parse("title").unwrap();
-    document
-        .select(&selector)
-        .next()
-        .unwrap()
-        .text()
-        .collect()
+    document.select(&selector).next().unwrap().text().collect()
 }
 
 fn listing_usernames(body: &str) -> Vec<String> {

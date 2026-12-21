@@ -8,7 +8,7 @@ Website: <https://lahak.dev> · Documentation: <https://docs.lahak.dev>
 
 ## Status
 
-Lahak is pre-1.0 (currently 0.4.0). APIs may change between minor releases
+Lahak is pre-1.0 (currently 0.5.0). APIs may change between minor releases
 while the framework stabilizes. PostgreSQL is required.
 
 ## Design goals
@@ -150,7 +150,7 @@ To create a new site:
 ```shell
 cargo install cargo-generate
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.4.0 --name my-site scaffolds/site
+  --tag v0.5.0 --name my-site scaffolds/site
 cd my-site
 cargo run -- migrate
 cargo run -- run-server

@@ -8,6 +8,8 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - Add `FilteredSelectMultiple`, a Django `filter_horizontal`-style searchable
@@ -136,7 +138,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/lahak-dev/lahak/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/lahak-dev/lahak/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/lahak-dev/lahak/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/lahak-dev/lahak/compare/v0.2.0...v0.3.0
