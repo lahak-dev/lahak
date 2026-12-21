@@ -74,7 +74,13 @@ async fn template_meta_extractor_default_settings_works(ctx: &mut TestContext) {
         html_tag.value().attr("dir")
     );
 
-    assert!(title.contains(&app_settings.site_name));
+    assert_eq!(
+        title,
+        format!(
+            "\u{2068}Lahak demo\u{2069} :: \u{2068}{}\u{2069}",
+            app_settings.site_name
+        )
+    );
 }
 
 #[tokio::test]
@@ -134,7 +140,10 @@ async fn template_meta_extractor_custom_settings_works() {
 
     assert_eq!(Some(direction), html_tag.value().attr("dir"));
 
-    assert!(title.contains(site_name));
+    assert_eq!(
+        title,
+        format!("\u{2068}Lahak demo\u{2069} :: \u{2068}{site_name}\u{2069}")
+    );
 
     drop_test_database(&settings.database, db_pool, server_handle).await;
 }

@@ -2,11 +2,12 @@
 <html lang="{{ meta.language }}" dir="{{ meta.direction }}">
 
 <head>
+  {# Isolate title parts so browser bidi keeps mixed RTL/LTR titles in order. #}
   <title>{% block title %}
       {%- for crumb in breadcrumbs.iter().rev() -%}
-      {{crumb.1}}{% if !loop.last %} :: {% endif %}
+      &#x2068;{{crumb.1}}&#x2069;{% if !loop.last %} :: {% endif %}
       {%- endfor -%}
-{% endblock %} :: {{ meta.site_name }}</title>
+{% endblock %} :: &#x2068;{{ meta.site_name }}&#x2069;</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/static/admin/js/theme.js"></script>

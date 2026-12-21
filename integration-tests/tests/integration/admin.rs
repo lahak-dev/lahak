@@ -40,6 +40,17 @@ fn without_bidi_isolates(body: &str) -> String {
     body.replace(['\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'], "")
 }
 
+fn document_title(body: &str) -> String {
+    let document = Html::parse_document(body);
+    let selector = Selector::parse("title").unwrap();
+    document
+        .select(&selector)
+        .next()
+        .unwrap()
+        .text()
+        .collect()
+}
+
 fn listing_usernames(body: &str) -> Vec<String> {
     let document = Html::parse_document(body);
     let selector = Selector::parse("table.admin-listing tbody tr td:first-child").unwrap();
@@ -309,6 +320,47 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     let body = resp.text().await.unwrap();
     assert!(body.contains("ניהול"));
     assert!(body.contains("שלום"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_titles_isolate_mixed_directions(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let user = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &user).await;
+    assert!(resp.status().is_redirection());
+
+    let site_name = &ctx.settings.application.site_name;
+    let body = client
+        .get(ctx.url(&ctx.settings.application.admin_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        document_title(&body),
+        format!("\u{2068}ניהול\u{2069} :: \u{2068}{site_name}\u{2069}")
+    );
+
+    let user_list_url = format!("{}/user/", ctx.settings.application.admin_url);
+    let body = client
+        .get(ctx.url(&user_list_url))
+        .header(ACCEPT_LANGUAGE, "he")
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(
+        document_title(&body),
+        format!(
+            "\u{2068}\u{2068}משתמשים\u{2069} :: \u{2068}ניהול\u{2069}\u{2069} :: \u{2068}{site_name}\u{2069}"
+        )
+    );
 }
 
 #[test_context(TestContext)]

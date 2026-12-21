@@ -2,7 +2,8 @@
 <!doctype html>
 <html lang="{{ meta.language }}" dir="{{ meta.direction }}">
 <head>
-  <title>{% block title %}{% endblock %} :: {{ meta.site_name }}</title>
+  {# Isolate title parts so browser bidi keeps mixed RTL/LTR titles in order. #}
+  <title>&#x2068;{% block title %}{% endblock %}&#x2069; :: &#x2068;{{ meta.site_name }}&#x2069;</title>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/js/theme.js"></script>

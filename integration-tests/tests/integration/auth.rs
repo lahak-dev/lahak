@@ -7,6 +7,7 @@ use crate::common::{
 
 use reqwest::redirect::Policy;
 use reqwest::StatusCode;
+use scraper::{Html, Selector};
 use test_context::test_context;
 
 #[test_context(TestContext)]
@@ -23,6 +24,22 @@ async fn login_page_get_works(ctx: &mut TestContext) {
     assert!(body.contains("username"));
     assert!(body.contains("password"));
     assert!(body.contains("authentication_token"));
+
+    let document = Html::parse_document(&body);
+    let title_selector = Selector::parse("title").unwrap();
+    let title: String = document
+        .select(&title_selector)
+        .next()
+        .unwrap()
+        .text()
+        .collect();
+    assert_eq!(
+        title,
+        format!(
+            "\u{2068}Login\u{2069} :: \u{2068}{}\u{2069}",
+            ctx.settings.application.site_name
+        )
+    );
 }
 
 #[test_context(TestContext)]

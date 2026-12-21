@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}
       {%- for crumb in breadcrumbs.iter().rev() -%}
-      {{crumb.1}}{% if !loop.last %} :: {% endif %}
+      &#x2068;{{crumb.1}}&#x2069;{% if !loop.last %} :: {% endif %}
       {%- endfor -%}
 {% endblock %}
 
