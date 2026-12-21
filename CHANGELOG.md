@@ -19,6 +19,10 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
   actions to admin model add/edit forms, with permission-aware visibility and
   redirects that preserve the `next` target.
 
+### Changed
+
+- Update `axum_csrf` to 0.12.0.
+
 ### Fixed
 
 - Initialize `FilteredSelectMultiple` from the server-rendered `selected`
