@@ -861,6 +861,212 @@ async fn test_admin_model_form_htmx_partial_and_redirect(ctx: &mut TestContext) 
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn test_admin_model_form_save_actions(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let admin_url = ctx.settings.application.admin_url.clone();
+    let new_url = format!("{admin_url}/group/new");
+
+    let body = client
+        .get(ctx.url(&new_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("name=\"_save\""), "{body}");
+    assert!(body.contains("Save and continue editing"), "{body}");
+    assert!(body.contains("Save and add another"), "{body}");
+
+    // An invalid submission with a non-default action still re-renders the form.
+    let token = authentication_token_from_body(&body);
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", ""),
+            ("_continue", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("id=\"admin-model-form\""), "{body}");
+    assert!(body.contains("name=\"_continue\""), "{body}");
+
+    // On the add form, continue editing goes to the new object's edit page.
+    let token = authentication_token_from_body(&body);
+    let resp = client
+        .post(ctx.url(&new_url))
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Continue Group"),
+            ("_continue", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    let group_id: uuid::Uuid = sqlx::query_scalar("SELECT id FROM lahak_groups WHERE name = $1")
+        .bind("Continue Group")
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    let edit_url = format!("{admin_url}/group/{group_id}");
+    assert_eq!(resp.headers()[LOCATION], edit_url.as_str());
+
+    // The edit page also renders all three buttons, and htmx redirects back to
+    // the same edit page after saving and continuing.
+    let edit_body = client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(edit_body.contains("name=\"_save\""), "{edit_body}");
+    assert!(edit_body.contains("name=\"_continue\""), "{edit_body}");
+    assert!(edit_body.contains("name=\"_addanother\""), "{edit_body}");
+    let token = authentication_token_from_body(&edit_body);
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-model-form")
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Continue Group Renamed"),
+            ("_continue", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert_eq!(
+        resp.headers().get("HX-Redirect").unwrap(),
+        edit_url.as_str()
+    );
+    let name: String = sqlx::query_scalar("SELECT name FROM lahak_groups WHERE id = $1")
+        .bind(group_id)
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "Continue Group Renamed");
+
+    // On the edit form, save and add another goes to the add endpoint, not the
+    // edit endpoint, and preserves the next target.
+    let next = "/admin/group/?q=Renamed";
+    let next_query_value = next_query(next);
+    let edit_with_next = format!("{edit_url}?{next_query_value}");
+    let token = get_authentication_token(&client, ctx, &edit_with_next).await;
+    let resp = client
+        .post(ctx.url(&edit_with_next))
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Continue Group Renamed"),
+            ("_addanother", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    let expected_add = format!("{admin_url}/group/new?{next_query_value}");
+    assert_eq!(resp.headers()[LOCATION], expected_add.as_str());
+
+    // Save and continue editing from an edit form preserves next.
+    let token = get_authentication_token(&client, ctx, &edit_with_next).await;
+    let resp = client
+        .post(ctx.url(&edit_with_next))
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Continue Group Renamed"),
+            ("_continue", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    assert_eq!(resp.headers()[LOCATION], edit_with_next.as_str());
+
+    // Save and add another on the add form returns to the add form.
+    let new_with_next = format!("{new_url}?{next_query_value}");
+    let token = get_authentication_token(&client, ctx, &new_with_next).await;
+    let resp = client
+        .post(ctx.url(&new_with_next))
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "Another Group"),
+            ("_addanother", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_redirection());
+    assert_eq!(resp.headers()[LOCATION], new_with_next.as_str());
+    let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lahak_groups WHERE name = $1")
+        .bind("Another Group")
+        .fetch_one(&ctx.db_pool)
+        .await
+        .unwrap();
+    assert_eq!(created, 1);
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_model_form_save_buttons_respect_permissions(ctx: &mut TestContext) {
+    let admin_url = ctx.settings.application.admin_url.clone();
+
+    // An add-only administrator sees save and add another, but not continue.
+    let adder = create_fake_user(ctx, true, false, Some(&[Permission::from("group_add")])).await;
+    let adder_client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&adder_client, ctx, &adder).await;
+    assert!(resp.status().is_redirection());
+    let new_url = format!("{admin_url}/group/new");
+    let body = adder_client
+        .get(ctx.url(&new_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("name=\"_save\""), "{body}");
+    assert!(body.contains("name=\"_addanother\""), "{body}");
+    assert!(!body.contains("name=\"_continue\""), "{body}");
+
+    // A change-only administrator sees save and continue, but not add another.
+    let group_id: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
+            .bind("Permission Group")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let changer =
+        create_fake_user(ctx, true, false, Some(&[Permission::from("group_change")])).await;
+    let changer_client = get_client(true, Some(Policy::none()));
+    let resp = get_login_response(&changer_client, ctx, &changer).await;
+    assert!(resp.status().is_redirection());
+    let edit_url = format!("{admin_url}/group/{group_id}");
+    let body = changer_client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(body.contains("name=\"_save\""), "{body}");
+    assert!(body.contains("name=\"_continue\""), "{body}");
+    assert!(!body.contains("name=\"_addanother\""), "{body}");
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn test_admin_listing_static_filters(ctx: &mut TestContext) {
     let client = get_client(true, Some(Policy::none()));
     let operator = create_fake_user(ctx, false, true, None).await;
@@ -1886,6 +2092,89 @@ async fn test_admin_user_edit_assigns_multiple_groups_without_password(ctx: &mut
         &target.password,
         &password_hash
     ));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn test_admin_continue_editing_saves_filtered_select_values(ctx: &mut TestContext) {
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(ctx, false, true, None).await;
+    let target = create_fake_user(ctx, false, false, None).await;
+    let target_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM lahak_users WHERE username = $1")
+            .bind(&target.username)
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let editors: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
+            .bind("Continue Editors")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let reviewers: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ($1) RETURNING id")
+            .bind("Continue Reviewers")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+
+    let resp = get_login_response(&client, ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let edit_url = format!("{}/user/{target_id}", ctx.settings.application.admin_url);
+    let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
+    let editors_id = editors.to_string();
+    let reviewers_id = reviewers.to_string();
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-model-form")
+        .form(&[
+            ("authentication_token", authentication_token.as_str()),
+            ("username", target.username.as_str()),
+            ("email", target.email.as_str()),
+            ("is_active", "true"),
+            ("groups", editors_id.as_str()),
+            ("groups", reviewers_id.as_str()),
+            ("_continue", "1"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    assert_eq!(
+        resp.headers().get("HX-Redirect").unwrap(),
+        edit_url.as_str()
+    );
+
+    let mut assigned: Vec<uuid::Uuid> =
+        sqlx::query_scalar("SELECT group_id FROM lahak_users_groups WHERE user_id = $1")
+            .bind(target_id)
+            .fetch_all(&ctx.db_pool)
+            .await
+            .unwrap();
+    assigned.sort();
+    let mut expected = vec![editors, reviewers];
+    expected.sort();
+    assert_eq!(assigned, expected);
+
+    let edit_body = client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        edit_body.contains(&format!("value=\"{editors_id}\" selected")),
+        "{edit_body}"
+    );
+    assert!(
+        edit_body.contains(&format!("value=\"{reviewers_id}\" selected")),
+        "{edit_body}"
+    );
 }
 
 #[test_context(TestContext)]

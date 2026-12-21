@@ -25,9 +25,13 @@
     {% endif %}
 
     <div class="admin-form-actions">
-        <button type="submit">
-            {% if is_edit %}{{ "save" | i18n::t }}{% else %}{{ action_desc }}{% endif %}
-        </button>
+        <button type="submit" name="_save" value="1">{{ "save" | i18n::t }}</button>
+        {% if show_save_continue %}
+        <button type="submit" name="_continue" value="1" class="secondary">{{ "save-and-continue-editing" | i18n::t }}</button>
+        {% endif %}
+        {% if show_save_add_another %}
+        <button type="submit" name="_addanother" value="1" class="secondary">{{ "save-and-add-another" | i18n::t }}</button>
+        {% endif %}
         {% for action in actions %}
         <a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a>
         {% endfor %}

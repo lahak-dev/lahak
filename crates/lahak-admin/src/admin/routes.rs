@@ -42,7 +42,8 @@ use lahak_core::state::AppState;
 use lahak_core::urls::UrlArgs;
 
 use super::extractors::{
-    AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminHistoryAccess, AdminListAccess,
+    AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminFormSubmission, AdminHistoryAccess,
+    AdminListAccess, SaveAction,
 };
 use super::reverse_url;
 
@@ -609,7 +610,7 @@ fn next_query_string(next: &str) -> String {
 
 /// Render the create form for an admin module.
 pub async fn admin_item_new<M: AdminCrudModule>(
-    _access: AdminAddAccess<M>,
+    AdminAddAccess { can_change, .. }: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     RawQuery(raw_query): RawQuery,
@@ -631,6 +632,8 @@ pub async fn admin_item_new<M: AdminCrudModule>(
         token.authenticity_token().unwrap(),
         next,
         None,
+        can_change,
+        true,
     );
     (token, template).into_response()
 }
@@ -638,7 +641,7 @@ pub async fn admin_item_new<M: AdminCrudModule>(
 #[allow(clippy::too_many_arguments)]
 /// Render the edit form for an admin item.
 pub async fn admin_item_edit<M: AdminCrudModule>(
-    _access: AdminChangeAccess<M>,
+    AdminChangeAccess { can_add, .. }: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     actor: AdminActor,
@@ -686,6 +689,8 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
         token.authenticity_token().unwrap(),
         next,
         history_url,
+        true,
+        can_add,
     );
     (token, template).into_response()
 }
@@ -757,6 +762,8 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     authentication_token: String,
     next: Option<String>,
     history_url: Option<String>,
+    show_save_continue: bool,
+    show_save_add_another: bool,
 ) -> AdminModelFormTemplate {
     let model_name = meta.fluent(M::META.verbose_name);
     let action_desc = if is_edit {
@@ -836,6 +843,8 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         history_url,
         delete_url,
         form_action_url,
+        show_save_continue,
+        show_save_add_another,
     }
 }
 
@@ -915,6 +924,9 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
     next: Option<&str>,
     history: Option<Arc<dyn AdminHistory>>,
     htmx: &HtmxRequestInfo,
+    save_action: SaveAction,
+    show_save_continue: bool,
+    show_save_add_another: bool,
 ) -> Response {
     let verbose_name = meta.fluent(M::META.verbose_name);
     let action = if is_edit {
@@ -959,6 +971,8 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             authentication_token,
             next.map(str::to_owned),
             history_url,
+            show_save_continue,
+            show_save_add_another,
         );
         let response = if htmx.is_fragment(ADMIN_MODEL_FORM_ID) {
             AdminModelFormPartialTemplate::from_full(template).into_response()
@@ -994,13 +1008,32 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
                 meta.fluent_with_args("model-created", args)
             };
             add_message(session, message, MessageLevel::Success).await;
-            let redirect_url = next.map(str::to_owned).unwrap_or_else(|| {
+            let next_query = next.map(next_query_string).unwrap_or_default();
+            let list_url = next.map(str::to_owned).unwrap_or_else(|| {
                 reverse_url(
                     state,
                     &route_names::changelist(M::META.model_name),
                     UrlArgs::new(),
                 )
             });
+            let edit_url = object_id.map(|id| {
+                let url = reverse_url(
+                    state,
+                    &route_names::change(M::META.model_name),
+                    UrlArgs::new().insert("item_id", id),
+                );
+                format!("{url}{next_query}")
+            });
+            let add_url = format!(
+                "{}{}",
+                reverse_url(state, &route_names::add(M::META.model_name), UrlArgs::new(),),
+                next_query
+            );
+            let redirect_url = match save_action {
+                SaveAction::Save => list_url,
+                SaveAction::Continue => edit_url.unwrap_or(list_url),
+                SaveAction::AddAnother => add_url,
+            };
             let response = if htmx.is_request() {
                 (HxRedirect(redirect_url), "").into_response()
             } else {
@@ -1103,7 +1136,7 @@ pub async fn admin_item_delete<M: AdminCrudModule>(
 #[allow(clippy::too_many_arguments)]
 /// Handle the create form submission.
 pub async fn admin_item_add_post<M: AdminCrudModule>(
-    _access: AdminAddAccess<M>,
+    AdminAddAccess { can_change, .. }: AdminAddAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
@@ -1113,7 +1146,10 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
     hx_request: HxRequest,
     hx_boosted: HxBoosted,
     hx_target: HxTarget,
-    CsrfProtectedForm(form): CsrfProtectedForm<M::AddForm>,
+    AdminFormSubmission {
+        form,
+        action: save_action,
+    }: AdminFormSubmission<M::AddForm>,
 ) -> Response {
     let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let requested_next = next_param(raw_query.as_deref());
@@ -1129,6 +1165,9 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
         next.as_deref(),
         history.map(|Extension(history)| history),
         &htmx,
+        save_action,
+        can_change,
+        true,
     )
     .await
 }
@@ -1136,7 +1175,7 @@ pub async fn admin_item_add_post<M: AdminCrudModule>(
 #[allow(clippy::too_many_arguments)]
 /// Handle the edit form submission.
 pub async fn admin_item_edit_post<M: AdminCrudModule>(
-    _access: AdminChangeAccess<M>,
+    AdminChangeAccess { can_add, .. }: AdminChangeAccess<M>,
     State(state): State<AppState>,
     meta: TemplateMeta,
     session: Session,
@@ -1147,7 +1186,10 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
     hx_request: HxRequest,
     hx_boosted: HxBoosted,
     hx_target: HxTarget,
-    CsrfProtectedForm(form): CsrfProtectedForm<M::EditForm>,
+    AdminFormSubmission {
+        form,
+        action: save_action,
+    }: AdminFormSubmission<M::EditForm>,
 ) -> Response {
     let htmx = HtmxRequestInfo::from_extractors(hx_request, hx_boosted, hx_target);
     let requested_next = next_param(raw_query.as_deref());
@@ -1163,6 +1205,9 @@ pub async fn admin_item_edit_post<M: AdminCrudModule>(
         next.as_deref(),
         history.map(|Extension(history)| history),
         &htmx,
+        save_action,
+        true,
+        can_add,
     )
     .await
 }

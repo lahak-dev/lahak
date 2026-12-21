@@ -15,6 +15,16 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
   fallback. It is localized, RTL-aware, and re-initializes after htmx swaps.
 - Use `FilteredSelectMultiple` for the built-in admin user group/permission and
   group permission fields.
+- Add Django-style **Save and continue editing** and **Save and add another**
+  actions to admin model add/edit forms, with permission-aware visibility and
+  redirects that preserve the `next` target.
+
+### Fixed
+
+- Initialize `FilteredSelectMultiple` from the server-rendered `selected`
+  attributes instead of live option state so browser form-state restoration
+  after same-URL navigation (such as save and continue editing) does not clear
+  or desynchronize selected options.
 
 ## [0.4.0] - 2026-12-20
 

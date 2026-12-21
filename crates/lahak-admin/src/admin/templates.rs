@@ -141,6 +141,10 @@ pub struct AdminModelFormTemplate {
     pub delete_url: Option<String>,
     /// URL the form submits to, including any preserved `next` query.
     pub form_action_url: String,
+    /// Whether to show the "Save and continue editing" button.
+    pub show_save_continue: bool,
+    /// Whether to show the "Save and add another" button.
+    pub show_save_add_another: bool,
 }
 
 /// Partial template for an admin model form, returned to htmx swaps.
@@ -171,6 +175,10 @@ pub struct AdminModelFormPartialTemplate {
     pub delete_url: Option<String>,
     /// URL the form submits to, including any preserved `next` query.
     pub form_action_url: String,
+    /// Whether to show the "Save and continue editing" button.
+    pub show_save_continue: bool,
+    /// Whether to show the "Save and add another" button.
+    pub show_save_add_another: bool,
 }
 
 impl AdminModelFormPartialTemplate {
@@ -189,6 +197,8 @@ impl AdminModelFormPartialTemplate {
             history_url: template.history_url,
             delete_url: template.delete_url,
             form_action_url: template.form_action_url,
+            show_save_continue: template.show_save_continue,
+            show_save_add_another: template.show_save_add_another,
         }
     }
 }

@@ -142,7 +142,10 @@
     originalOptions.forEach((option, index) => optionOrder.set(option, index));
 
     for (const option of originalOptions) {
-      const wasSelected = option.selected;
+      // Use the server-rendered state rather than the live property: browsers
+      // may restore stale form state over the response when navigating back to
+      // the same URL, and the live property after enhancement is always false.
+      const wasSelected = option.defaultSelected;
       option.selected = false;
       if (wasSelected) {
         chosenSelect.append(option);
