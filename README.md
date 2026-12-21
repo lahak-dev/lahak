@@ -205,9 +205,11 @@ cargo check -p lahak-demo --no-default-features
 ```
 
 The demo website lives in `apps/demo-site`; the reusable framework components
-are workspace crates under `crates/`. To run the demo website:
+are workspace crates under `crates/`. To run the demo website with automatic
+rebuilds, install [`cargo-watch`](https://crates.io/crates/cargo-watch) and run:
 
 ```shell
+cargo install cargo-watch
 cargo watch -x 'run -p lahak-demo -- run-server'
 ```
 

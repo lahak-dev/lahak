@@ -21,6 +21,14 @@ cargo run -- run-server
 
 The site listens at <http://127.0.0.1:8000>.
 
+For automatic rebuilds during development, install
+[`cargo-watch`](https://crates.io/crates/cargo-watch) and run:
+
+```shell
+cargo install cargo-watch
+cargo watch -x 'run -- run-server'
+```
+
 To use Lahak without the admin site, build with:
 
 ```shell
