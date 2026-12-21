@@ -326,10 +326,10 @@ The standard handlers validate forms, preserve invalid input when redisplaying
 it, and use `CsrfProtectedForm` for submissions. Load initial choices in
 `get_add_form` and `get_edit_form`; `AdminForm::prepare` can refresh choices or
 other data after validation fails. Multiple-choice fields declare their choices
-with `#[widget(CheckboxSelectMultiple::new(), options = "choices_field")]`
-and a `Choices` field for the choices; the choices field is skipped
-automatically. `AdminForm::prepare` populates dynamic choices before
-validation. It receives the item ID, so it can also rebuild item-specific
+with `#[widget(FilteredSelectMultiple::new(), options = "choices_field")]`
+(or `CheckboxSelectMultiple::new()` for compact lists) and a `Choices` field
+for the choices; the choices field is skipped automatically.
+`AdminForm::prepare` populates dynamic choices before validation. It receives the item ID, so it can also rebuild item-specific
 values such as read-only displays and links. See
 [Widgets](forms/widgets.md#multiple-values-and-choices). See
 [Forms](forms.md) for the form lifecycle and [CSRF Protection](csrf.md) for the

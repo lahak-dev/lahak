@@ -1,8 +1,8 @@
 use lahak_auth::forms::{LoginForm, NewUserForm};
 use lahak_core::forms::CsrfProtected;
 use lahak_core::forms::{
-    CheckboxInput, CheckboxSelectMultiple, FormErrors, LahakForm, NumberInput, SelectMultiple,
-    TextInput,
+    CheckboxInput, CheckboxSelectMultiple, FilteredSelectMultiple, FormErrors, LahakForm,
+    NumberInput, SelectMultiple, TextInput,
 };
 use validator::Validate;
 
@@ -157,6 +157,40 @@ fn inferred_widget_types_are_exposed_by_the_form() {
     let _: TextInput = TextInput::new();
     let _: CheckboxInput = CheckboxInput::new();
     let _: NumberInput = NumberInput::new();
+}
+
+#[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]
+struct FilteredChoiceForm {
+    #[widget(FilteredSelectMultiple::new(), options = "choices")]
+    values: Vec<String>,
+    choices: Vec<(String, String)>,
+    _form_errors: Option<FormErrors>,
+}
+
+#[test]
+fn filtered_multiple_choice_values_are_validated() {
+    let mut form = FilteredChoiceForm {
+        values: vec!["one".to_owned()],
+        choices: vec![("one".to_owned(), "One".to_owned())],
+        ..FilteredChoiceForm::default()
+    };
+
+    assert!(form.is_valid());
+
+    let mut form = FilteredChoiceForm {
+        values: vec!["injected".to_owned()],
+        choices: vec![("one".to_owned(), "One".to_owned())],
+        ..FilteredChoiceForm::default()
+    };
+
+    assert!(!form.is_valid());
+    assert!(form
+        .errors()
+        .is_some_and(|errors| errors.contains_key("values")));
+
+    let fields = form.fields();
+    let values = fields.iter().find(|field| field.name == "values").unwrap();
+    assert_eq!(values.widget.name(), "FilteredSelectMultiple");
 }
 
 #[derive(Debug, Default, lahak_derive::LahakForm, validator::Validate)]

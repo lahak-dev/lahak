@@ -12,8 +12,9 @@ pub mod widgets;
 pub use widgets::{
     render_non_field_errors, Attrs, BoundField, CheckboxInput, CheckboxSelectMultiple, Choices,
     ChoicesSource, ColorInput, DateInput, DateTimeInput, DisplayText, EmailInput, FileInput,
-    HiddenInput, Media, NumberInput, PasswordInput, RadioSelect, RangeInput, SearchInput, Select,
-    SelectMultiple, TelInput, TextInput, Textarea, TimeInput, URLInput, Widget,
+    FilteredSelectMultiple, HiddenInput, Media, NumberInput, PasswordInput, RadioSelect,
+    RangeInput, SearchInput, Select, SelectMultiple, TelInput, TextInput, Textarea, TimeInput,
+    URLInput, Widget,
 };
 
 /// Validation errors keyed by field name.

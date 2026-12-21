@@ -587,6 +587,62 @@ impl Widget for SelectMultiple {
     }
 }
 
+/// A multiple-choice widget with a filterable, two-pane selector.
+///
+/// Mirrors Django's `filter_horizontal` admin widget. The server renders a
+/// regular `<select multiple>` so the field still works without JavaScript;
+/// the bundled script enhances it into side-by-side Available and Chosen lists
+/// with a filter input and add/remove controls.
+#[derive(Clone, Debug, Default)]
+pub struct FilteredSelectMultiple {
+    attrs: Attrs,
+}
+
+impl_widget_attrs!(FilteredSelectMultiple);
+
+impl Widget for FilteredSelectMultiple {
+    fn name(&self) -> &'static str {
+        "FilteredSelectMultiple"
+    }
+
+    fn render_control(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let field_label = meta.fluent(&field.label);
+        let available_label = meta.fluent_with_args(
+            "filtered-select-available",
+            crate::i18n_args!("field" => field_label.clone()),
+        );
+        let chosen_label = meta.fluent_with_args(
+            "filtered-select-chosen",
+            crate::i18n_args!("field" => field_label),
+        );
+
+        FilteredSelectTemplate {
+            field,
+            attrs: &self.attrs,
+            available_label,
+            chosen_label,
+            filter_label: meta.fluent("filtered-select-filter"),
+            filter_placeholder: meta.fluent("filtered-select-filter-placeholder"),
+            add_label: meta.fluent("filtered-select-add"),
+            remove_label: meta.fluent("filtered-select-remove"),
+            required_message: meta.fluent("filtered-select-required"),
+        }
+        .render()
+        .expect("filtered select widget template")
+    }
+
+    fn render(&self, field: &BoundField<'_>, meta: &TemplateMeta) -> String {
+        let control = self.render_control(field, meta);
+        render_group_layout(field, control, meta)
+    }
+
+    fn media(&self) -> Media {
+        Media::new()
+            .with_css("/css/filtered-select.min.css")
+            .with_js("/js/filtered-select.js")
+    }
+}
+
 /// A group of radio buttons for single-choice fields.
 #[derive(Clone, Debug, Default)]
 pub struct RadioSelect {
@@ -813,6 +869,20 @@ struct CheckboxFieldTemplate<'a> {
 }
 
 #[derive(Template)]
+#[template(path = "form/_filtered_select.html")]
+struct FilteredSelectTemplate<'a> {
+    field: &'a BoundField<'a>,
+    attrs: &'a Attrs,
+    available_label: String,
+    chosen_label: String,
+    filter_label: String,
+    filter_placeholder: String,
+    add_label: String,
+    remove_label: String,
+    required_message: String,
+}
+
+#[derive(Template)]
 #[template(path = "form/_group_field.html")]
 struct GroupFieldTemplate<'a> {
     field: &'a BoundField<'a>,
@@ -1032,6 +1102,85 @@ mod tests {
         let html = field.render(&test_meta());
 
         assert!(html.contains("class=\"help-text\">name-help</small>"));
+    }
+
+    #[test]
+    fn filtered_select_renders_options_selected_values_and_labels() {
+        let mut field = field(FilteredSelectMultiple::new());
+        field.label = "tags".to_owned();
+        field.options = vec![
+            ("one".to_owned(), "One".to_owned()),
+            ("two".to_owned(), "Two".to_owned()),
+        ];
+        field.selected_values = vec!["two".to_owned()];
+
+        let html = field.render(&test_meta());
+
+        assert!(html.contains("<fieldset>"));
+        assert!(html.contains("<legend>tags</legend>"));
+        assert!(html.contains("data-filtered-select"));
+        assert!(html.contains("name=\"name\""));
+        assert!(html.contains("multiple"));
+        assert!(html.contains("value=\"one\""));
+        assert!(html.contains("value=\"two\" selected"));
+        assert!(
+            html.contains("data-label-available=\"Available \u{2068}tags\u{2069}\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("data-label-chosen=\"Chosen \u{2068}tags\u{2069}\""),
+            "{html}"
+        );
+        assert!(html.contains("data-label-filter=\"Filter\""), "{html}");
+        assert!(
+            html.contains("data-label-filter-placeholder=\"Filter…\""),
+            "{html}"
+        );
+        assert!(html.contains("data-label-add=\"Add selected\""), "{html}");
+        assert!(
+            html.contains("data-label-remove=\"Remove selected\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("data-label-required=\"Select at least one option.\""),
+            "{html}"
+        );
+        assert!(html.contains("required"));
+    }
+
+    #[test]
+    fn filtered_select_escapes_option_values_and_labels() {
+        let malicious_value =
+            "\" onmouseover=\"alert(1)\" data-x=\"<script>alert(2)</script>".to_owned();
+        let malicious_label = "<img src=x onerror=alert(3)>".to_owned();
+        let mut field = field(FilteredSelectMultiple::new());
+        field.options = vec![(malicious_value.clone(), malicious_label.clone())];
+        field.selected_values = vec![malicious_value];
+
+        let html = field.render(&test_meta());
+
+        assert!(!html.contains("<script>"), "{html}");
+        assert!(!html.contains("<img"), "{html}");
+        assert!(!html.contains("onmouseover=\"alert"), "{html}");
+        assert!(
+            html.contains("&#60;script&#62;alert(2)&#60;/script&#62;"),
+            "{html}"
+        );
+        assert!(
+            html.contains("&#60;img src=x onerror=alert(3)&#62;"),
+            "{html}"
+        );
+        assert!(
+            html.contains("value=\"&#34; onmouseover=&#34;alert(1)"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn filtered_select_declares_media() {
+        let media = FilteredSelectMultiple::new().media();
+        assert_eq!(media.css, vec!["/css/filtered-select.min.css".to_owned()]);
+        assert_eq!(media.js, vec!["/js/filtered-select.js".to_owned()]);
     }
 
     #[test]

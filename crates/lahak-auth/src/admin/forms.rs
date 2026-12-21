@@ -3,7 +3,7 @@ use serde::Deserialize;
 use validator::Validate;
 
 use crate::forms::validate_username;
-use lahak_core::forms::{CheckboxSelectMultiple, Choices, DisplayText, FormErrors, PasswordInput};
+use lahak_core::forms::{Choices, DisplayText, FilteredSelectMultiple, FormErrors, PasswordInput};
 
 /// Admin form for creating a new user.
 ///
@@ -91,7 +91,7 @@ pub struct AdminUserFormEdit {
     #[widget(label = "superuser-status", help_text = "is-superuser-help")]
     pub is_superuser: bool,
     #[widget(
-        CheckboxSelectMultiple::new(),
+        FilteredSelectMultiple::new(),
         label = "groups",
         options = "group_options",
         help_text = "groups-help",
@@ -102,7 +102,7 @@ pub struct AdminUserFormEdit {
     /// Available group choices.
     pub group_options: Choices,
     #[widget(
-        CheckboxSelectMultiple::new(),
+        FilteredSelectMultiple::new(),
         label = "user-permissions",
         options = "permission_options",
         help_text = "user-permissions-help",
@@ -175,7 +175,7 @@ pub struct AdminGroupForm {
     #[validate(length(min = 1, max = 250))]
     pub name: String,
     #[widget(
-        CheckboxSelectMultiple::new(),
+        FilteredSelectMultiple::new(),
         label = "permissions",
         options = "permission_options",
         required = false

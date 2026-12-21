@@ -1,0 +1,24 @@
+<div class="filtered-select"
+     data-filtered-select
+     data-label-available="{{ available_label }}"
+     data-label-chosen="{{ chosen_label }}"
+     data-label-filter="{{ filter_label }}"
+     data-label-filter-placeholder="{{ filter_placeholder }}"
+     data-label-add="{{ add_label }}"
+     data-label-remove="{{ remove_label }}"
+     data-label-required="{{ required_message }}">
+    <select
+        id="{{ field.id }}"
+        name="{{ field.name }}"
+        multiple
+        {%- if field.use_required_attribute() %} required{%- endif %}
+        {%- if field.disabled %} disabled{%- endif %}
+        {%- if field.readonly %} readonly{%- endif %}
+        {%- if field.has_errors() %} aria-invalid="true"{%- endif %}
+        {%- for (attr_name, attr_value) in attrs.pairs() %} {{ attr_name }}="{{ attr_value }}"{%- endfor -%}
+    >
+        {%- for (value, label) in field.options %}
+        <option value="{{ value }}"{% if field.is_selected(value) %} selected{% endif %}>{{ label }}</option>
+        {%- endfor %}
+    </select>
+</div>

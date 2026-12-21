@@ -29,6 +29,7 @@ belong to the form and are supplied to the widget at render time.
 | `Textarea` | `<textarea>` |
 | `Select` | single `<select>` |
 | `SelectMultiple` | `<select multiple>` |
+| `FilteredSelectMultiple` | searchable, two-pane multiple select |
 | `RadioSelect` | a radio group |
 | `CheckboxSelectMultiple` | a checkbox group |
 
@@ -101,6 +102,18 @@ pub account_id: String,
 `CheckboxSelectMultiple` never emits the HTML `required` attribute. On
 same-named checkboxes the attribute would require every checkbox to be checked,
 not at least one. Validate a minimum selection in form validation instead.
+
+`FilteredSelectMultiple` mirrors Django's `filter_horizontal` admin widget. It
+renders a regular `<select multiple>` so the field still works without
+JavaScript, then enhances it into Available and Chosen lists with a filter
+input. The framework's base templates load the widget's CSS and JavaScript,
+and `form.media()` also exposes them for custom base templates. Use it when a
+choice list is long enough that scanning a checkbox grid becomes tedious:
+
+```rust,ignore
+#[widget(FilteredSelectMultiple::new(), options = "group_options")]
+pub groups: Vec<String>,
+```
 
 ## Widget inference
 

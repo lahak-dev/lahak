@@ -303,6 +303,8 @@ async fn test_admin_index_page_superuser(ctx: &mut TestContext) {
     assert!(body.contains("/static/admin/css/base.min.css"));
     assert!(body.contains("/static/admin/js/theme.js"));
     assert!(body.contains("/static/admin/js/htmx.min.js"));
+    assert!(body.contains("/static/admin/js/filtered-select.js"));
+    assert!(body.contains("/static/admin/css/filtered-select.min.css"));
     assert!(body.contains("hx-boost=\"true\""));
     assert!(body.contains("data-theme-toggle"));
     assert!(!body.contains("href=\"/css/pico.min.css\""));
@@ -1741,6 +1743,11 @@ async fn test_admin_user_change_password_action_requires_change_permission(ctx: 
     assert!(edit_body.contains("<summary>Personal info</summary>"));
     assert!(edit_body.contains("Personal info"));
     assert!(edit_body.contains("Permissions"));
+    assert!(edit_body.contains("data-filtered-select"));
+    assert!(
+        edit_body.matches("data-filtered-select").count() >= 2,
+        "groups and user permissions should use filtered multi-selects: {edit_body}"
+    );
     assert!(edit_body.contains("Important dates"));
     assert!(edit_body.contains("********"));
     assert!(edit_body.contains(&format!("href=\"{edit_url}/change-password\"")));
@@ -2132,7 +2139,8 @@ async fn test_admin_group_crud_and_delete_cascades_relationships(ctx: &mut TestC
         .await
         .unwrap();
     assert!(edit_body.contains("name=\"permissions\""));
-    assert!(edit_body.contains("value=\"group_view\" checked"));
+    assert!(edit_body.contains("data-filtered-select"));
+    assert!(edit_body.contains("<option value=\"group_view\" selected>"));
     let authentication_token = get_authentication_token(&client, ctx, &edit_url).await;
     let resp = client
         .post(ctx.url(&edit_url))

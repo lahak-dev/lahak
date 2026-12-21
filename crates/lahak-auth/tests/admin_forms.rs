@@ -139,7 +139,7 @@ fn admin_user_form_renders_group_choices() {
         .find(|field| field.name == "groups")
         .expect("groups field should be rendered");
 
-    assert_eq!(groups.widget.name(), "CheckboxSelectMultiple");
+    assert_eq!(groups.widget.name(), "FilteredSelectMultiple");
     assert_eq!(groups.options, form.group_options.0);
     assert_eq!(groups.selected_values, form.groups);
 }
@@ -269,7 +269,7 @@ fn admin_group_form_renders_permission_choices() {
         .find(|field| field.name == "permissions")
         .expect("permissions field should be rendered");
 
-    assert_eq!(permissions.widget.name(), "CheckboxSelectMultiple");
+    assert_eq!(permissions.widget.name(), "FilteredSelectMultiple");
     assert_eq!(permissions.options, form.permission_options.0);
     assert_eq!(permissions.selected_values, form.permissions);
     assert!(fields

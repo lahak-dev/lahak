@@ -8,6 +8,14 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Add `FilteredSelectMultiple`, a Django `filter_horizontal`-style searchable
+  two-pane multiple-select widget with bundled CSS and JavaScript and a no-JS
+  fallback. It is localized, RTL-aware, and re-initializes after htmx swaps.
+- Use `FilteredSelectMultiple` for the built-in admin user group/permission and
+  group permission fields.
+
 ## [0.4.0] - 2026-12-20
 
 ### Changed
