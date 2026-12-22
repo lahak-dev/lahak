@@ -23,3 +23,17 @@ lahak-assets-build = "{{lahak_version}}"
 
 [dependencies]
 lahak = { version = "{{lahak_version}}", default-features = false }
+
+# Keep debug builds fast while retaining line tables for useful backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies do not need debug info during development.
+[profile.dev.package."*"]
+debug = false
+
+# Improve runtime performance for deployment builds.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

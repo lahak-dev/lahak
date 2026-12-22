@@ -24,6 +24,10 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
   them without direct dependencies.
 - The site scaffold and demo site now depend only on `lahak` (the scaffold
   still uses `lahak-assets-build` in its build script).
+- Tune development and release build profiles: debug builds retain line tables
+  only and omit dependency debug info for faster compiles and links, while
+  release builds use ThinLTO with a single codegen unit for better runtime
+  performance. The site scaffold includes the same profiles.
 
 ## [0.7.0] - 2026-12-22
 

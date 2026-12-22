@@ -19,3 +19,17 @@ homepage = "https://lahak.dev"
 documentation = "https://docs.lahak.dev"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
+
+# Keep debug builds fast while retaining line tables for useful backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies do not need debug info during development.
+[profile.dev.package."*"]
+debug = false
+
+# Improve runtime performance for deployment builds.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
