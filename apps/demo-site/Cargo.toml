@@ -23,4 +23,4 @@ default = ["admin"]
 admin = ["lahak/admin"]
 
 [dependencies]
-lahak = { path = "../../crates/lahak", version = "0.8.0", default-features = false }
+lahak = { path = "../../crates/lahak", version = "0.9.0", default-features = false }

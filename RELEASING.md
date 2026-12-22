@@ -1,6 +1,6 @@
 # Releasing
 
-This is the checklist for a Lahak release. The current release is `0.8.0`.
+This is the checklist for a Lahak release. The current release is `0.9.0`.
 
 ## Pre-flight
 
@@ -46,8 +46,8 @@ Run `cargo publish --dry-run -p <crate>` first if you want a local check.
 ## Tag and release
 
 ```shell
-git tag -a v0.8.0 -m "Lahak 0.8.0"
-git push origin v0.8.0
+git tag -a v0.9.0 -m "Lahak 0.9.0"
+git push origin v0.9.0
 ```
 
 Create a GitHub release from the tag, using the matching `CHANGELOG.md`
@@ -60,7 +60,7 @@ crates (not local paths):
 
 ```shell
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.8.0 --name smoke-test scaffolds/site
+  --tag v0.9.0 --name smoke-test scaffolds/site
 cd smoke-test
 cargo run -- migrate
 cargo run -- run-server
