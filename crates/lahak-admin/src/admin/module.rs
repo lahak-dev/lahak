@@ -247,31 +247,42 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     /// site" link. The default returns `None`, so no link is shown and the
     /// feature is opt-in. The hook runs only on edit pages, never on add pages.
     ///
-    /// Build the URL from a named route, for example:
+    /// `form` is the persisted edit form loaded by [`Self::get_edit_form`] on
+    /// a normal edit-page render. When the form is re-rendered after a
+    /// validation error, only the submitted form is available, so `form` is
+    /// `None`; return `None` or look up persisted data from `state` if a link
+    /// should still be shown in that case.
+    ///
+    /// Build the URL from a named route using fields from the loaded form, for
+    /// example:
     ///
     /// ```rust,ignore
     /// async fn view_on_site_url(
     ///     state: &AppState,
     ///     _meta: &TemplateMeta,
-    ///     id: &str,
+    ///     _id: &str,
+    ///     form: Option<&Self::EditForm>,
     /// ) -> Result<Option<Url>, AdminError> {
+    ///     let Some(form) = form else {
+    ///         return Ok(None);
+    ///     };
     ///     state
     ///         .urls
-    ///         .reverse("blog:post_detail", url_args!("post_id" => id))
+    ///         .reverse("blog:post_detail", url_args!("slug" => form.slug.as_str()))
     ///         .map(Some)
     ///         .map_err(AdminError::internal)
     /// }
     /// ```
     ///
-    /// Modules that need data other than the admin item ID, such as a slug,
-    /// can load it from `state` before reversing the route. Admin requests are
-    /// not language-prefixed; projects with language-prefixed public URLs can
-    /// use [`TemplateMeta::reverse_for_language`] with `meta.language` when
-    /// the link should use the current admin language.
+    /// Admin requests are not language-prefixed; projects with
+    /// language-prefixed public URLs can use
+    /// [`TemplateMeta::reverse_for_language`] with `meta.language` when the
+    /// link should use the current admin language.
     async fn view_on_site_url(
         _state: &AppState,
         _meta: &TemplateMeta,
         _id: &str,
+        _form: Option<&Self::EditForm>,
     ) -> Result<Option<Url>, AdminError> {
         Ok(None)
     }

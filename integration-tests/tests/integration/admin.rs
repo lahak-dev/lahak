@@ -3125,7 +3125,7 @@ const VIEW_ON_SITE_META: AdminMeta = AdminMeta::builder("viewonitem")
 #[serde(default)]
 struct ViewOnSiteForm {
     authentication_token: String,
-    #[validate(length(min = 1))]
+    #[validate(length(min = 1, max = 5))]
     name: String,
     #[serde(skip)]
     _form_errors: Option<lahak::core::forms::FormErrors>,
@@ -3164,17 +3164,25 @@ impl AdminCrudModule for ViewOnSiteAdmin {
         _state: &AppState,
         _id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
-        Ok(Some(ViewOnSiteForm::default()))
+        Ok(Some(ViewOnSiteForm {
+            name: "persisted".to_owned(),
+            ..ViewOnSiteForm::default()
+        }))
     }
 
     async fn view_on_site_url(
         state: &AppState,
         _meta: &TemplateMeta,
         id: &str,
+        form: Option<&Self::EditForm>,
     ) -> Result<Option<Url>, AdminError> {
+        let item_id = form
+            .map(|form| form.name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(id);
         state
             .urls
-            .reverse("viewsite:item_detail", url_args!("item_id" => id))
+            .reverse("viewsite:item_detail", url_args!("item_id" => item_id))
             .map(Some)
             .map_err(AdminError::internal)
     }
@@ -3216,7 +3224,7 @@ async fn test_admin_view_on_site_link() {
         .next()
         .expect("missing view-on-site link");
     assert_eq!(link.text().collect::<String>(), "View on site");
-    assert_eq!(link.value().attr("href"), Some("/items/42"));
+    assert_eq!(link.value().attr("href"), Some("/items/persisted"));
     assert_eq!(link.value().attr("hx-boost"), Some("false"));
 
     let new_url = format!("{admin_url}/viewonitem/new");
@@ -3248,7 +3256,10 @@ async fn test_admin_view_on_site_link() {
 
     let resp = client
         .post(ctx.url(&edit_url))
-        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "submitted"),
+        ])
         .send()
         .await
         .unwrap();
@@ -3262,7 +3273,10 @@ async fn test_admin_view_on_site_link() {
         .post(ctx.url(&edit_url))
         .header("HX-Request", "true")
         .header("HX-Target", "admin-model-form")
-        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .form(&[
+            ("authentication_token", token.as_str()),
+            ("name", "submitted"),
+        ])
         .send()
         .await
         .unwrap();

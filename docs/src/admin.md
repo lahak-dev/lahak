@@ -378,24 +378,37 @@ and only appears on edit pages, never on add pages:
 async fn view_on_site_url(
     state: &AppState,
     _meta: &TemplateMeta,
-    id: &str,
+    _id: &str,
+    form: Option<&Self::EditForm>,
 ) -> Result<Option<lahak::core::urls::Url>, AdminError> {
+    let Some(form) = form else {
+        return Ok(None);
+    };
     state
         .urls
-        .reverse("blog:post_detail", lahak::url_args!("post_id" => id))
+        .reverse(
+            "blog:post_detail",
+            lahak::url_args!("slug" => form.slug.as_str()),
+        )
         .map(Some)
         .map_err(AdminError::internal)
 }
 ```
 
-The hook runs after object authorization and can load data such as a slug from
-`state` when the public route does not use the admin item ID directly. Admin
-routes are not language-prefixed, so projects with
-`i18n.language_prefix = "optional"` or `"required"` can use
-`meta.reverse_for_language(&meta.language, ...)` when the link should point to
-the current admin language's public page; otherwise reverse the canonical
-route. The link opts out of htmx boosting so it navigates to the public page
-normally.
+On a normal edit-page render, `form` is the persisted edit form loaded by
+`get_edit_form`, so the hook can derive the URL from fields such as a slug,
+publish date, or page kind without querying the database again. When a
+submitted form is re-rendered after a validation error, only the submitted
+values are available, so `form` is `None`; returning `None` hides the link in
+that case, while modules that need the link there can look up persisted data
+from `state`.
+
+The hook runs after object authorization. Admin routes are not
+language-prefixed, so projects with `i18n.language_prefix = "optional"` or
+`"required"` can use `meta.reverse_for_language(&meta.language, ...)` when the
+link should point to the current admin language's public page; otherwise
+reverse the canonical route. The link opts out of htmx boosting so it navigates
+to the public page normally.
 
 ## Custom actions and routes
 

@@ -8,6 +8,14 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Changed
+
+- Pass the loaded edit form to `AdminCrudModule::view_on_site_url` as
+  `Option<&Self::EditForm>` so modules can build the public URL from existing
+  form data instead of querying the item again. The argument is `None` when
+  re-rendering after a validation error, since only the submitted form is
+  available then.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

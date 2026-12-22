@@ -680,7 +680,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
             UrlArgs::new().insert("item_id", &item_id),
         )
     });
-    let view_on_site_url = match M::view_on_site_url(&state, &meta, &item_id).await {
+    let view_on_site_url = match M::view_on_site_url(&state, &meta, &item_id, form.as_ref()).await {
         Ok(url) => url.map(Url::into_string),
         Err(error) => return error.into_response(),
     };
@@ -971,7 +971,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
         };
         let view_on_site_url = if is_edit {
             match item_id {
-                Some(id) => match M::view_on_site_url(state, &meta, id).await {
+                Some(id) => match M::view_on_site_url(state, &meta, id, None).await {
                     Ok(url) => url.map(Url::into_string),
                     Err(error) => return error.into_response(),
                 },
