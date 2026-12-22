@@ -69,6 +69,7 @@ action-added = Added
 action-changed = Changed
 action-deleted = Deleted
 history = History
+view-on-site = View on site
 history-for = Change history: {$item}
 no-history = This object doesn't have a change history. It probably wasn't added via this admin site.
 date-time = Date/time

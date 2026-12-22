@@ -39,7 +39,7 @@ use lahak_core::forms::{CsrfForm, LahakForm};
 use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
-use lahak_core::urls::UrlArgs;
+use lahak_core::urls::{Url, UrlArgs};
 
 use super::extractors::{
     AdminAddAccess, AdminChangeAccess, AdminDeleteAccess, AdminFormSubmission, AdminHistoryAccess,
@@ -632,6 +632,7 @@ pub async fn admin_item_new<M: AdminCrudModule>(
         token.authenticity_token().unwrap(),
         next,
         None,
+        None,
         can_change,
         true,
     );
@@ -679,6 +680,10 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
             UrlArgs::new().insert("item_id", &item_id),
         )
     });
+    let view_on_site_url = match M::view_on_site_url(&state, &meta, &item_id).await {
+        Ok(url) => url.map(Url::into_string),
+        Err(error) => return error.into_response(),
+    };
     let template = render_form::<M, M::EditForm>(
         &state,
         meta,
@@ -689,6 +694,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
         token.authenticity_token().unwrap(),
         next,
         history_url,
+        view_on_site_url,
         true,
         can_add,
     );
@@ -762,6 +768,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
     authentication_token: String,
     next: Option<String>,
     history_url: Option<String>,
+    view_on_site_url: Option<String>,
     show_save_continue: bool,
     show_save_add_another: bool,
 ) -> AdminModelFormTemplate {
@@ -841,6 +848,7 @@ fn render_form<M: AdminCrudModule, F: AdminForm>(
         authentication_token,
         next_query,
         history_url,
+        view_on_site_url,
         delete_url,
         form_action_url,
         show_save_continue,
@@ -961,6 +969,17 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
         } else {
             None
         };
+        let view_on_site_url = if is_edit {
+            match item_id {
+                Some(id) => match M::view_on_site_url(state, &meta, id).await {
+                    Ok(url) => url.map(Url::into_string),
+                    Err(error) => return error.into_response(),
+                },
+                None => None,
+            }
+        } else {
+            None
+        };
         let template = render_form::<M, F>(
             state,
             meta,
@@ -971,6 +990,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
             authentication_token,
             next.map(str::to_owned),
             history_url,
+            view_on_site_url,
             show_save_continue,
             show_save_add_another,
         );

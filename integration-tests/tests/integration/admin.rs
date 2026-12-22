@@ -10,10 +10,13 @@ use lahak::admin::admin::list::{
     apply_date_filter, AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions,
     DateSelection, ListPage, ListQuery,
 };
-use lahak::admin::admin::module::{AdminCrudModule, NoAdminForm};
+use lahak::admin::admin::module::{AdminCrudModule, AdminForm, AdminSubmitResult, NoAdminForm};
 use lahak::core::admin::AdminMeta;
 use lahak::core::app::AppRegistration;
+use lahak::core::extractors::TemplateMeta;
 use lahak::core::state::AppState;
+use lahak::core::urls::{RouteManifest, Url};
+use lahak::url_args;
 use lahak_demo::auth::models::Permission;
 use reqwest::header::{ACCEPT_LANGUAGE, LOCATION};
 use reqwest::{redirect::Policy, StatusCode};
@@ -3105,4 +3108,171 @@ async fn test_admin_history_survives_user_deletion(ctx: &mut TestContext) {
         .unwrap();
     assert!(body.contains("Unknown user"), "{body}");
     assert!(body.contains("Changed"), "{body}");
+}
+
+struct ViewOnSiteAdmin;
+
+const VIEW_ON_SITE_META: AdminMeta = AdminMeta::builder("viewonitem")
+    .verbose_name("View On Item")
+    .verbose_name_plural("View On Items")
+    .group_title("Tests")
+    .list_columns(&["name"])
+    .build();
+
+#[derive(
+    Default, serde::Deserialize, lahak::CsrfProtected, lahak::LahakForm, validator::Validate,
+)]
+#[serde(default)]
+struct ViewOnSiteForm {
+    authentication_token: String,
+    #[validate(length(min = 1))]
+    name: String,
+    #[serde(skip)]
+    _form_errors: Option<lahak::core::forms::FormErrors>,
+}
+
+#[async_trait::async_trait]
+impl AdminForm for ViewOnSiteForm {
+    async fn submit(
+        &self,
+        _state: &AppState,
+        _id: Option<&str>,
+    ) -> Result<AdminSubmitResult, AdminError> {
+        Ok(AdminSubmitResult::without_id(self.name.clone()))
+    }
+}
+
+#[async_trait::async_trait]
+impl AdminCrudModule for ViewOnSiteAdmin {
+    const META: &'static AdminMeta = &VIEW_ON_SITE_META;
+    type AddForm = ViewOnSiteForm;
+    type EditForm = ViewOnSiteForm;
+
+    async fn get_list(
+        _state: &AppState,
+        _query: &ListQuery,
+        _request: &Request,
+    ) -> Result<ListPage, AdminError> {
+        Ok(ListPage::new(Vec::new(), 0))
+    }
+
+    async fn get_add_form(_state: &AppState) -> Result<Option<Self::AddForm>, AdminError> {
+        Ok(Some(ViewOnSiteForm::default()))
+    }
+
+    async fn get_edit_form(
+        _state: &AppState,
+        _id: &str,
+    ) -> Result<Option<Self::EditForm>, AdminError> {
+        Ok(Some(ViewOnSiteForm::default()))
+    }
+
+    async fn view_on_site_url(
+        state: &AppState,
+        _meta: &TemplateMeta,
+        id: &str,
+    ) -> Result<Option<Url>, AdminError> {
+        state
+            .urls
+            .reverse("viewsite:item_detail", url_args!("item_id" => id))
+            .map(Some)
+            .map_err(AdminError::internal)
+    }
+}
+
+#[tokio::test]
+async fn test_admin_view_on_site_link() {
+    let mut ctx = test_context_with_registrations(|registrations| {
+        let routes =
+            Router::new().route("/items/{item_id}", axum::routing::get(|| async { "item" }));
+        let url_routes = RouteManifest::new().route("item_detail", "/items/{item_id}");
+        registrations.push(
+            AppRegistration::new("viewsite", "", routes)
+                .with_url_routes(url_routes)
+                .with_admin_module(lahak::admin::crud::<ViewOnSiteAdmin>()),
+        );
+    })
+    .await;
+    let client = get_client(true, Some(Policy::none()));
+    let operator = create_fake_user(&mut ctx, false, true, None).await;
+    let resp = get_login_response(&client, &mut ctx, &operator).await;
+    assert!(resp.status().is_redirection());
+
+    let admin_url = ctx.settings.application.admin_url.clone();
+    let edit_url = format!("{admin_url}/viewonitem/42");
+    let body = client
+        .get(ctx.url(&edit_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let token = authentication_token_from_body(&body);
+    let document = Html::parse_document(&body);
+    let selector = Selector::parse("a.admin-view-on-site").unwrap();
+    let link = document
+        .select(&selector)
+        .next()
+        .expect("missing view-on-site link");
+    assert_eq!(link.text().collect::<String>(), "View on site");
+    assert_eq!(link.value().attr("href"), Some("/items/42"));
+    assert_eq!(link.value().attr("hx-boost"), Some("false"));
+
+    let new_url = format!("{admin_url}/viewonitem/new");
+    let body = client
+        .get(ctx.url(&new_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(!body.contains("admin-view-on-site"), "{body}");
+
+    let group_id: uuid::Uuid =
+        sqlx::query_scalar("INSERT INTO lahak_groups (name) VALUES ('No View Link') RETURNING id")
+            .fetch_one(&ctx.db_pool)
+            .await
+            .unwrap();
+    let group_url = format!("{admin_url}/group/{group_id}");
+    let body = client
+        .get(ctx.url(&group_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(!body.contains("admin-view-on-site"), "{body}");
+
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(body.contains("admin-view-on-site"), "{body}");
+    assert!(body.contains("href=\"/items/42\""), "{body}");
+
+    let token = authentication_token_from_body(&body);
+    let resp = client
+        .post(ctx.url(&edit_url))
+        .header("HX-Request", "true")
+        .header("HX-Target", "admin-model-form")
+        .form(&[("authentication_token", token.as_str()), ("name", "")])
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+    let body = resp.text().await.unwrap();
+    assert!(
+        body.trim_start()
+            .starts_with("<form id=\"admin-model-form\""),
+        "{body}"
+    );
+    assert!(body.contains("admin-view-on-site"), "{body}");
+    assert!(body.contains("href=\"/items/42\""), "{body}");
 }

@@ -9,7 +9,7 @@ use lahak_core::{
     extractors::TemplateMeta,
     forms::{BoundField, CsrfProtected, LahakForm},
     state::AppState,
-    urls::NamedRoute,
+    urls::{NamedRoute, Url},
 };
 
 use super::errors::AdminError;
@@ -239,6 +239,41 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     /// Whether this module supports changing existing items.
     fn supports_change() -> bool {
         true
+    }
+
+    /// Return the public site URL for an item, when it has a public page.
+    ///
+    /// When this returns `Some(url)`, the edit page shows a localized "View on
+    /// site" link. The default returns `None`, so no link is shown and the
+    /// feature is opt-in. The hook runs only on edit pages, never on add pages.
+    ///
+    /// Build the URL from a named route, for example:
+    ///
+    /// ```rust,ignore
+    /// async fn view_on_site_url(
+    ///     state: &AppState,
+    ///     _meta: &TemplateMeta,
+    ///     id: &str,
+    /// ) -> Result<Option<Url>, AdminError> {
+    ///     state
+    ///         .urls
+    ///         .reverse("blog:post_detail", url_args!("post_id" => id))
+    ///         .map(Some)
+    ///         .map_err(AdminError::internal)
+    /// }
+    /// ```
+    ///
+    /// Modules that need data other than the admin item ID, such as a slug,
+    /// can load it from `state` before reversing the route. Admin requests are
+    /// not language-prefixed; projects with language-prefixed public URLs can
+    /// use [`TemplateMeta::reverse_for_language`] with `meta.language` when
+    /// the link should use the current admin language.
+    async fn view_on_site_url(
+        _state: &AppState,
+        _meta: &TemplateMeta,
+        _id: &str,
+    ) -> Result<Option<Url>, AdminError> {
+        Ok(None)
     }
 
     /// Whether this module implements deletion for existing items.

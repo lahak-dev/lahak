@@ -8,6 +8,12 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional `AdminCrudModule::view_on_site_url` hook that shows a
+  localized "View on site" link on admin edit pages when the module has a
+  public page for the item.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

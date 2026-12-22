@@ -368,6 +368,35 @@ returns its display name) and, when needed, `get_delete_item` (the name shown on
 the confirmation page). The default `delete` implementation returns an error,
 so do not leave deletion enabled without implementing it.
 
+## View on site
+
+Implement `AdminCrudModule::view_on_site_url` to add a localized "View on site"
+link to an item's edit page. The default returns `None`, so the link is opt-in
+and only appears on edit pages, never on add pages:
+
+```rust,ignore
+async fn view_on_site_url(
+    state: &AppState,
+    _meta: &TemplateMeta,
+    id: &str,
+) -> Result<Option<lahak::core::urls::Url>, AdminError> {
+    state
+        .urls
+        .reverse("blog:post_detail", lahak::url_args!("post_id" => id))
+        .map(Some)
+        .map_err(AdminError::internal)
+}
+```
+
+The hook runs after object authorization and can load data such as a slug from
+`state` when the public route does not use the admin item ID directly. Admin
+routes are not language-prefixed, so projects with
+`i18n.language_prefix = "optional"` or `"required"` can use
+`meta.reverse_for_language(&meta.language, ...)` when the link should point to
+the current admin language's public page; otherwise reverse the canonical
+route. The link opts out of htmx boosting so it navigates to the public page
+normally.
+
 ## Custom actions and routes
 
 Override `get_form_actions` to add links beside the standard edit-form actions.

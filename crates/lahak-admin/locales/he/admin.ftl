@@ -69,6 +69,7 @@ action-added = נוסף
 action-changed = שונה
 action-deleted = נמחק
 history = היסטוריה
+view-on-site = הצג באתר
 history-for = היסטוריית שינויים: {$item}
 no-history = לפריט זה אין היסטוריית שינויים. ייתכן שהוא לא נוסף דרך אתר הניהול.
 date-time = תאריך/שעה
