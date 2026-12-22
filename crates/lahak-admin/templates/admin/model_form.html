@@ -2,7 +2,19 @@
 {% block content %}
 {{ super() }}
 <div class="admin-form">
-    <h1>{{ action_desc }}</h1>
+    <div class="admin-page-heading">
+        <h1>{{ action_desc }}</h1>
+        {% if history_url.is_some() || view_on_site_url.is_some() %}
+        <div class="admin-page-heading-actions">
+            {% if let Some(view_on_site_url) = view_on_site_url %}
+            <a role="button" class="secondary admin-view-on-site" href="{{ view_on_site_url }}" hx-boost="false">{{ "view-on-site" | i18n::t }}</a>
+            {% endif %}
+            {% if let Some(history_url) = history_url %}
+            <a role="button" class="secondary" href="{{ history_url }}">{{ "history" | i18n::t }}</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
     {% include "admin/_model_form.html" %}
 </div>
 {% endblock %}

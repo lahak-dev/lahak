@@ -8,6 +8,11 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Changed
+
+- Move the admin edit page's History and "View on site" links from the form
+  action row into the page heading, opposite the title.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

@@ -171,10 +171,6 @@ pub struct AdminModelFormPartialTemplate {
     pub authentication_token: String,
     /// Query string used for post-action redirects.
     pub next_query: String,
-    /// URL of the item's history page, when available.
-    pub history_url: Option<String>,
-    /// URL of the item's public site page, when available.
-    pub view_on_site_url: Option<String>,
     /// URL of the item's delete page, when allowed.
     pub delete_url: Option<String>,
     /// URL the form submits to, including any preserved `next` query.
@@ -198,8 +194,6 @@ impl AdminModelFormPartialTemplate {
             can_delete: template.can_delete,
             authentication_token: template.authentication_token,
             next_query: template.next_query,
-            history_url: template.history_url,
-            view_on_site_url: template.view_on_site_url,
             delete_url: template.delete_url,
             form_action_url: template.form_action_url,
             show_save_continue: template.show_save_continue,

@@ -38,13 +38,22 @@
     line-height: 1.2;
 }
 
-.admin-page-heading > .admin-add {
+.admin-page-heading > .admin-add,
+.admin-page-heading-actions > :is(a, button, [type="button"], [role="button"]) {
     flex: 0 0 auto;
     width: auto;
+    min-height: 0;
     margin: 0;
     padding: 0.4rem 0.85rem;
     font-size: 0.875rem;
     white-space: nowrap;
+}
+
+.admin-page-heading-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 nav[aria-label="breadcrumb"] {

@@ -2805,6 +2805,31 @@ async fn test_admin_recent_actions_and_object_history(ctx: &mut TestContext) {
     assert_eq!(body.matches(&format!("href=\"{group_url}\"")).count(), 1);
 
     let history_url = format!("{group_url}/history");
+    let edit_body = client
+        .get(ctx.url(&group_url))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let document = Html::parse_document(&edit_body);
+    let heading_link = Selector::parse(".admin-page-heading a").unwrap();
+    let history_link = document
+        .select(&heading_link)
+        .find(|link| link.text().collect::<String>() == "History")
+        .expect("missing History link in page heading");
+    assert_eq!(
+        history_link.value().attr("href"),
+        Some(history_url.as_str())
+    );
+    let actions_selector = Selector::parse(".admin-form-actions a").unwrap();
+    assert!(
+        !document
+            .select(&actions_selector)
+            .any(|link| link.text().collect::<String>() == "History"),
+        "{edit_body}"
+    );
     let body = client
         .get(ctx.url(&history_url))
         .send()
@@ -3225,14 +3250,16 @@ async fn test_admin_view_on_site_link() {
         .unwrap();
     let token = authentication_token_from_body(&body);
     let document = Html::parse_document(&body);
-    let selector = Selector::parse("a.admin-view-on-site").unwrap();
+    let selector = Selector::parse(".admin-page-heading a.admin-view-on-site").unwrap();
     let link = document
         .select(&selector)
         .next()
-        .expect("missing view-on-site link");
+        .expect("missing view-on-site link in page heading");
     assert_eq!(link.text().collect::<String>(), "View on site");
     assert_eq!(link.value().attr("href"), Some("/items/persisted"));
     assert_eq!(link.value().attr("hx-boost"), Some("false"));
+    let actions_selector = Selector::parse(".admin-form-actions a.admin-view-on-site").unwrap();
+    assert!(document.select(&actions_selector).next().is_none());
 
     let new_url = format!("{admin_url}/viewonitem/new");
     let body = client
@@ -3294,6 +3321,5 @@ async fn test_admin_view_on_site_link() {
             .starts_with("<form id=\"admin-model-form\""),
         "{body}"
     );
-    assert!(body.contains("admin-view-on-site"), "{body}");
-    assert!(body.contains("href=\"/items/42\""), "{body}");
+    assert!(!body.contains("admin-view-on-site"), "{body}");
 }

@@ -35,12 +35,6 @@
         {% for action in actions %}
         <a role="button" class="secondary" href="{{action.url}}">{{ action.label | i18n::t }}</a>
         {% endfor %}
-        {% if let Some(view_on_site_url) = view_on_site_url %}
-        <a role="button" class="secondary admin-view-on-site" href="{{ view_on_site_url }}" hx-boost="false">{{ "view-on-site" | i18n::t }}</a>
-        {% endif %}
-        {% if let Some(history_url) = history_url %}
-        <a role="button" class="secondary" href="{{ history_url }}">{{ "history" | i18n::t }}</a>
-        {% endif %}
         {% if can_delete %}
         {% if let Some(delete_url) = delete_url %}
         <a role="button" class="admin-delete" href="{{ delete_url }}{{ next_query }}">{{ "delete" | i18n::t }}</a>
