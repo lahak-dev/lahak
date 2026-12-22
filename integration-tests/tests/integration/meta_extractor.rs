@@ -2,7 +2,7 @@ use crate::common::{
     configure_database, drop_test_database, get_tests_configuration, spawn_test_app,
     spawn_test_app_with_registrations, TestContext,
 };
-use axum::{http::request::Parts, routing::get, Router};
+use lahak::axum::{http::request::Parts, routing::get, Router};
 use lahak::core::app::AppRegistration;
 use lahak::core::extractors::{TemplateMeta, TemplateMetaExtensions, TemplateMetaProvider};
 use lahak::core::state::AppState;
@@ -10,7 +10,7 @@ use lahak::TemplateResponse;
 use lahak_demo::register_apps;
 use test_context::test_context;
 
-use askama::Template;
+use lahak::askama::Template;
 use scraper::{ElementRef, Html, Selector};
 
 #[derive(Clone, Debug)]
@@ -20,7 +20,7 @@ struct TestTemplateMeta {
 
 struct TestTemplateMetaProvider;
 
-#[async_trait::async_trait]
+#[lahak::async_trait]
 impl TemplateMetaProvider for TestTemplateMetaProvider {
     async fn contribute(
         &self,
@@ -35,7 +35,7 @@ impl TemplateMetaProvider for TestTemplateMetaProvider {
 }
 
 #[derive(Template, TemplateResponse)]
-#[template(path = "provider_meta.html")]
+#[template(path = "provider_meta.html", askama = lahak::askama)]
 struct ProviderMetaTemplate {
     meta: TemplateMeta,
 }

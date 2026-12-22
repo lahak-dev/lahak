@@ -77,6 +77,10 @@ the parts that make it slow or opaque.
 - **Tooling** — project checks with stable IDs and deployment thresholds, plus
   Cargo Generate templates for websites and app modules. See
   [Project checks](checks.md) and [Scaffolding](scaffolding.md).
+- **Re-exported dependencies** — `lahak` re-exports its supporting crates
+  (`askama`, `axum`, `sqlx`, `serde`, `validator`, `tokio`, `tracing`, and
+  more), so applications can depend on `lahak` alone and use `lahak::sqlx`,
+  `lahak::serde`, and so on.
 
 ## Status
 

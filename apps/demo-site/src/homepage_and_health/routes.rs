@@ -1,4 +1,4 @@
-use askama::Template;
+use lahak::askama::Template;
 use lahak::TemplateResponse;
 
 use lahak::core::extractors::TemplateMeta;
@@ -8,7 +8,7 @@ use lahak::core::i18n_args;
 use lahak::core::urls;
 
 #[derive(Template, TemplateResponse)]
-#[template(path = "index.html")]
+#[template(path = "index.html", askama = lahak::askama)]
 pub struct IndexTemplate {
     meta: TemplateMeta,
 }

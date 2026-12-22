@@ -1,6 +1,6 @@
 mod routes;
 
-use axum::{http::StatusCode, routing::get};
+use lahak::axum::{http::StatusCode, routing::get};
 
 use lahak::core::app::AppRegistration;
 use lahak::core::urls::AppRouter;

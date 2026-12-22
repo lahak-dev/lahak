@@ -1,5 +1,6 @@
 use fake::faker::internet::en::{Password, SafeEmail, Username};
 use fake::Fake;
+use lahak::tower_sessions_sqlx_store::PostgresStore;
 use lahak_demo::auth::backend::DatabaseBackend;
 use lahak_demo::auth::models::Permission;
 use lahak_demo::core::configuration::{get_configuration, Settings};
@@ -14,7 +15,6 @@ use sqlx::PgPool;
 use std::{net::SocketAddr, path::PathBuf, sync::Once};
 use test_context::AsyncTestContext;
 use tokio::task::JoinHandle;
-use tower_sessions_sqlx_store::PostgresStore;
 use uuid::Uuid;
 
 pub(crate) const LOGIN_URL: &str = "/auth/login";
@@ -151,7 +151,7 @@ async fn spawn_test_app_with_registrations_and_mailers(
     let port = listener.local_addr().unwrap().port();
 
     let server_handle = tokio::spawn(async move {
-        axum::serve(
+        lahak::axum::serve(
             listener,
             app.into_make_service_with_connect_info::<SocketAddr>(),
         )

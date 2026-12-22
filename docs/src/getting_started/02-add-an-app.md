@@ -23,7 +23,8 @@ a starter stylesheet in `assets-src/css/app.css`. The generated
 mod routes;
 
 use crate::core::app::AppRegistration;
-use axum::{routing::get, Router};
+use lahak::axum::{routing::get, Router};
+use lahak::rust_embed;
 
 /// Embedded styles and scripts served under `/static/notes/`.
 #[derive(rust_embed::RustEmbed, Clone)]
@@ -57,7 +58,7 @@ The route `"/"` above becomes the app's index at `/notes`.
 The generated handler and template are deliberately minimal:
 
 ```rust,ignore
-use askama::Template;
+use lahak::askama::Template;
 use lahak::TemplateResponse;
 
 use crate::core::extractors::TemplateMeta;
@@ -67,7 +68,7 @@ use crate::core::urls;
 
 /// The notes index template.
 #[derive(Template, TemplateResponse)]
-#[template(path = "notes/templates/index.html")]
+#[template(path = "notes/templates/index.html", askama = lahak::askama)]
 pub struct IndexTemplate {
     meta: TemplateMeta,
     asset_url: &'static str,

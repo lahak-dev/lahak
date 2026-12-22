@@ -1,5 +1,5 @@
 use crate::common::TestContext;
-use axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE};
+use lahak::axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE};
 use test_context::test_context;
 
 #[cfg(feature = "admin")]

@@ -24,7 +24,9 @@ cargo generate --path /path/to/lahak/scaffolds/site --name my-site
 The template uses Lahak dependencies by crates.io version, not local paths. Set
 the Lahak crate version when prompted; it defaults to `0.7.0`.
 
-The generated site requires Rust 1.94.0 or newer.
+The generated site requires Rust 1.94.0 or newer. It depends on `lahak` at
+runtime and uses Lahak's re-exported crates; only `lahak-assets-build` is listed
+separately as a build dependency.
 
 The generated site includes a homepage, authentication, and the admin site by
 default. Site-specific styles live in `assets-src/`; its `build.rs` minifies and

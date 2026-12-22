@@ -3,7 +3,8 @@
 mod routes;
 
 use crate::core::app::AppRegistration;
-use axum::{routing::get, Router};
+use lahak::axum::{routing::get, Router};
+use lahak::rust_embed;
 
 /// Embedded styles and scripts served under `/static/{{project-name}}/`.
 #[derive(rust_embed::RustEmbed, Clone)]

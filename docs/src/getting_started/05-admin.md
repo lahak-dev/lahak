@@ -4,30 +4,25 @@ Lahak's admin site renders registered CRUD modules with list, add, edit, delete,
 and history pages. This chapter exposes the notes app in the admin and creates
 the first superuser.
 
-## Add the admin dependencies
+## Admin dependencies
 
-Add two crates to the site's `Cargo.toml`:
-
-```toml
-async-trait = "0.1"
-serde_json = "1.0"
-```
-
-`async-trait` is used to implement the admin traits, and `serde_json` builds the
-list rows the admin expects.
+Lahak re-exports `async_trait`, `serde`, and `serde_json`, so no extra
+`Cargo.toml` dependencies are needed. Use `lahak::async_trait` for the admin
+trait implementations and point the `serde` derive at Lahak's re-export with
+`#[serde(crate = "lahak::serde")]`.
 
 ## Define the admin module
 
 Create `src/apps/notes/admin.rs`:
 
 ```rust,ignore
-use async_trait::async_trait;
-use axum::extract::Request;
 use lahak::admin::admin::errors::AdminError;
 use lahak::admin::admin::module::{AdminCrudModule, AdminForm, AdminSubmitResult};
 use lahak::admin::{AdminMeta, ListPage, ListQuery};
+use lahak::async_trait;
+use lahak::axum::extract::Request;
 use lahak::core::state::AppState;
-use serde::Serialize;
+use lahak::serde::Serialize;
 
 use super::forms::NoteForm;
 
@@ -41,15 +36,16 @@ const NOTE_META: AdminMeta = AdminMeta::builder("note") // URL segment and permi
 /// Admin CRUD module for notes.
 pub struct NoteAdmin;
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize)]
+#[serde(crate = "lahak::serde")]
 struct NoteRow {
     id: String,
     title: String,
 }
 
-fn db_error(error: sqlx::Error) -> AdminError {
+fn db_error(error: lahak::sqlx::Error) -> AdminError {
     match error {
-        sqlx::Error::RowNotFound => AdminError::NotFound,
+        lahak::sqlx::Error::RowNotFound => AdminError::NotFound,
         other => AdminError::internal(other),
     }
 }
@@ -70,7 +66,7 @@ impl AdminCrudModule for NoteAdmin {
         query: &ListQuery,
         _request: &Request,
     ) -> Result<ListPage, AdminError> {
-        let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM notes")
+        let total: i64 = lahak::sqlx::query_scalar("SELECT COUNT(*) FROM notes")
             .fetch_one(&state.db_pool)
             .await
             .map_err(db_error)?;
@@ -80,7 +76,7 @@ impl AdminCrudModule for NoteAdmin {
             return Ok(ListPage::new(Vec::new(), total));
         }
 
-        let rows: Vec<NoteRow> = sqlx::query_as(
+        let rows: Vec<(String, String)> = lahak::sqlx::query_as(
             "SELECT id::text AS id, title FROM notes \
              ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2",
         )
@@ -92,7 +88,8 @@ impl AdminCrudModule for NoteAdmin {
 
         let rows = rows
             .into_iter()
-            .map(|row| serde_json::to_value(row).expect("serialize note row"))
+            .map(|(id, title)| NoteRow { id, title })
+            .map(|row| lahak::serde_json::to_value(row).expect("serialize note row"))
             .collect();
 
         Ok(ListPage::new(rows, total))
@@ -107,7 +104,7 @@ impl AdminCrudModule for NoteAdmin {
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         let (title, body): (String, String) =
-            sqlx::query_as("SELECT title, body FROM notes WHERE id = $1")
+            lahak::sqlx::query_as("SELECT title, body FROM notes WHERE id = $1")
                 .bind(note_id(id)?)
                 .fetch_one(&state.db_pool)
                 .await
@@ -121,7 +118,7 @@ impl AdminCrudModule for NoteAdmin {
     }
 
     async fn get_delete_item(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let title: String = sqlx::query_scalar("SELECT title FROM notes WHERE id = $1")
+        let title: String = lahak::sqlx::query_scalar("SELECT title FROM notes WHERE id = $1")
             .bind(note_id(id)?)
             .fetch_one(&state.db_pool)
             .await
@@ -131,11 +128,12 @@ impl AdminCrudModule for NoteAdmin {
     }
 
     async fn delete(state: &AppState, id: &str) -> Result<String, AdminError> {
-        let title: String = sqlx::query_scalar("DELETE FROM notes WHERE id = $1 RETURNING title")
-            .bind(note_id(id)?)
-            .fetch_one(&state.db_pool)
-            .await
-            .map_err(db_error)?;
+        let title: String =
+            lahak::sqlx::query_scalar("DELETE FROM notes WHERE id = $1 RETURNING title")
+                .bind(note_id(id)?)
+                .fetch_one(&state.db_pool)
+                .await
+                .map_err(db_error)?;
 
         Ok(title)
     }
@@ -149,7 +147,7 @@ impl AdminForm for NoteForm {
         id: Option<&str>,
     ) -> Result<AdminSubmitResult, AdminError> {
         if let Some(id) = id {
-            let (id, title): (i64, String) = sqlx::query_as(
+            let (id, title): (i64, String) = lahak::sqlx::query_as(
                 "UPDATE notes SET title = $1, body = $2 \
                  WHERE id = $3 RETURNING id, title",
             )
@@ -162,7 +160,7 @@ impl AdminForm for NoteForm {
 
             Ok(AdminSubmitResult::updated(id.to_string(), title))
         } else {
-            let (id, title): (i64, String) = sqlx::query_as(
+            let (id, title): (i64, String) = lahak::sqlx::query_as(
                 "INSERT INTO notes (title, body) VALUES ($1, $2) \
                  RETURNING id, title",
             )
@@ -198,7 +196,7 @@ mod routes;
 
 use crate::core::app::AppRegistration;
 use crate::core::migrations::AppMigration;
-use axum::{routing::get, Router};
+use lahak::axum::{routing::get, Router};
 
 const MIGRATIONS: &[AppMigration] = &[AppMigration::new(
     "0001_create_notes",

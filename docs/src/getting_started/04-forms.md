@@ -4,18 +4,13 @@ Lahak forms combine deserialization, validation, field rendering, and CSRF
 protection. This chapter adds a form below the notes list and a POST handler
 that inserts a note.
 
-## Add the form dependencies
+## Form dependencies
 
-Add the form and CSRF crates to the site's `Cargo.toml`:
-
-```toml
-axum_csrf = { version = "0.11.0", features = ["layer"] }
-serde = { version = "1.0", features = ["derive"] }
-validator = { version = "0.21.0", features = ["derive"] }
-```
-
-`axum_csrf` provides the token extractor. `serde` deserializes submitted fields,
-and `validator` provides the validation rules.
+Lahak re-exports `axum_csrf`, `serde`, and `validator`, so no extra
+`Cargo.toml` dependencies are needed. The `serde` and `validator` derive macros
+expect their crate names by default, so point them at Lahak's re-exports with
+`#[serde(crate = "lahak::serde")]` and
+`#[validate(crate = "lahak::validator")]`.
 
 ## Define the form
 
@@ -23,13 +18,14 @@ Create `src/apps/notes/forms.rs`:
 
 ```rust,ignore
 use lahak::core::forms::{FormErrors, Textarea};
+use lahak::serde::Deserialize;
+use lahak::validator::Validate;
 use lahak::{CsrfProtected, LahakForm};
-use serde::Deserialize;
-use validator::Validate;
 
 /// Submitted values for a new note.
 #[derive(Default, Deserialize, LahakForm, CsrfProtected, Validate)]
-#[serde(default)]
+#[serde(crate = "lahak::serde", default)]
+#[validate(crate = "lahak::validator")]
 pub struct NoteForm {
     /// CSRF token submitted with the form.
     pub authentication_token: String,
@@ -60,15 +56,21 @@ Add a `create` method to the `impl Note` block in `src/apps/notes/models.rs`:
 
 ```rust,ignore
 /// Insert a note and return the stored row.
-pub async fn create(pool: &PgPool, title: &str, body: &str) -> Result<Self, sqlx::Error> {
-    sqlx::query_as(
+pub async fn create(
+    pool: &lahak::sqlx::PgPool,
+    title: &str,
+    body: &str,
+) -> Result<Self, lahak::sqlx::Error> {
+    let (id, title, body): (i64, String, String) = lahak::sqlx::query_as(
         "INSERT INTO notes (title, body) VALUES ($1, $2) \
          RETURNING id, title, body",
     )
     .bind(title.trim())
     .bind(body)
     .fetch_one(pool)
-    .await
+    .await?;
+
+    Ok(Self { id, title, body })
 }
 ```
 
@@ -94,13 +96,13 @@ mod routes;
 Replace `src/apps/notes/routes.rs` with the complete version:
 
 ```rust,ignore
-use askama::Template;
-use axum::{
+use lahak::askama::Template;
+use lahak::axum::{
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Redirect, Response},
 };
-use axum_csrf::CsrfToken;
+use lahak::axum_csrf::CsrfToken;
 use lahak::core::extractors::{CsrfProtectedForm, TemplateMeta};
 use lahak::core::forms::LahakForm;
 use lahak::core::i18n;
@@ -114,7 +116,7 @@ use super::models::Note;
 
 /// The notes index template.
 #[derive(Template, TemplateResponse)]
-#[template(path = "notes/templates/index.html")]
+#[template(path = "notes/templates/index.html", askama = lahak::askama)]
 pub struct IndexTemplate {
     meta: TemplateMeta,
     notes: Vec<Note>,
@@ -155,7 +157,7 @@ pub async fn create(
     Ok(Redirect::to("/notes").into_response())
 }
 
-fn db_error(error: sqlx::Error) -> (StatusCode, String) {
+fn db_error(error: lahak::sqlx::Error) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 ```

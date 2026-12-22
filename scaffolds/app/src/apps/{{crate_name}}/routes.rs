@@ -1,4 +1,4 @@
-use askama::Template;
+use lahak::askama::Template;
 use lahak::TemplateResponse;
 
 use crate::core::extractors::TemplateMeta;
@@ -8,7 +8,7 @@ use crate::core::urls;
 
 /// The {{project-name}} index template.
 #[derive(Template, TemplateResponse)]
-#[template(path = "{{crate_name}}/templates/index.html")]
+#[template(path = "{{crate_name}}/templates/index.html", askama = lahak::askama)]
 pub struct IndexTemplate {
     meta: TemplateMeta,
     asset_url: &'static str,

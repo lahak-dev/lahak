@@ -173,7 +173,8 @@ build, migrations, systemd, nginx, and a deploy checklist.
 The reusable pieces are split into workspace crates:
 
 - `lahak` — opinionated entry point: configuration, tracing, CLI dispatch,
-  default server assembly, and re-exports of the framework crates
+  default server assembly, and re-exports of the framework crates and their
+  supporting libraries (`askama`, `axum`, `sqlx`, `serde`, `tokio`, and more)
 - `lahak-core` — configuration, application registration, built-in CLI
   commands, admin module contract, forms, widgets, and shared HTTP helpers
 - `lahak-auth` — authentication, users, permissions, routes, and auth CLI

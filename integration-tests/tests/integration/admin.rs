@@ -2,15 +2,15 @@ use crate::common::{
     authentication_token_from_body, create_fake_user, get_authentication_token, get_client,
     get_login_response, test_context_with_registrations, TestContext,
 };
-use axum::extract::Request;
-use axum::http::request::Parts;
-use axum::Router;
 use lahak::admin::admin::errors::AdminError;
 use lahak::admin::admin::list::{
     apply_date_filter, AdminListConfig, AdminListFilter, DateBucket, DateHierarchyOptions,
     DateSelection, ListPage, ListQuery,
 };
 use lahak::admin::admin::module::{AdminCrudModule, AdminForm, AdminSubmitResult, NoAdminForm};
+use lahak::axum::extract::Request;
+use lahak::axum::http::request::Parts;
+use lahak::axum::Router;
 use lahak::core::admin::AdminMeta;
 use lahak::core::app::AppRegistration;
 use lahak::core::extractors::TemplateMeta;
@@ -1230,7 +1230,7 @@ const DATE_TEST_LIST: AdminListConfig = AdminListConfig::new()
     .filters(&[AdminListFilter::boolean("is_active")])
     .date_hierarchy("created_at");
 
-#[async_trait::async_trait]
+#[lahak::async_trait]
 impl AdminCrudModule for DateTestAdmin {
     const META: &'static AdminMeta = &DATE_TEST_META;
     const LIST: AdminListConfig = DATE_TEST_LIST;
@@ -1280,7 +1280,7 @@ impl AdminCrudModule for DateTestAdmin {
         let rows = rows
             .into_iter()
             .map(|(id, username)| {
-                serde_json::json!({
+                lahak::serde_json::json!({
                     "id": id.to_string(),
                     "username": username,
                     "is_active": true,
@@ -3120,9 +3120,14 @@ const VIEW_ON_SITE_META: AdminMeta = AdminMeta::builder("viewonitem")
     .build();
 
 #[derive(
-    Default, serde::Deserialize, lahak::CsrfProtected, lahak::LahakForm, validator::Validate,
+    Default,
+    lahak::serde::Deserialize,
+    lahak::CsrfProtected,
+    lahak::LahakForm,
+    lahak::validator::Validate,
 )]
-#[serde(default)]
+#[serde(crate = "lahak::serde", default)]
+#[validate(crate = "lahak::validator")]
 struct ViewOnSiteForm {
     authentication_token: String,
     #[validate(length(min = 1, max = 5))]
@@ -3131,7 +3136,7 @@ struct ViewOnSiteForm {
     _form_errors: Option<lahak::core::forms::FormErrors>,
 }
 
-#[async_trait::async_trait]
+#[lahak::async_trait]
 impl AdminForm for ViewOnSiteForm {
     async fn submit(
         &self,
@@ -3142,7 +3147,7 @@ impl AdminForm for ViewOnSiteForm {
     }
 }
 
-#[async_trait::async_trait]
+#[lahak::async_trait]
 impl AdminCrudModule for ViewOnSiteAdmin {
     const META: &'static AdminMeta = &VIEW_ON_SITE_META;
     type AddForm = ViewOnSiteForm;
@@ -3191,8 +3196,10 @@ impl AdminCrudModule for ViewOnSiteAdmin {
 #[tokio::test]
 async fn test_admin_view_on_site_link() {
     let mut ctx = test_context_with_registrations(|registrations| {
-        let routes =
-            Router::new().route("/items/{item_id}", axum::routing::get(|| async { "item" }));
+        let routes = Router::new().route(
+            "/items/{item_id}",
+            lahak::axum::routing::get(|| async { "item" }),
+        );
         let url_routes = RouteManifest::new().route("item_detail", "/items/{item_id}");
         registrations.push(
             AppRegistration::new("viewsite", "", routes)

@@ -12,6 +12,21 @@
 //!
 //! The sub-crates remain available for applications that need to assemble
 //! their own server or depend on individual pieces.
+//!
+//! The framework's supporting libraries (`askama`, `axum`, `axum_csrf`,
+//! `clap`, `fluent_templates`, `rust_embed`, `serde`, `serde_json`, `sqlx`,
+//! `time`, `tokio`, `tower_http`, `tower_livereload`, `tower_sessions`,
+//! `tower_sessions_core`, `tower_sessions_sqlx_store`, `tracing`, and
+//! `validator`) are re-exported at the crate root so applications can use them
+//! without listing matching versions in `Cargo.toml`.
+//!
+//! Derive and attribute macros that resolve their crate by absolute path can
+//! still require a direct dependency or their crate-path attribute. For
+//! example, use `#[template(askama = lahak::askama)]`,
+//! `#[serde(crate = "lahak::serde")]`, and
+//! `#[validate(crate = "lahak::validator")]` when relying on the re-exports.
+//! Macros that hard-code absolute crate paths (`sqlx::FromRow` and
+//! `time::macros`) still need a direct dependency when those macros are used.
 
 #[cfg(feature = "admin")]
 pub use lahak_admin as admin;
@@ -22,7 +37,24 @@ pub use lahak_core::{i18n, i18n_args, mail, url_args, urls};
 pub use lahak_derive::{CsrfProtected, FromRow, LahakForm, TemplateResponse};
 
 pub use askama;
+pub use async_trait::async_trait;
 pub use axum;
+pub use axum_csrf;
+pub use clap;
+pub use fluent_templates;
+pub use rust_embed;
+pub use serde;
+pub use serde_json;
+pub use sqlx;
+pub use time;
+pub use tokio;
+pub use tower_http;
+pub use tower_livereload;
+pub use tower_sessions;
+pub use tower_sessions_core;
+pub use tower_sessions_sqlx_store;
+pub use tracing;
+pub use validator;
 
 pub mod checks;
 pub mod prelude;

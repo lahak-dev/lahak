@@ -4,17 +4,11 @@ Lahak does not hide SQL behind an ORM. Apps declare migrations and write the
 queries they need. This chapter adds a `notes` table, a migration, and a query
 that renders the notes on the index page.
 
-## Add the SQL client
+## Use `sqlx` from Lahak
 
-The generated site does not depend on `sqlx` directly yet. Add it to the
-`[dependencies]` section of the site's `Cargo.toml`:
-
-```toml
-sqlx = { version = "0.9.0", features = ["runtime-tokio", "postgres"] }
-```
-
-Lahak already uses the same client internally; this makes it available to the
-app's own code.
+Lahak re-exports its SQL client as `lahak::sqlx`, so the site can query
+PostgreSQL without adding `sqlx` to its `Cargo.toml`. The generated site
+depends only on `lahak` (and `lahak-assets-build` in its build script).
 
 ## Write the migration
 
@@ -47,7 +41,7 @@ mod routes;
 
 use crate::core::app::AppRegistration;
 use crate::core::migrations::AppMigration;
-use axum::{routing::get, Router};
+use lahak::axum::{routing::get, Router};
 
 const MIGRATIONS: &[AppMigration] = &[AppMigration::new(
     "0001_create_notes",
@@ -80,10 +74,10 @@ cargo run -- show-migrations
 Create `src/apps/notes/models.rs` with a plain row type and one query:
 
 ```rust,ignore
-use sqlx::PgPool;
+use lahak::sqlx::PgPool;
 
 /// A note stored in the database.
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone)]
 pub struct Note {
     /// Primary key.
     pub id: i64,
@@ -95,19 +89,26 @@ pub struct Note {
 
 impl Note {
     /// Load every note, newest first.
-    pub async fn all(pool: &PgPool) -> Result<Vec<Self>, sqlx::Error> {
-        sqlx::query_as(
+    pub async fn all(pool: &PgPool) -> Result<Vec<Self>, lahak::sqlx::Error> {
+        let rows: Vec<(i64, String, String)> = lahak::sqlx::query_as(
             "SELECT id, title, body FROM notes ORDER BY created_at DESC, id DESC",
         )
         .fetch_all(pool)
-        .await
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(id, title, body)| Self { id, title, body })
+            .collect())
     }
 }
 ```
 
 The `id`, `created_at`, and other columns are not magic. The query lists exactly
 the columns the struct needs, while `ORDER BY` can use a column such as
-`created_at` that the struct does not expose.
+`created_at` that the struct does not expose. If you prefer `sqlx`'s `FromRow`
+derive, add `sqlx` as a direct dependency; its derive macro expects the `sqlx`
+crate name.
 
 ## Query from the route
 
@@ -115,8 +116,8 @@ Replace `src/apps/notes/routes.rs` with a handler that extracts the shared
 `AppState` and loads notes from its connection pool:
 
 ```rust,ignore
-use askama::Template;
-use axum::{extract::State, http::StatusCode};
+use lahak::askama::Template;
+use lahak::axum::{extract::State, http::StatusCode};
 use lahak::TemplateResponse;
 
 use crate::core::extractors::TemplateMeta;
@@ -129,7 +130,7 @@ use super::models::Note;
 
 /// The notes index template.
 #[derive(Template, TemplateResponse)]
-#[template(path = "notes/templates/index.html")]
+#[template(path = "notes/templates/index.html", askama = lahak::askama)]
 pub struct IndexTemplate {
     meta: TemplateMeta,
     notes: Vec<Note>,
@@ -144,7 +145,7 @@ pub async fn index(
     Ok(IndexTemplate { meta, notes })
 }
 
-fn db_error(error: sqlx::Error) -> (StatusCode, String) {
+fn db_error(error: lahak::sqlx::Error) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 ```

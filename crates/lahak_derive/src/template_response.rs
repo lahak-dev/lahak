@@ -28,16 +28,22 @@ pub(crate) fn template_response_impl(input: TokenStream) -> TokenStream {
         quote! { self.render() }
     };
 
+    let core_path = crate::crate_path::lahak_core();
+    let axum = quote! { #core_path::axum };
+
     let expanded = quote! {
-        impl axum::response::IntoResponse for #struct_name {
-            fn into_response(self) -> axum::response::Response {
+        impl #axum::response::IntoResponse for #struct_name {
+            fn into_response(self) -> #axum::response::Response {
                 match #render {
                     Ok(body) => {
-                        let headers = [(axum::http::header::CONTENT_TYPE, "text/html")];
-                        (headers, body).into_response()
+                        let headers = [(#axum::http::header::CONTENT_TYPE, "text/html")];
+                        #axum::response::IntoResponse::into_response((headers, body))
                     },
                     Err(e) => {
-                        (axum::http::StatusCode::INTERNAL_SERVER_ERROR, format!("Template rendering error: {}", e)).into_response()
+                        #axum::response::IntoResponse::into_response((
+                            #axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            format!("Template rendering error: {}", e),
+                        ))
                     }
                 }
             }

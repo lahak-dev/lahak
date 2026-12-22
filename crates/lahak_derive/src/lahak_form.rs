@@ -137,7 +137,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 ]
             }
 
-            fn add_error_to_field(&mut self, field: &str, error: &validator::ValidationError) -> Result<(), String> {
+            fn add_error_to_field(&mut self, field: &str, error: &#core_path::validator::ValidationError) -> Result<(), String> {
                 // Initialize errors HashMap if it doesn't exist
                 if self.#errors_field.is_none() {
                     self.#errors_field = Some(std::collections::HashMap::new());
@@ -159,7 +159,7 @@ pub fn lahak_form_impl(input: TokenStream) -> TokenStream {
                 self.#errors_field.as_ref()
             }
 
-            fn validate_choices(&self) -> Vec<(&'static str, validator::ValidationError)> {
+            fn validate_choices(&self) -> Vec<(&'static str, #core_path::validator::ValidationError)> {
                 let mut errors = Vec::new();
                 #(#choice_validations)*
                 errors
@@ -303,7 +303,7 @@ fn choice_validation(
         if !value.is_empty()
             && !choices.iter().any(|(choice, _)| choice == &value)
         {
-            let mut error = validator::ValidationError::new("invalid-choice");
+            let mut error = #core_path::validator::ValidationError::new("invalid-choice");
             error.add_param(std::borrow::Cow::Borrowed("value"), &value);
             errors.push((#field_name, error));
         }

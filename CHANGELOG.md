@@ -8,6 +8,23 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- Re-export supporting crates from `lahak`: `async_trait`, `axum_csrf`,
+  `clap`, `fluent_templates`, `rust_embed`, `serde`, `serde_json`, `sqlx`,
+  `time`, `tokio`, `tower_http`, `tower_livereload`, `tower_sessions`,
+  `tower_sessions_core`, `tower_sessions_sqlx_store`, `tracing`, and
+  `validator` alongside `askama` and `axum`. Applications can use these through
+  `lahak` instead of duplicating matching dependencies in `Cargo.toml`.
+
+### Changed
+
+- `TemplateResponse` and `LahakForm` derives now resolve `axum` and `validator`
+  through `lahak-core`, so applications that depend only on `lahak` can use
+  them without direct dependencies.
+- The site scaffold and demo site now depend only on `lahak` (the scaffold
+  still uses `lahak-assets-build` in its build script).
+
 ## [0.7.0] - 2026-12-22
 
 ### Changed
