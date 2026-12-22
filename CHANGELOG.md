@@ -8,6 +8,8 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
 ### Added
 
 - Re-export supporting crates from `lahak`: `async_trait`, `axum_csrf`,
@@ -177,7 +179,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/lahak-dev/lahak/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/lahak-dev/lahak/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/lahak-dev/lahak/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/lahak-dev/lahak/compare/v0.4.0...v0.5.0
