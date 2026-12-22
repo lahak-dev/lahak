@@ -80,7 +80,7 @@ the parts that make it slow or opaque.
 
 ## Status
 
-Lahak is pre-1.0 (currently 0.5.0). APIs may change between minor releases
+Lahak is pre-1.0 (currently 0.6.0). APIs may change between minor releases
 while the framework stabilizes. PostgreSQL is required.
 
 ## Getting started

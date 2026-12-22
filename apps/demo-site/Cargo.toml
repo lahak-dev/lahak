@@ -25,4 +25,4 @@ admin = ["lahak/admin"]
 [dependencies]
 askama = { version = "0.16.0" }
 axum = { version = "0.8.9", features = ["macros"] }
-lahak = { path = "../../crates/lahak", version = "0.5.0", default-features = false }
+lahak = { path = "../../crates/lahak", version = "0.6.0", default-features = false }
