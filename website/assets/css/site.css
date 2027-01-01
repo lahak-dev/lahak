@@ -1142,6 +1142,7 @@ h2 {
 }
 
 .battery {
+  display: block;
   padding: 18px 16px;
   border: 1px solid var(--line);
   border-top: 2px solid var(--line-strong);
@@ -1153,10 +1154,16 @@ h2 {
     background 0.2s ease;
 }
 
-.battery:hover {
+.battery:hover,
+.battery:focus-visible {
   transform: translateY(-2px);
   border-top-color: var(--accent);
   background: var(--surface-2);
+}
+
+.battery:hover h3,
+.battery:focus-visible h3 {
+  color: var(--accent-text);
 }
 
 .battery-num {
