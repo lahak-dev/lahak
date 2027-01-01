@@ -8,6 +8,8 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-01
+
 ### Added
 
 - `lahak::http::cache` (`lahak-core::http::cache`, and `CacheControl`, `ETag`,
@@ -218,7 +220,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/lahak-dev/lahak/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lahak-dev/lahak/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/lahak-dev/lahak/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/lahak-dev/lahak/compare/v0.7.0...v0.8.0
