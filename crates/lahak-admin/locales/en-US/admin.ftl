@@ -35,10 +35,10 @@ all-dates = All dates
 search = Search
 search-placeholder = Search…
 result-count = { $count ->
-    [one] {$count} result
-   *[other] {$count} results
+    [one] {$formatted} result
+   *[other] {$formatted} results
 }
-total-count = {$count} total
+total-count = {$formatted} total
 username = Username
 first-name = First name
 last-name = Last name
@@ -77,6 +77,6 @@ user = User
 action = Action
 unknown-user = Unknown user
 history-entry-count = { $count ->
-    [one] {$count} entry
-   *[other] {$count} entries
+    [one] {$formatted} entry
+   *[other] {$formatted} entries
 }

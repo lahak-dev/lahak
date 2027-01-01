@@ -1367,6 +1367,7 @@ impl AdminCrudModule for DateTestAdmin {
 
     async fn get_edit_form(
         _state: &AppState,
+        _meta: &TemplateMeta,
         _id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         Ok(None)
@@ -3192,6 +3193,7 @@ impl AdminCrudModule for ViewOnSiteAdmin {
 
     async fn get_edit_form(
         _state: &AppState,
+        _meta: &TemplateMeta,
         _id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         Ok(Some(ViewOnSiteForm {

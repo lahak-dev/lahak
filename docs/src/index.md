@@ -69,6 +69,9 @@ the parts that make it slow or opaque.
   optional or required language prefixes in URLs, RTL/LTR direction, a
   language-switching route, and app-contributed translations. See
   [Internationalization](i18n.md).
+- **Localization** — locale-aware date, time, and number formatting from
+  compiled CLDR data (ICU4X), with `meta.l10n()` and template filters. See
+  [Localization](l10n.md).
 - **Email** — provider-neutral messages with SMTP, file, console, memory, and
   disabled backends. See [Email](email.md).
 - **Feeds** — RSS 2.0 and Atom 1.0 generation from application-supplied items,
@@ -87,7 +90,7 @@ the parts that make it slow or opaque.
 
 ## Status
 
-Lahak is pre-1.0 (currently 0.11.0). APIs may change between minor releases
+Lahak is pre-1.0 (currently 0.12.0). APIs may change between minor releases
 while the framework stabilizes. PostgreSQL is required.
 
 ## Getting started

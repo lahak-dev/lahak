@@ -21,6 +21,7 @@ use lahak::admin::admin::module::{AdminCrudModule, AdminForm, AdminSubmitResult}
 use lahak::admin::{AdminMeta, ListPage, ListQuery};
 use lahak::async_trait;
 use lahak::axum::extract::Request;
+use lahak::core::extractors::TemplateMeta;
 use lahak::core::state::AppState;
 use lahak::serde::Serialize;
 
@@ -101,6 +102,7 @@ impl AdminCrudModule for NoteAdmin {
 
     async fn get_edit_form(
         state: &AppState,
+        _meta: &TemplateMeta,
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         let (title, body): (String, String) =

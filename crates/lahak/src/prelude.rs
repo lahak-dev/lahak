@@ -18,6 +18,7 @@ pub use lahak_core::feed::{Author, Enclosure, Feed, FeedFormat, FeedItem};
 pub use lahak_core::http::cache::{CacheControl, ETag, LastModified, Validators};
 pub use lahak_core::i18n::CurrentLanguage;
 pub use lahak_core::i18n_args;
+pub use lahak_core::l10n::{Formatter as L10nFormatter, Style};
 pub use lahak_core::mail::{EmailAddress, EmailMessage, Mailer, Mailers};
 pub use lahak_core::state::AppState;
 pub use lahak_core::url_args;

@@ -371,7 +371,7 @@ pub async fn admin_item_history<M: AdminCrudModule>(
         .entries
         .into_iter()
         .map(|entry| AdminHistoryEntryView {
-            action_time: format_action_time(entry.action_time),
+            action_time: format_action_time(entry.action_time, &meta),
             username: entry
                 .username
                 .unwrap_or_else(|| meta.fluent("unknown-user")),
@@ -659,7 +659,7 @@ pub async fn admin_item_edit<M: AdminCrudModule>(
     }
     let requested_next = next_param(raw_query.as_deref());
     let next = valid_next(&state, requested_next.as_deref());
-    let form = match M::get_edit_form(&state, &item_id).await {
+    let form = match M::get_edit_form(&state, &meta, &item_id).await {
         Ok(form) => form,
         Err(e) => return e.into_response(),
     };
@@ -952,7 +952,7 @@ async fn submit_admin_form<M: AdminCrudModule, F: AdminForm>(
 
     // Populate dynamic choices and other application data before validation,
     // mirroring Django's Form.__init__ + ChoiceField.clean ordering.
-    if let Err(e) = form.prepare(state, item_id).await {
+    if let Err(e) = form.prepare(state, &meta, item_id).await {
         return e.into_response();
     }
 

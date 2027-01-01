@@ -6,8 +6,6 @@ use lahak_core::extractors::TemplateMeta;
 use lahak_core::i18n_args;
 use lahak_core::state::AppState;
 use percent_encoding::{utf8_percent_encode, AsciiSet, CONTROLS};
-use time::format_description::FormatItem;
-use time::macros::format_description;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -174,11 +172,12 @@ pub fn truncate_object_repr(value: &str) -> String {
     value.chars().take(OBJECT_REPR_MAX_CHARS).collect()
 }
 
-/// Format a history timestamp for display.
-pub fn format_action_time(value: OffsetDateTime) -> String {
-    const FORMAT: &[FormatItem<'static>] =
-        format_description!("[year]-[month]-[day] [hour]:[minute]:[second]");
-    value.format(FORMAT).unwrap_or_else(|_| value.to_string())
+/// Format a history timestamp for display in the request's language.
+///
+/// Values are formatted in the offset they carry, which is UTC for rows read
+/// from the database.
+pub fn format_action_time(value: OffsetDateTime, meta: &TemplateMeta) -> String {
+    meta.l10n().datetime_precise(value)
 }
 
 /// Characters escaped in a URL path segment. Unreserved characters, including
@@ -264,8 +263,13 @@ pub fn build_history_pagination(
         previous_label: meta.fluent("previous"),
         next_label: meta.fluent("next"),
         pagination_label: meta.fluent("pagination"),
-        entry_count_text: meta
-            .fluent_with_args("history-entry-count", i18n_args!("count" => total as i64)),
+        entry_count_text: meta.fluent_with_args(
+            "history-entry-count",
+            i18n_args!(
+                "count" => total as i64,
+                "formatted" => meta.l10n().number(total)
+            ),
+        ),
     }
 }
 

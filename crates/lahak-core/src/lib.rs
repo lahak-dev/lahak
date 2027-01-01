@@ -32,6 +32,8 @@ pub mod forms;
 pub mod http;
 /// Localization, language negotiation, and template filters.
 pub mod i18n;
+/// Locale-aware date, time, and number formatting.
+pub mod l10n;
 /// Provider-neutral email messages and delivery backends.
 pub mod mail;
 /// Session-backed flash messages.

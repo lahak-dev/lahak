@@ -10,6 +10,7 @@ use super::forms::CsrfProtected;
 use super::i18n::{
     resolve_i18n_context, AppTranslationContext, I18nContext, LanguageUrlCatalog, LOCALES,
 };
+use super::l10n::Formatter as L10nFormatter;
 use super::state::AppState;
 use super::urls::{ReverseError, Url, UrlArgs, UrlRegistry};
 
@@ -169,6 +170,7 @@ pub struct TemplateMeta {
     /// messages from the session for the current request, added here to be available in templates
     pub messages: Option<Vec<Message>>,
     extensions: TemplateMetaExtensions,
+    l10n: L10nFormatter,
 }
 
 fn language_display_name(
@@ -209,6 +211,7 @@ pub(crate) fn test_meta() -> TemplateMeta {
         session: Session::new(None, Arc::new(MemoryStore::default()), None),
         messages: None,
         extensions: TemplateMetaExtensions::default(),
+        l10n: L10nFormatter::new("en-US", "ltr"),
     }
 }
 
@@ -217,6 +220,23 @@ impl TemplateMeta {
     /// middleware.
     pub fn extension<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.extensions.get::<T>()
+    }
+
+    /// Return the locale-aware formatter for this request's language.
+    ///
+    /// The formatter uses the same negotiated language as [`TemplateMeta::fluent`]
+    /// and formats dates, times, and numbers with CLDR data compiled into the
+    /// binary. The [`l10n`](crate::l10n) Askama filters call this method.
+    ///
+    /// # Example
+    ///
+    /// In an Askama template:
+    /// ```html
+    /// <time>{{ post.published_at | l10n::datetime }}</time>
+    /// <span>{{ post.view_count | l10n::number }}</span>
+    /// ```
+    pub fn l10n(&self) -> &crate::l10n::Formatter {
+        &self.l10n
     }
 
     /// Looks up a localized string by its text ID, trying the current app's
@@ -484,8 +504,10 @@ where
             )
         });
         let language = i18n.language;
+        let direction = i18n.direction;
         let url_prefix = i18n.url_prefix.clone();
         let url_localized = i18n.url_localized;
+        let l10n = L10nFormatter::new(&language, &direction);
         let parsed_lang = language.parse::<LanguageIdentifier>();
         let user = parts
             .extensions
@@ -536,7 +558,7 @@ where
 
         Ok(Self {
             language,
-            direction: i18n.direction,
+            direction,
             url_prefix,
             url_localized,
             path,
@@ -551,6 +573,7 @@ where
             session,
             messages,
             extensions,
+            l10n,
         })
     }
 }

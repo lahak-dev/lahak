@@ -262,7 +262,9 @@ Implement these methods for the module's data source:
   handling and the full contract.
 - **`get_add_form`**: Return the initial add form, or `None` if unavailable.
 - **`get_edit_form`**: Load an item and return its populated edit form, or
-  `None` if unavailable.
+  `None` if unavailable. It receives `&TemplateMeta`, so read-only values such
+  as timestamps can be formatted with `meta.l10n()` in the request's
+  language.
 - **`AdminForm::submit`**: Insert when `id` is `None`; otherwise update the
   item identified by `Some(id)`. Return an `AdminSubmitResult` with the display
   name used in the success message and the object ID used by history links.
@@ -329,8 +331,9 @@ other data after validation fails. Multiple-choice fields declare their choices
 with `#[widget(FilteredSelectMultiple::new(), options = "choices_field")]`
 (or `CheckboxSelectMultiple::new()` for compact lists) and a `Choices` field
 for the choices; the choices field is skipped automatically.
-`AdminForm::prepare` populates dynamic choices before validation. It receives the item ID, so it can also rebuild item-specific
-values such as read-only displays and links. See
+`AdminForm::prepare` populates dynamic choices before validation. It receives
+`&TemplateMeta` and the item ID, so it can also rebuild item-specific values
+such as localized read-only displays and links. See
 [Widgets](forms/widgets.md#multiple-values-and-choices). See
 [Forms](forms.md) for the form lifecycle and [CSRF Protection](csrf.md) for the
 token flow.

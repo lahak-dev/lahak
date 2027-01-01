@@ -40,7 +40,7 @@
     "programmingLanguage": "Rust",
     "runtimePlatform": "PostgreSQL",
     "license": "MIT OR Apache-2.0",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "author": {
       "@type": "Person",
       "name": "Meir Kriheli",
@@ -173,7 +173,7 @@
               </g>
             </svg>
             <span class="hero-brand-name">lahak</span>
-            <span class="hero-status"><span class="status-dot" aria-hidden="true"></span>v0.11.0 <span class="sep" aria-hidden="true">·</span> pre-1.0</span>
+            <span class="hero-status"><span class="status-dot" aria-hidden="true"></span>v0.12.0 <span class="sep" aria-hidden="true">·</span> pre-1.0</span>
           </div>
           <h1>Django ergonomics.<br><span class="h1-bright">Rust foundations.</span></h1>
           <p class="lede">Configuration, auth, admin, forms, migrations, i18n, and assets that work together. Explicit SQL. Secure defaults. One binary to deploy.</p>
@@ -196,7 +196,7 @@
             </div>
             <pre class="terminal-body"><code id="hero-code"><span class="t-prompt">$</span> cargo generate --git \
     https://github.com/lahak-dev/lahak \
-    --tag v0.11.0 --name my-site scaffolds/site
+    --tag v0.12.0 --name my-site scaffolds/site
 
 <span class="t-prompt">$</span> cd my-site
 <span class="t-prompt">$</span> cargo run -- migrate
@@ -260,7 +260,7 @@
           <article class="feature-card delay-2" data-reveal>
             <span class="feature-icon"><svg aria-hidden="true" focusable="false"><use href="#i-package"></use></svg></span>
             <h3>The boring parts ship too</h3>
-            <p>Migrations, a minifying asset pipeline, Fluent i18n with RTL, pluggable email, admin CRUD, checks, and scaffolding.</p>
+            <p>Migrations, a minifying asset pipeline, Fluent i18n with CLDR formatting, pluggable email, admin CRUD, checks, and scaffolding.</p>
           </article>
         </div>
       </div>
@@ -287,7 +287,7 @@
               <div class="cmd">
                 <code id="cmd-generate">cargo generate --git \
   https://github.com/lahak-dev/lahak \
-  --tag v0.11.0 \
+  --tag v0.12.0 \
   --name my-site scaffolds/site</code>
                 <button class="copy-btn" type="button" data-copy-target="#cmd-generate">Copy</button>
               </div>
@@ -389,8 +389,8 @@
           </a>
           <a class="battery" href="https://docs.lahak.dev/i18n.html" data-reveal>
             <span class="battery-num">05</span>
-            <h3>i18n</h3>
-            <p>Fluent catalogs, RTL, and language-prefixed URLs.</p>
+            <h3>i18n &amp; l10n</h3>
+            <p>Fluent catalogs, CLDR dates and numbers, RTL, and language-prefixed URLs.</p>
           </a>
           <a class="battery delay-1" href="https://docs.lahak.dev/email.html" data-reveal>
             <span class="battery-num">06</span>

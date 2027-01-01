@@ -35,10 +35,10 @@ all-dates = כל התאריכים
 search = חיפוש
 search-placeholder = חיפוש…
 result-count = { $count ->
-    [one] תוצאה {$count}
-   *[other] {$count} תוצאות
+    [one] תוצאה {$formatted}
+   *[other] {$formatted} תוצאות
 }
-total-count = סה"כ {$count}
+total-count = סה"כ {$formatted}
 username = שם משתמש
 first-name = שם פרטי
 last-name = שם משפחה
@@ -77,6 +77,6 @@ user = משתמש
 action = פעולה
 unknown-user = משתמש לא ידוע
 history-entry-count = { $count ->
-    [one] רשומה {$count}
-   *[other] {$count} רשומות
+    [one] רשומה {$formatted}
+   *[other] {$formatted} רשומות
 }

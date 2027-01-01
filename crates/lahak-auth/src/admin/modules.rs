@@ -41,7 +41,6 @@ use lahak_core::i18n_args;
 use lahak_core::messages::{add_message, MessageLevel};
 use lahak_core::state::AppState;
 use lahak_core::urls::{self, NamedRoute, UrlArgs};
-use time::macros::format_description;
 use tower_sessions::Session;
 
 use crate::admin::models::{GroupInAdminList, UserAdminEdit, UserInAdminList, UserPasswordHeader};
@@ -343,6 +342,7 @@ impl AdminCrudModule for UserAdmin {
 
     async fn get_edit_form(
         state: &AppState,
+        meta: &TemplateMeta,
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         let user_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
@@ -368,7 +368,14 @@ impl AdminCrudModule for UserAdmin {
         form.permission_options = Choices::new(permission_options(state).await?);
         form.groups = user_group_ids(state, user.id).await?;
         form.user_permissions = user_permission_names(state, user.id).await?;
-        populate_user_displays(&mut form, state, user.id, user.last_login, user.created_at);
+        populate_user_displays(
+            &mut form,
+            state,
+            meta,
+            user.id,
+            user.last_login,
+            user.created_at,
+        );
         Ok(Some(form))
     }
 
@@ -520,11 +527,9 @@ fn password_breadcrumbs(
     ]
 }
 
-fn display_datetime(value: Option<time::OffsetDateTime>) -> String {
-    const FORMAT: &[time::format_description::FormatItem<'static>] =
-        format_description!("[year]-[month]-[day] [hour]:[minute]");
+fn display_datetime(value: Option<time::OffsetDateTime>, meta: &TemplateMeta) -> String {
     value
-        .and_then(|value| value.format(FORMAT).ok())
+        .map(|value| meta.l10n().datetime(value))
         .unwrap_or_else(|| "—".to_owned())
 }
 
@@ -532,6 +537,7 @@ fn display_datetime(value: Option<time::OffsetDateTime>) -> String {
 fn populate_user_displays(
     form: &mut AdminUserFormEdit,
     state: &AppState,
+    meta: &TemplateMeta,
     user_id: uuid::Uuid,
     last_login: Option<time::OffsetDateTime>,
     created_at: time::OffsetDateTime,
@@ -542,8 +548,8 @@ fn populate_user_displays(
         &admin_route_name("user", "change_password"),
         UrlArgs::new().insert("item_id", user_id),
     );
-    form.last_login_display = display_datetime(last_login);
-    form.date_joined_display = display_datetime(Some(created_at));
+    form.last_login_display = display_datetime(last_login, meta);
+    form.date_joined_display = display_datetime(Some(created_at), meta);
 }
 
 async fn get_user_for_password(
@@ -762,6 +768,7 @@ impl AdminCrudModule for GroupAdmin {
 
     async fn get_edit_form(
         state: &AppState,
+        _meta: &TemplateMeta,
         id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         let group_id = uuid::Uuid::from_str(id).map_err(invalid_id)?;
@@ -1032,7 +1039,12 @@ impl AdminForm for AdminUserFormEdit {
         ))
     }
 
-    async fn prepare(&mut self, state: &AppState, id: Option<&str>) -> Result<(), AdminError> {
+    async fn prepare(
+        &mut self,
+        state: &AppState,
+        meta: &TemplateMeta,
+        id: Option<&str>,
+    ) -> Result<(), AdminError> {
         self.group_options = Choices::new(group_options(state).await?);
         self.permission_options = Choices::new(permission_options(state).await?);
         if let Some(id) = id {
@@ -1043,7 +1055,7 @@ impl AdminForm for AdminUserFormEdit {
                     .fetch_one(&state.db_pool)
                     .await
                     .map_err(database_error)?;
-            populate_user_displays(self, state, user_id, last_login, created_at);
+            populate_user_displays(self, state, meta, user_id, last_login, created_at);
         }
         Ok(())
     }
@@ -1267,7 +1279,12 @@ impl AdminForm for AdminGroupForm {
         })
     }
 
-    async fn prepare(&mut self, state: &AppState, _id: Option<&str>) -> Result<(), AdminError> {
+    async fn prepare(
+        &mut self,
+        state: &AppState,
+        _meta: &TemplateMeta,
+        _id: Option<&str>,
+    ) -> Result<(), AdminError> {
         self.permission_options = Choices::new(permission_options(state).await?);
         Ok(())
     }

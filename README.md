@@ -8,7 +8,7 @@ Website: <https://lahak.dev> · Documentation: <https://docs.lahak.dev>
 
 ## Status
 
-Lahak is pre-1.0 (currently 0.11.0). APIs may change between minor releases
+Lahak is pre-1.0 (currently 0.12.0). APIs may change between minor releases
 while the framework stabilizes. PostgreSQL is required.
 
 ## Design goals
@@ -38,8 +38,9 @@ the parts that make it slow or opaque.
   template, and bundled Pico CSS make interactive pages without a SPA.
   JavaScript is an enhancement, not a requirement.
 - **The boring parts ship too.** Migrations, a minifying and gzip-compressing
-  asset pipeline, Fluent-based i18n with RTL support, pluggable email backends,
-  admin CRUD, project checks, and scaffolding are included.
+  asset pipeline, Fluent-based i18n with RTL support and localized formatting,
+  pluggable email backends, admin CRUD, project checks, and scaffolding are
+  included.
 
 ## Features
 
@@ -114,6 +115,8 @@ the parts that make it slow or opaque.
   links.
 - Automatic RTL/LTR direction, a language-switching route, and
   app-contributed translations.
+- Locale-aware date, time, and number formatting from compiled CLDR data, with
+  `meta.l10n()` and `l10n` template filters.
 
 ### Email
 
@@ -156,7 +159,7 @@ To create a new site:
 ```shell
 cargo install cargo-generate
 cargo generate --git https://github.com/lahak-dev/lahak \
-  --tag v0.11.0 --name my-site scaffolds/site
+  --tag v0.12.0 --name my-site scaffolds/site
 cd my-site
 cargo run -- migrate
 cargo run -- run-server

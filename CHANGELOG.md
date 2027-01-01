@@ -8,6 +8,29 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-02
+
+### Added
+
+- `lahak-core::l10n` (re-exported as `lahak::l10n`, with `L10nFormatter` and
+  `Style` in the prelude): locale-aware date, time, and number formatting from
+  CLDR data compiled into the binary through ICU4X, following the request's
+  negotiated language and `meta.direction`. `TemplateMeta::l10n()` exposes the
+  formatter, and the `l10n::date`, `l10n::datetime`, `l10n::time`, and
+  `l10n::number` Askama filters format template values. Dates are Gregorian and
+  formatted in the offset they carry; RTL dates are bidi-isolated. Admin
+  history, user edit timestamps, and list counts now use the formatter. See
+  [Localization](docs/src/l10n.md).
+
+### Changed
+
+- Admin list counts (`result-count`, `total-count`, `history-entry-count`)
+  receive a pre-formatted `$formatted` Fluent argument alongside the raw
+  `$count` used for plural selection.
+- `AdminCrudModule::get_edit_form` and `AdminForm::prepare` now receive
+  `&TemplateMeta` so they can format item-specific values in the request's
+  language.
+
 ## [0.11.0] - 2027-01-01
 
 ### Added
@@ -220,7 +243,8 @@ Initial public release.
 - Cargo Generate templates for websites and app modules, plus a complete
   Getting Started tutorial, deployment guide, and landing page.
 
-[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/lahak-dev/lahak/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/lahak-dev/lahak/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/lahak-dev/lahak/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/lahak-dev/lahak/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/lahak-dev/lahak/compare/v0.8.0...v0.9.0

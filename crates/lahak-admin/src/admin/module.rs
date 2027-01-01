@@ -171,8 +171,15 @@ pub trait AdminForm: LahakForm + CsrfProtected + Sync {
     ///
     /// `id` is the item being edited, or `None` on the add page. It lets forms
     /// rebuild item-specific values such as read-only displays or links when a
-    /// submitted form is redisplayed with errors.
-    async fn prepare(&mut self, _state: &AppState, _id: Option<&str>) -> Result<(), AdminError> {
+    /// submitted form is redisplayed with errors. `meta` exposes the request's
+    /// language for localized formatting; it is built from the validated
+    /// request parts and carries no CSRF token.
+    async fn prepare(
+        &mut self,
+        _state: &AppState,
+        _meta: &TemplateMeta,
+        _id: Option<&str>,
+    ) -> Result<(), AdminError> {
         Ok(())
     }
 }
@@ -436,8 +443,11 @@ pub trait AdminCrudModule: Send + Sync + 'static {
     }
 
     /// Build the initial form for editing an item.
+    ///
+    /// `meta` exposes the request's language for localized formatting.
     async fn get_edit_form(
         _state: &AppState,
+        _meta: &TemplateMeta,
         _id: &str,
     ) -> Result<Option<Self::EditForm>, AdminError> {
         Ok(None)

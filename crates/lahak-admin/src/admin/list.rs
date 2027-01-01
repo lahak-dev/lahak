@@ -914,12 +914,17 @@ impl ListView {
         // interpolation separately, so passing the two numbers as separate
         // arguments would let an en dash reorder in RTL ("2–1"). A single
         // left-to-right isolate keeps "1–2" together.
-        let range = format!("\u{2066}{first}\u{2013}{last}\u{2069}");
+        let l10n = meta.l10n();
+        let range = format!(
+            "\u{2066}{}\u{2013}{}\u{2069}",
+            l10n.number(first),
+            l10n.number(last)
+        );
         let showing_text = meta.fluent_with_args(
             "showing-items",
             i18n_args!(
                 "range" => range,
-                "total" => total as i64
+                "total" => l10n.number(total)
             ),
         );
 
@@ -1093,8 +1098,17 @@ impl ListView {
         let show_result_count = !config.search_columns.is_empty() && full_total != total;
         let (result_count_text, total_count_text) = if show_result_count {
             (
-                meta.fluent_with_args("result-count", i18n_args!("count" => total as i64)),
-                meta.fluent_with_args("total-count", i18n_args!("count" => full_total as i64)),
+                meta.fluent_with_args(
+                    "result-count",
+                    i18n_args!(
+                        "count" => total as i64,
+                        "formatted" => meta.l10n().number(total)
+                    ),
+                ),
+                meta.fluent_with_args(
+                    "total-count",
+                    i18n_args!("formatted" => meta.l10n().number(full_total)),
+                ),
             )
         } else {
             (String::new(), String::new())

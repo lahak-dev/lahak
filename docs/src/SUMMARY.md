@@ -31,6 +31,7 @@
 - [Feeds](feed.md)
 - [HTTP caching](http_caching.md)
 - [Internationalization](i18n.md)
+- [Localization](l10n.md)
 - [Forms](forms.md)
   - [Widgets](forms/widgets.md)
   - [Validation](forms/validation.md)
