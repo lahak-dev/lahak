@@ -40,7 +40,7 @@
     "programmingLanguage": "Rust",
     "runtimePlatform": "PostgreSQL",
     "license": "MIT OR Apache-2.0",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "author": {
       "@type": "Person",
       "name": "Meir Kriheli",
@@ -173,7 +173,7 @@
               </g>
             </svg>
             <span class="hero-brand-name">lahak</span>
-            <span class="hero-status"><span class="status-dot" aria-hidden="true"></span>v0.9.0 <span class="sep" aria-hidden="true">·</span> pre-1.0</span>
+            <span class="hero-status"><span class="status-dot" aria-hidden="true"></span>v0.10.0 <span class="sep" aria-hidden="true">·</span> pre-1.0</span>
           </div>
           <h1>Django ergonomics.<br><span class="h1-bright">Rust foundations.</span></h1>
           <p class="lede">Configuration, auth, admin, forms, migrations, i18n, and assets that work together. Explicit SQL. Secure defaults. One binary to deploy.</p>
@@ -196,7 +196,7 @@
             </div>
             <pre class="terminal-body"><code id="hero-code"><span class="t-prompt">$</span> cargo generate --git \
     https://github.com/lahak-dev/lahak \
-    --tag v0.9.0 --name my-site scaffolds/site
+    --tag v0.10.0 --name my-site scaffolds/site
 
 <span class="t-prompt">$</span> cd my-site
 <span class="t-prompt">$</span> cargo run -- migrate
@@ -287,7 +287,7 @@
               <div class="cmd">
                 <code id="cmd-generate">cargo generate --git \
   https://github.com/lahak-dev/lahak \
-  --tag v0.9.0 \
+  --tag v0.10.0 \
   --name my-site scaffolds/site</code>
                 <button class="copy-btn" type="button" data-copy-target="#cmd-generate">Copy</button>
               </div>
@@ -399,21 +399,31 @@
           </article>
           <article class="battery delay-2" data-reveal>
             <span class="battery-num">07</span>
-            <h3>Assets</h3>
-            <p>Minified, gzip-compressed, and served by the framework.</p>
+            <h3>Templates</h3>
+            <p>Askama templates, htmx, and Pico CSS included.</p>
           </article>
           <article class="battery delay-3" data-reveal>
             <span class="battery-num">08</span>
-            <h3>Routing</h3>
-            <p>Named routes, URL reversing, and route introspection.</p>
+            <h3>Feeds</h3>
+            <p>RSS 2.0 and Atom 1.0 from your own data.</p>
           </article>
           <article class="battery" data-reveal>
             <span class="battery-num">09</span>
-            <h3>Checks</h3>
-            <p>Stable IDs and deployment thresholds.</p>
+            <h3>Assets</h3>
+            <p>Minified, gzip-compressed, and served by the framework.</p>
           </article>
           <article class="battery delay-1" data-reveal>
             <span class="battery-num">10</span>
+            <h3>Routing</h3>
+            <p>Named routes, URL reversing, and route introspection.</p>
+          </article>
+          <article class="battery delay-2" data-reveal>
+            <span class="battery-num">11</span>
+            <h3>Checks</h3>
+            <p>Stable IDs and deployment thresholds.</p>
+          </article>
+          <article class="battery delay-3" data-reveal>
+            <span class="battery-num">12</span>
             <h3>CLI</h3>
             <p>One shared registry; apps contribute commands.</p>
           </article>

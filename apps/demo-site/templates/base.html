@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="/css/filtered-select.min.css">
   <script src="/js/htmx.min.js"></script>
   <script src="/js/filtered-select.js" defer></script>
+  <link rel="alternate" type="application/rss+xml" title="{{ meta.site_name }}" href="{{ "homepage:feed_rss" | urls::url }}">
+  <link rel="alternate" type="application/atom+xml" title="{{ meta.site_name }}" href="{{ "homepage:feed_atom" | urls::url }}">
 </head>
 
 <body>

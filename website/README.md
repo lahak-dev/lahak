@@ -157,13 +157,14 @@ files or point Fontconfig at a directory containing them.
 
 ## Editing the version
 
-`v0.9.0` currently appears in:
+`v0.10.0` currently appears in:
 
 - the hero eyebrow in `index.html`
 - the `SoftwareSourceCode` JSON-LD in `index.html`
+- the two `cargo generate --tag` command blocks in `index.html`
 - the social card source, `assets/img/og.svg`
 
-Update all three, then regenerate `og.png`.
+Update all of them, then regenerate `og.png`.
 
 ## Fonts
 
