@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+{% if let Some(stylesheet) = stylesheet %}<?xml-stylesheet href="{{ stylesheet.href }}" type="{{ stylesheet.mime_type }}"{% if let Some(media) = stylesheet.media %} media="{{ media }}"{% endif %}?>
+{% endif %}<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"{% if has_dc_creator %} xmlns:dc="http://purl.org/dc/elements/1.1/"{% endif %}>
+  <channel>
+    <title>{{ title }}</title>
+    <link>{{ link }}</link>
+    <description>{{ description }}</description>
+{% if let Some(self_link) = self_link %}
+    <atom:link href="{{ self_link }}" rel="self" type="application/rss+xml" />
+{% endif %}
+{% if let Some(language) = language %}
+    <language>{{ language }}</language>
+{% endif %}
+{% for category in categories %}
+    <category>{{ category }}</category>
+{% endfor %}
+{% if let Some(copyright) = copyright %}
+    <copyright>{{ copyright }}</copyright>
+{% endif %}
+    <lastBuildDate>{{ last_build_date }}</lastBuildDate>
+{% if let Some(ttl) = ttl %}
+    <ttl>{{ ttl }}</ttl>
+{% endif %}
+{% for item in items %}
+    <item>
+      <title>{{ item.title }}</title>
+      <link>{{ item.link }}</link>
+{% if let Some(description) = item.description %}
+      <description>{{ description|safe }}</description>
+{% endif %}
+{% if let Some(author) = item.author %}
+      <author>{{ author }}</author>
+{% endif %}
+{% if let Some(dc_creator) = item.dc_creator %}
+      <dc:creator>{{ dc_creator }}</dc:creator>
+{% endif %}
+{% if let Some(pub_date) = item.pub_date %}
+      <pubDate>{{ pub_date }}</pubDate>
+{% endif %}
+      <guid isPermaLink="{{ item.guid_is_permalink }}">{{ item.guid }}</guid>
+{% if let Some(comments) = item.comments %}
+      <comments>{{ comments }}</comments>
+{% endif %}
+{% if let Some(enclosure) = item.enclosure %}
+      <enclosure url="{{ enclosure.url }}" length="{{ enclosure.length }}" type="{{ enclosure.mime_type }}" />
+{% endif %}
+{% for category in item.categories %}
+      <category>{{ category }}</category>
+{% endfor %}
+    </item>
+{% endfor %}
+  </channel>
+</rss>

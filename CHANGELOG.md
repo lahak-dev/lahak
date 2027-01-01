@@ -8,6 +8,17 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- `lahak-core::feed` (re-exported as `lahak::feed`, and `Feed`, `FeedFormat`,
+  `FeedItem`, `Author`, and `Enclosure` in the prelude): RSS 2.0 and Atom 1.0
+  feed rendering from application-supplied items. The module handles XML
+  escaping, RFC 2822/RFC 3339 dates, relative URL resolution against a base
+  URL, self links, GUID defaults, enclosures, authors, XML stylesheets,
+  content types, and `Last-Modified` response headers. It has no database
+  model, feature flag, or contrib-app registration; applications supply their
+  own queries and routes. See [Feeds](docs/src/feed.md).
+
 ## [0.9.0] - 2026-12-22
 
 ### Changed

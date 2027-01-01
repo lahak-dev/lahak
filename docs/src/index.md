@@ -71,6 +71,9 @@ the parts that make it slow or opaque.
   [Internationalization](i18n.md).
 - **Email** — provider-neutral messages with SMTP, file, console, memory, and
   disabled backends. See [Email](email.md).
+- **Feeds** — RSS 2.0 and Atom 1.0 generation from application-supplied items,
+  with XML escaping, date formatting, URL resolution, and response headers.
+  See [Feeds](feed.md).
 - **Named and unnamed routes** — Django-style route names, URL reversing, and
   `show-routes` route introspection. See
   [Named routes and URL reversing](urls.md).

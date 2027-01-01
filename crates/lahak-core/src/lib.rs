@@ -24,6 +24,8 @@ pub mod csrf;
 pub mod db;
 /// Axum extractors used by Lahak handlers and templates.
 pub mod extractors;
+/// Syndication feed generation for RSS 2.0 and Atom 1.0.
+pub mod feed;
 /// Forms, widgets, validation, and rendering.
 pub mod forms;
 /// HTTP middleware and security helpers.

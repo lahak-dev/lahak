@@ -120,6 +120,12 @@ the parts that make it slow or opaque.
 - Provider-neutral messages with SMTP, file, console, memory, and disabled
   backends.
 
+### Feeds
+
+- RSS 2.0 and Atom 1.0 feed generation from application-supplied items, with
+  XML escaping, date formatting, absolute URL resolution, self links, and
+  `Last-Modified` responses. No content model or queries are imposed.
+
 ### Assets and tooling
 
 - Build-time CSS minification, gzip sidecars, and compile-time embedding.

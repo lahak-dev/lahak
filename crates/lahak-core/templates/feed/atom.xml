@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+{% if let Some(stylesheet) = stylesheet %}<?xml-stylesheet href="{{ stylesheet.href }}" type="{{ stylesheet.mime_type }}"{% if let Some(media) = stylesheet.media %} media="{{ media }}"{% endif %}?>
+{% endif %}<feed xmlns="http://www.w3.org/2005/Atom"{% if let Some(language) = language %} xml:lang="{{ language }}"{% endif %}>
+  <title>{{ title }}</title>
+{% if let Some(subtitle) = subtitle %}
+  <subtitle>{{ subtitle }}</subtitle>
+{% endif %}
+  <link href="{{ link }}" rel="alternate" type="text/html" />
+{% if let Some(self_link) = self_link %}
+  <link href="{{ self_link }}" rel="self" type="application/atom+xml" />
+{% endif %}
+  <id>{{ id }}</id>
+  <updated>{{ updated }}</updated>
+{% if let Some(copyright) = copyright %}
+  <rights>{{ copyright }}</rights>
+{% endif %}
+{% for category in categories %}
+  <category term="{{ category }}" />
+{% endfor %}
+{% if let Some(author) = author %}
+  <author>
+    <name>{{ author.name }}</name>
+{% if let Some(email) = author.email %}
+    <email>{{ email }}</email>
+{% endif %}
+{% if let Some(uri) = author.uri %}
+    <uri>{{ uri }}</uri>
+{% endif %}
+  </author>
+{% endif %}
+{% for entry in items %}
+  <entry>
+    <title>{{ entry.title }}</title>
+    <link href="{{ entry.link }}" rel="alternate" type="text/html" />
+    <id>{{ entry.id }}</id>
+    <updated>{{ entry.updated }}</updated>
+{% if let Some(published) = entry.published %}
+    <published>{{ published }}</published>
+{% endif %}
+{% if let Some(summary) = entry.summary %}
+    <summary type="html">{{ summary|safe }}</summary>
+{% endif %}
+{% if let Some(author) = entry.author %}
+    <author>
+      <name>{{ author.name }}</name>
+{% if let Some(email) = author.email %}
+      <email>{{ email }}</email>
+{% endif %}
+{% if let Some(uri) = author.uri %}
+      <uri>{{ uri }}</uri>
+{% endif %}
+    </author>
+{% endif %}
+{% for category in entry.categories %}
+    <category term="{{ category }}" />
+{% endfor %}
+{% if let Some(enclosure) = entry.enclosure %}
+    <link href="{{ enclosure.url }}" rel="enclosure" type="{{ enclosure.mime_type }}" length="{{ enclosure.length }}" />
+{% endif %}
+  </entry>
+{% endfor %}
+</feed>

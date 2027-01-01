@@ -28,6 +28,7 @@
   - [Admin lists](admin_lists.md)
 - [Authentication](auth.md)
 - [Email](email.md)
+- [Feeds](feed.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)
   - [Widgets](forms/widgets.md)
