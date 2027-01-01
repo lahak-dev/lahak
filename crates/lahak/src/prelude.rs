@@ -15,6 +15,7 @@ pub use lahak_core::cli::CliMetadata;
 pub use lahak_core::configuration::Settings;
 pub use lahak_core::extractors::{TemplateMeta, TemplateMetaExtensions, TemplateMetaProvider};
 pub use lahak_core::feed::{Author, Enclosure, Feed, FeedFormat, FeedItem};
+pub use lahak_core::http::cache::{CacheControl, ETag, LastModified, Validators};
 pub use lahak_core::i18n::CurrentLanguage;
 pub use lahak_core::i18n_args;
 pub use lahak_core::mail::{EmailAddress, EmailMessage, Mailer, Mailers};

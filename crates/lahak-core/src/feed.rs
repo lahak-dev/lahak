@@ -3,7 +3,8 @@
 //! [`Feed`] renders a feed document from application-supplied [`FeedItem`]
 //! values. It does not query a database or assume a content model: the
 //! application loads items with its own SQL (or any other source), maps them to
-//! [`FeedItem`]s, and registers a route that returns [`Feed::response`].
+//! [`FeedItem`]s, and registers a route that returns [`Feed::respond`] (or
+//! [`Feed::response`] when conditional requests are not needed).
 //!
 //! The library owns the parts that are identical for every site: XML escaping
 //! (including the double-escaping of HTML summaries), RFC 2822 and RFC 3339
@@ -14,11 +15,12 @@
 //!
 //! ```rust,ignore
 //! use lahak::axum::extract::State;
+//! use lahak::axum::http::HeaderMap;
 //! use lahak::axum::response::Response;
 //! use lahak::core::feed::{Feed, FeedFormat, FeedItem};
 //! use lahak::core::state::AppState;
 //!
-//! async fn feed_route(State(state): State<AppState>) -> Response {
+//! async fn feed_route(State(state): State<AppState>, headers: HeaderMap) -> Response {
 //!     let base = state.settings.application.base_url.trim_end_matches('/');
 //!     let items = vec![
 //!         FeedItem::new("Release 1.2", format!("{base}/releases/1-2/"))
@@ -29,15 +31,15 @@
 //!         .self_link(format!("{base}/news/feed.rss"))
 //!         .language("en")
 //!         .items(items)
-//!         .response(FeedFormat::Rss2)
+//!         .respond(FeedFormat::Rss2, &headers)
 //! }
 //! ```
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::http::cache::{cacheable, ETag, LastModified, Validators};
 use askama::Template;
-use axum::body::Body;
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use time::format_description::well_known::{Rfc2822, Rfc3339};
 use time::{Date, OffsetDateTime};
@@ -486,26 +488,40 @@ impl Feed {
         }
     }
 
-    /// Render the feed into an HTTP response.
+    /// Render the feed into an HTTP response without request headers.
     ///
-    /// Sets the format's content type and, when the feed has dated items, a
-    /// `Last-Modified` header. Note that Lahak does not yet ship a
-    /// conditional-GET middleware, so answering `If-Modified-Since` with `304`
-    /// remains the application's or reverse proxy's responsibility.
+    /// Sets the format's content type, an `ETag`, and, when the feed has dated
+    /// items, a `Last-Modified` header. Handlers that want conditional-request
+    /// support should call [`Feed::respond`] with the request headers instead.
     /// Rendering failures are logged and return `500 Internal Server Error`.
     pub fn response(&self, format: FeedFormat) -> Response {
+        self.respond(format, &HeaderMap::new())
+    }
+
+    /// Render the feed into an HTTP response that honors conditional requests.
+    ///
+    /// Behaves like [`Feed::response`] and additionally answers a matching
+    /// `If-None-Match` or `If-Modified-Since` with `304 Not Modified` and an
+    /// empty body. The feed body is still rendered before the validators are
+    /// checked, so handlers that want to skip the work can compare
+    /// `latest_date` themselves and use
+    /// [`not_modified`](crate::http::cache::not_modified).
+    pub fn respond(&self, format: FeedFormat, request_headers: &HeaderMap) -> Response {
         match self.render(format) {
             Ok(body) => {
-                let mut builder = Response::builder()
-                    .status(StatusCode::OK)
-                    .header(header::CONTENT_TYPE, format.content_type());
+                let mut validators = Validators::from(ETag::from_body(body.as_bytes()));
                 if let Some(system_time) = self.latest_date().and_then(last_modified_time) {
-                    builder =
-                        builder.header(header::LAST_MODIFIED, httpdate::fmt_http_date(system_time));
+                    validators = validators.with_last_modified(LastModified::new(system_time));
                 }
-                builder
-                    .body(Body::from(body))
-                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+
+                let mut response = cacheable(body, &validators, None, request_headers);
+                if response.status() == StatusCode::OK {
+                    response.headers_mut().insert(
+                        header::CONTENT_TYPE,
+                        HeaderValue::from_static(format.content_type()),
+                    );
+                }
+                response
             }
             Err(error) => {
                 tracing::error!("feed render failed: {error}");
@@ -1250,6 +1266,58 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::OK);
         assert!(!response.headers().contains_key(header::LAST_MODIFIED));
+    }
+
+    #[test]
+    fn response_sets_a_quoted_etag() {
+        let feed = Feed::new("Example", "https://example.com/", "Desc").item(dated_item());
+
+        let response = feed.response(FeedFormat::Rss2);
+        let etag = response
+            .headers()
+            .get(header::ETAG)
+            .and_then(|value| value.to_str().ok())
+            .expect("etag header is set");
+
+        assert!(etag.starts_with('"') && etag.ends_with('"'));
+        assert_eq!(etag.len(), 66);
+    }
+
+    #[test]
+    fn respond_honors_if_none_match_and_if_modified_since() {
+        let feed = Feed::new("Example", "https://example.com/", "Desc").item(dated_item());
+        let etag = feed
+            .response(FeedFormat::Rss2)
+            .headers()
+            .get(header::ETAG)
+            .cloned()
+            .expect("etag header is set");
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::IF_NONE_MATCH, etag);
+        let response = feed.respond(FeedFormat::Rss2, &headers);
+        assert_eq!(response.status(), StatusCode::NOT_MODIFIED);
+        assert!(!response.headers().contains_key(header::CONTENT_TYPE));
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::IF_MODIFIED_SINCE,
+            HeaderValue::from_static("Fri, 25 Dec 2026 10:30:00 GMT"),
+        );
+        let response = feed.respond(FeedFormat::Rss2, &headers);
+        assert_eq!(response.status(), StatusCode::NOT_MODIFIED);
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::IF_NONE_MATCH, HeaderValue::from_static("\"other\""));
+        let response = feed.respond(FeedFormat::Rss2, &headers);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok()),
+            Some("application/rss+xml; charset=utf-8")
+        );
     }
 
     #[test]

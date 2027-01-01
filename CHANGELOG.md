@@ -8,6 +8,25 @@ Lahak is pre-1.0, so minor releases may contain breaking API changes.
 
 ## [Unreleased]
 
+### Added
+
+- `lahak::http::cache` (`lahak-core::http::cache`, and `CacheControl`, `ETag`,
+  `LastModified`, and `Validators` in the prelude): HTTP caching validators and
+  `Cache-Control` helpers. `cacheable` and `not_modified` answer conditional
+  requests with `304 Not Modified` following RFC 9110 precedence
+  (`If-None-Match` before `If-Modified-Since`, weak tag comparison, tag lists,
+  and `*`). See [HTTP caching](docs/src/http_caching.md).
+- `Feed::respond(format, &HeaderMap)` renders a feed and answers matching
+  conditional requests with `304`.
+
+### Changed
+
+- Feed responses now include a quoted `ETag` derived from the rendered body.
+  `Feed::response` keeps its signature and delegates to `Feed::respond`.
+- Static assets now emit a correctly quoted `ETag` and honor both
+  `If-None-Match` and `If-Modified-Since` through the shared cache helpers.
+  `Vary: Accept-Encoding` remains on both `200` and `304` responses.
+
 ## [0.10.0] - 2027-01-01
 
 ### Added

@@ -1,10 +1,10 @@
 use std::{collections::HashMap, sync::Arc};
 
+use crate::http::cache::{cacheable, ETag, LastModified, Validators};
 use crate::state::AppState;
 use axum::{
-    body::Body,
     extract::{Extension, Path},
-    http::{header, HeaderMap, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
     response::{IntoResponse, Response},
     routing::get,
     Router,
@@ -145,36 +145,31 @@ fn embedded_asset_response(
         None => (original, None),
     };
 
-    let etag = hash_to_string(&asset.metadata.sha256_hash());
-    if headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.trim_matches('"') == etag)
+    let mut validators = Validators::from(ETag::from_body(asset.data.as_ref()));
+    if let Some(last_modified) = asset
+        .metadata
+        .last_modified()
+        .and_then(LastModified::from_unix_seconds)
     {
-        return Response::builder()
-            .status(StatusCode::NOT_MODIFIED)
-            .header(header::VARY, header::ACCEPT_ENCODING)
-            .body(Body::empty())
-            .unwrap();
+        validators = validators.with_last_modified(last_modified);
     }
 
-    let mut response = Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, content_type)
-        .header(header::ETAG, etag)
-        .header(header::VARY, header::ACCEPT_ENCODING);
-    if let Some(encoding) = content_encoding {
-        response = response.header(header::CONTENT_ENCODING, encoding);
-    }
-    if let Some(last_modified) = asset.metadata.last_modified() {
-        response = response.header(
-            header::LAST_MODIFIED,
-            httpdate::fmt_http_date(
-                std::time::UNIX_EPOCH + std::time::Duration::from_secs(last_modified),
-            ),
+    let mut response = cacheable(asset.data.into_owned(), &validators, None, headers);
+    response
+        .headers_mut()
+        .insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    if response.status() == StatusCode::OK {
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_str(&content_type).expect("asset MIME types are valid header values"),
         );
+        if let Some(encoding) = content_encoding {
+            response
+                .headers_mut()
+                .insert(header::CONTENT_ENCODING, HeaderValue::from_static(encoding));
+        }
     }
-    response.body(Body::from(asset.data.into_owned())).unwrap()
+    response
 }
 
 fn accepts_gzip(headers: &HeaderMap) -> bool {
@@ -195,12 +190,4 @@ fn accepts_gzip(headers: &HeaderMap) -> bool {
                 .unwrap_or(1.0)
                 > 0.0
         })
-}
-
-fn hash_to_string(hash: &[u8; 32]) -> String {
-    let mut result = String::with_capacity(64);
-    for byte in hash {
-        result.push_str(&format!("{byte:02x}"));
-    }
-    result
 }

@@ -8,19 +8,24 @@ flag or extra crate to enable.
 Feeds are content-model agnostic. Lahak does not define posts, tags, or any
 other content tables, and the feed module does not query the database: your
 application selects the rows with its own SQL, maps them to `FeedItem` values,
-and returns `Feed::response`. The library owns the parts that are the same for
-every site — XML escaping, date formats, absolute URLs, self links, GUID
-defaults, and response headers.
+and returns `Feed::respond` (or `Feed::response` without conditional-request
+handling). The library owns the parts that are the same for every site — XML
+escaping, date formats, absolute URLs, self links, GUID defaults, and response
+headers.
 
 ## Building a feed
 
 ```rust
 use lahak::axum::extract::State;
+use lahak::axum::http::HeaderMap;
 use lahak::axum::response::Response;
 use lahak::core::state::AppState;
 use lahak::feed::{Feed, FeedFormat, FeedItem};
 
-pub async fn release_feed(State(state): State<AppState>) -> Response {
+pub async fn release_feed(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Response {
     let base = state.settings.application.base_url.trim_end_matches('/');
 
     // Your own query: select the rows, order them, and cap the count.
@@ -39,7 +44,7 @@ pub async fn release_feed(State(state): State<AppState>) -> Response {
     .self_link(format!("{base}/releases/feed.rss"))
     .language("en")
     .items(items)
-    .response(FeedFormat::Rss2)
+    .respond(FeedFormat::Rss2, &headers)
 }
 ```
 
@@ -49,8 +54,10 @@ Register the route like any other handler:
 Router::<AppState>::new().route("/releases/feed.rss", get(release_feed))
 ```
 
-To offer Atom as well, call `response(FeedFormat::Atom1)` from a second route
-and give it its own `self_link`. The same `Feed` value renders both formats.
+To offer Atom as well, call `respond(FeedFormat::Atom1, &headers)` from a second
+route and give it its own `self_link`. The same `Feed` value renders both
+formats. Use `Feed::response(format)` when a handler does not need to answer
+conditional requests.
 
 ## Feed items
 
@@ -107,10 +114,13 @@ are RFC 2822 and `<lastBuildDate>` is the newest item timestamp (falling back
 to now for an empty feed). Atom timestamps are RFC 3339 and the feed `<updated>`
 uses the same newest timestamps.
 
-When the feed has dated items, `Feed::response` also sets `Last-Modified`.
-Lahak does not ship a conditional-GET middleware yet, so answering
-`If-Modified-Since` with `304 Not Modified` is left to the application or a
-reverse proxy.
+Every rendered feed response carries a strong `ETag` derived from the document
+bytes, and when the feed has dated items it also sets `Last-Modified`.
+`Feed::respond(format, &headers)` answers a matching `If-None-Match` or
+`If-Modified-Since` with `304 Not Modified` and an empty body. `Feed::response`
+sets the same headers but does not inspect request headers. See
+[HTTP caching](http_caching.md) for the validator rules and `Cache-Control`
+helpers.
 
 ## Discovery link
 

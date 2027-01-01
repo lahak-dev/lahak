@@ -37,6 +37,47 @@ async fn rss_feed_works(ctx: &mut TestContext) {
 
 #[test_context(TestContext)]
 #[tokio::test]
+async fn rss_feed_supports_conditional_requests(ctx: &mut TestContext) {
+    let client = reqwest::Client::new();
+    let resp = client.get(ctx.url("/feed.rss")).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let etag = resp
+        .headers()
+        .get(reqwest::header::ETAG)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let last_modified = resp
+        .headers()
+        .get(reqwest::header::LAST_MODIFIED)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    assert!(etag.starts_with('"') && etag.ends_with('"'));
+
+    let resp = client
+        .get(ctx.url("/feed.rss"))
+        .header(reqwest::header::IF_NONE_MATCH, etag)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_MODIFIED);
+    assert!(resp.bytes().await.unwrap().is_empty());
+
+    let resp = client
+        .get(ctx.url("/feed.rss"))
+        .header(reqwest::header::IF_MODIFIED_SINCE, last_modified)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_MODIFIED);
+    assert!(resp.bytes().await.unwrap().is_empty());
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
 async fn atom_feed_works(ctx: &mut TestContext) {
     let base = ctx
         .settings

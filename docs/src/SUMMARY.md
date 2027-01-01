@@ -29,6 +29,7 @@
 - [Authentication](auth.md)
 - [Email](email.md)
 - [Feeds](feed.md)
+- [HTTP caching](http_caching.md)
 - [Internationalization](i18n.md)
 - [Forms](forms.md)
   - [Widgets](forms/widgets.md)

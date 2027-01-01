@@ -1,5 +1,8 @@
 use crate::common::TestContext;
-use lahak::axum::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE};
+use lahak::axum::http::header::{
+    ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH,
+    LAST_MODIFIED, VARY,
+};
 use test_context::test_context;
 
 #[cfg(feature = "admin")]
@@ -58,6 +61,61 @@ async fn static_file_handler_works(ctx: &mut TestContext) {
     let body = resp.text().await.unwrap();
     assert!(body.contains("prefers-color-scheme: dark"));
     assert!(body.contains("data-theme-toggle"));
+}
+
+#[test_context(TestContext)]
+#[tokio::test]
+async fn static_assets_support_conditional_requests(ctx: &mut TestContext) {
+    let client = reqwest::Client::new();
+    let resp = client.get(ctx.url("/js/theme.js")).send().await.unwrap();
+    assert!(resp.status().is_success());
+    let etag = resp
+        .headers()
+        .get(ETAG.as_str())
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let last_modified = resp
+        .headers()
+        .get(LAST_MODIFIED.as_str())
+        .map(|value| value.to_str().unwrap().to_owned());
+    assert!(etag.starts_with('"') && etag.ends_with('"'));
+    assert_eq!(
+        resp.headers().get(VARY.as_str()).unwrap(),
+        "accept-encoding"
+    );
+
+    let resp = client
+        .get(ctx.url("/js/theme.js"))
+        .header(IF_NONE_MATCH.as_str(), etag)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_MODIFIED);
+    assert_eq!(
+        resp.headers().get(VARY.as_str()).unwrap(),
+        "accept-encoding"
+    );
+    assert!(resp.bytes().await.unwrap().is_empty());
+
+    let resp = client
+        .get(ctx.url("/js/theme.js"))
+        .header(IF_NONE_MATCH.as_str(), "\"other\"")
+        .send()
+        .await
+        .unwrap();
+    assert!(resp.status().is_success());
+
+    if let Some(last_modified) = last_modified {
+        let resp = client
+            .get(ctx.url("/js/theme.js"))
+            .header(IF_MODIFIED_SINCE.as_str(), last_modified)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), reqwest::StatusCode::NOT_MODIFIED);
+    }
 }
 
 #[test_context(TestContext)]
