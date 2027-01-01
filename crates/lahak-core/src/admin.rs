@@ -276,72 +276,6 @@ impl AdminMetaBuilder<true, true, true, true> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::AdminMeta;
-
-    const META: AdminMeta = AdminMeta::builder("item")
-        .verbose_name("Item")
-        .verbose_name_plural("Items")
-        .group_title("Content")
-        .list_columns(&["username", "is_active"])
-        .build();
-
-    #[test]
-    fn permission_audit_actions_are_stable() {
-        assert_eq!(
-            super::AdminPermission::Any.audit_action(),
-            "admin.authorize.any"
-        );
-        assert_eq!(
-            super::AdminPermission::Add.audit_action(),
-            "admin.authorize.add"
-        );
-        assert_eq!(
-            super::AdminPermission::Change.audit_action(),
-            "admin.authorize.change"
-        );
-        assert_eq!(
-            super::AdminPermission::Delete.audit_action(),
-            "admin.authorize.delete"
-        );
-        assert_eq!(
-            super::AdminPermission::View.audit_action(),
-            "admin.authorize.view"
-        );
-    }
-
-    #[test]
-    fn column_text_ids_use_kebab_case() {
-        assert_eq!(META.column_text_id("username"), "username");
-        assert_eq!(META.column_text_id("is_active"), "is-active");
-        assert_eq!(META.column_text_id("created_at"), "created-at");
-    }
-
-    #[test]
-    fn builder_defaults_and_overrides() {
-        const DEFAULT_META: AdminMeta = AdminMeta::builder("item")
-            .verbose_name("Item")
-            .verbose_name_plural("Items")
-            .group_title("Content")
-            .list_columns(&["username"])
-            .build();
-        assert_eq!(DEFAULT_META.id_column_name, "id");
-        assert_eq!(DEFAULT_META.link_column_indexes, &[0]);
-
-        const CUSTOM_META: AdminMeta = AdminMeta::builder("item")
-            .list_columns(&["username", "name"])
-            .id_column("slug")
-            .group_title("Content")
-            .verbose_name_plural("Items")
-            .verbose_name("Item")
-            .link_columns(&[0, 1])
-            .build();
-        assert_eq!(CUSTOM_META.id_column_name, "slug");
-        assert_eq!(CUSTOM_META.link_column_indexes, &[0, 1]);
-    }
-}
-
 /// Storage-neutral summary of an admin module's list configuration.
 ///
 /// Custom admin modules may return `None`; the built-in CRUD adapter provides
@@ -436,4 +370,70 @@ pub trait AdminAuthorizer: Send + Sync + 'static {
         model_name: &str,
         permission: AdminPermission,
     ) -> bool;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AdminMeta;
+
+    const META: AdminMeta = AdminMeta::builder("item")
+        .verbose_name("Item")
+        .verbose_name_plural("Items")
+        .group_title("Content")
+        .list_columns(&["username", "is_active"])
+        .build();
+
+    #[test]
+    fn permission_audit_actions_are_stable() {
+        assert_eq!(
+            super::AdminPermission::Any.audit_action(),
+            "admin.authorize.any"
+        );
+        assert_eq!(
+            super::AdminPermission::Add.audit_action(),
+            "admin.authorize.add"
+        );
+        assert_eq!(
+            super::AdminPermission::Change.audit_action(),
+            "admin.authorize.change"
+        );
+        assert_eq!(
+            super::AdminPermission::Delete.audit_action(),
+            "admin.authorize.delete"
+        );
+        assert_eq!(
+            super::AdminPermission::View.audit_action(),
+            "admin.authorize.view"
+        );
+    }
+
+    #[test]
+    fn column_text_ids_use_kebab_case() {
+        assert_eq!(META.column_text_id("username"), "username");
+        assert_eq!(META.column_text_id("is_active"), "is-active");
+        assert_eq!(META.column_text_id("created_at"), "created-at");
+    }
+
+    #[test]
+    fn builder_defaults_and_overrides() {
+        const DEFAULT_META: AdminMeta = AdminMeta::builder("item")
+            .verbose_name("Item")
+            .verbose_name_plural("Items")
+            .group_title("Content")
+            .list_columns(&["username"])
+            .build();
+        assert_eq!(DEFAULT_META.id_column_name, "id");
+        assert_eq!(DEFAULT_META.link_column_indexes, &[0]);
+
+        const CUSTOM_META: AdminMeta = AdminMeta::builder("item")
+            .list_columns(&["username", "name"])
+            .id_column("slug")
+            .group_title("Content")
+            .verbose_name_plural("Items")
+            .verbose_name("Item")
+            .link_columns(&[0, 1])
+            .build();
+        assert_eq!(CUSTOM_META.id_column_name, "slug");
+        assert_eq!(CUSTOM_META.link_column_indexes, &[0, 1]);
+    }
 }

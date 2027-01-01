@@ -1,12 +1,10 @@
 //! List state, pagination, and date filtering helpers.
 //!
 //! The admin framework describes a requested page and renders the resulting
-//! list controls. Modules translate [`ListQuery`](crate::admin::list::ListQuery)
-//! into their own data-source calls and return a
-//! [`ListPage`](crate::admin::list::ListPage). For PostgreSQL modules using
-//! `sqlx::QueryBuilder`,
-//! [`apply_date_filter`](crate::admin::list::apply_date_filter) applies date
-//! hierarchy selections directly.
+//! list controls. Modules translate [`ListQuery`] into their own data-source
+//! calls and return a [`ListPage`]. For PostgreSQL modules using
+//! `sqlx::QueryBuilder`, [`apply_date_filter`] applies date hierarchy selections
+//! directly.
 
 use std::collections::BTreeMap;
 

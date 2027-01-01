@@ -1,11 +1,9 @@
 //! Syndication feed generation for RSS 2.0 and Atom 1.0.
 //!
-//! [`Feed`](crate::feed::Feed) renders a feed document from
-//! application-supplied [`FeedItem`](crate::feed::FeedItem) values. It does not
-//! query a database or assume a content model: the application loads items
-//! with its own SQL (or any other source), maps them to
-//! [`FeedItem`](crate::feed::FeedItem)s, and registers a route that returns
-//! [`Feed::response`](crate::feed::Feed::response).
+//! [`Feed`] renders a feed document from application-supplied [`FeedItem`]
+//! values. It does not query a database or assume a content model: the
+//! application loads items with its own SQL (or any other source), maps them to
+//! [`FeedItem`]s, and registers a route that returns [`Feed::response`].
 //!
 //! The library owns the parts that are identical for every site: XML escaping
 //! (including the double-escaping of HTML summaries), RFC 2822 and RFC 3339
